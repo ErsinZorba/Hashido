@@ -1,7 +1,7 @@
 # Privacy statement / Gizlilik açıklaması
 
-Last updated: 2026-11-25. The English text is binding; the Turkish translation is for information only.
-Son güncelleme: 2026-11-25. Bağlayıcı olan İngilizce metindir; Türkçe çeviri bilgi amaçlıdır.
+Last updated: 2026-11-30. The English text is binding; the Turkish translation is for information only.
+Son güncelleme: 2026-11-30. Bağlayıcı olan İngilizce metindir; Türkçe çeviri bilgi amaçlıdır.
 
 The same text is in the README ([English](../README.md#privacy), [Türkçe](../README.tr.md#gizlilik)).
 
@@ -30,7 +30,8 @@ passwords, keys or password hints, computer name, user name, file paths, error m
 **Where it goes.** The program sends reports over HTTPS to `hashido-api.zorba.dev`, a Cloudflare Worker run by the developer,
 which stores them in a Cloudflare D1 database (Western Europe). Your IP address is not stored and the server keeps no request
 logs; Cloudflare processes the IP address only briefly to deliver the request (see Cloudflare's privacy policy). Reports are
-not sold, not used for advertising and not shared with anyone else.
+not sold, not used for advertising and not shared with anyone else. To help understand a problem, the developer may give
+individual reports to an AI service (Anthropic's Claude); they contain nothing beyond the fields listed above.
 
 **How long.** Reports are deleted automatically 18 months after they are received.
 
@@ -81,7 +82,8 @@ bir cihaz kimliği.
 **Nereye gider.** Program raporları HTTPS ile geliştiricinin işlettiği bir Cloudflare Worker'a (`hashido-api.zorba.dev`)
 gönderir; raporlar bir Cloudflare D1 veritabanında (Batı Avrupa) saklanır. IP adresiniz saklanmaz ve sunucu istek günlüğü
 tutmaz; Cloudflare, isteği iletmek için IP adresini yalnız kısa süre işler (Cloudflare'in gizlilik politikası). Raporlar
-satılmaz, reklam için kullanılmaz ve kimseyle paylaşılmaz.
+satılmaz, reklam için kullanılmaz ve kimseyle paylaşılmaz. Bir sorunu anlamak için geliştirici tek tek raporları bir yapay zekâ
+hizmetine (Anthropic'in Claude'u) verebilir; raporlar yukarıda sayılan alanlardan başka bir şey içermez.
 
 **Ne kadar süre.** Raporlar alındıktan 18 ay sonra kendiliğinden silinir.
 

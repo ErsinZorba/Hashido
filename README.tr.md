@@ -179,7 +179,7 @@ Kilitli şifreli birime yazma; şifreli birimin parolasını değiştirme, şifr
 Fusion Drive; mühürlü macOS sistem birimi; DMG/sparsebundle dosyaları; HFS+; Apple Silicon/T2 dahili disk donanım şifrelemesi.
 
 ## Gizlilik
-Son güncelleme: 2026-11-25. Bağlayıcı olan [İngilizce metindir](README.md#privacy); bu çeviri bilgi amaçlıdır. Aynı metin [worker/PRIVACY.md](worker/PRIVACY.md) dosyasında da var.
+Son güncelleme: 2026-11-30. Bağlayıcı olan [İngilizce metindir](README.md#privacy); bu çeviri bilgi amaçlıdır. Aynı metin [worker/PRIVACY.md](worker/PRIVACY.md) dosyasında da var.
 
 **Otomatik raporlar siz "evet" diyene kadar kapalıdır.** Program ilk açılışta bir kez anonim rapor gönderip gönderemeyeceğini
 sorar. "Evet, gönder" demediğiniz sürece hiçbir şey toplanmaz ve gönderilmez. Seçiminizi istediğiniz zaman **Ayarlar**'dan
@@ -204,7 +204,8 @@ bir cihaz kimliği.
 **Nereye gider.** Program raporları HTTPS ile geliştiricinin işlettiği bir Cloudflare Worker'a (`hashido-api.zorba.dev`)
 gönderir; raporlar bir Cloudflare D1 veritabanında (Batı Avrupa) saklanır. IP adresiniz saklanmaz ve sunucu istek günlüğü
 tutmaz; Cloudflare, isteği iletmek için IP adresini yalnız kısa süre işler (Cloudflare'in gizlilik politikası). Raporlar
-satılmaz, reklam için kullanılmaz ve kimseyle paylaşılmaz.
+satılmaz, reklam için kullanılmaz ve kimseyle paylaşılmaz. Bir sorunu anlamak için geliştirici tek tek raporları bir yapay zekâ
+hizmetine (Anthropic'in Claude'u) verebilir; raporlar yukarıda sayılan alanlardan başka bir şey içermez.
 
 **Ne kadar süre.** Raporlar alındıktan 18 ay sonra kendiliğinden silinir.
 

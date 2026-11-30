@@ -184,7 +184,7 @@ repair, formatting; snapshots and the Time Machine structure; Fusion Drive; the 
 HFS+; hardware encryption of Apple Silicon/T2 internal disks.
 
 ## Privacy
-Last updated: 2026-11-25. This statement is binding in English; translations are for information only. The same text is in [worker/PRIVACY.md](worker/PRIVACY.md).
+Last updated: 2026-11-30. This statement is binding in English; translations are for information only. The same text is in [worker/PRIVACY.md](worker/PRIVACY.md).
 
 **Automatic reports are off until you say yes.** The first time the program starts it asks once whether it may send anonymous
 reports. Until you answer "Yes, send", nothing is collected or sent. You can change your choice at any time in **Settings**;
@@ -209,7 +209,8 @@ passwords, keys or password hints, computer name, user name, file paths, error m
 **Where it goes.** The program sends reports over HTTPS to `hashido-api.zorba.dev`, a Cloudflare Worker run by the developer,
 which stores them in a Cloudflare D1 database (Western Europe). Your IP address is not stored and the server keeps no request
 logs; Cloudflare processes the IP address only briefly to deliver the request (see Cloudflare's privacy policy). Reports are
-not sold, not used for advertising and not shared with anyone else.
+not sold, not used for advertising and not shared with anyone else. To help understand a problem, the developer may give
+individual reports to an AI service (Anthropic's Claude); they contain nothing beyond the fields listed above.
 
 **How long.** Reports are deleted automatically 18 months after they are received.
 
