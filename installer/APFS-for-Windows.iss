@@ -3,14 +3,18 @@
 ; WinFsp yoksa (veya 2.1'den eskiyse) içindeki resmi WinFsp kurulum paketini sessizce kurar.
 
 #ifndef AppVersion
-  #define AppVersion "1.9.1"
+  #define AppVersion "1.9.2"
 #endif
 ; Görünen ad: src/Apfs.Windows/Branding.cs ProductName ile aynı olmalı (BrandingTests). Metinler adı {#AppName} ile alır.
 #define AppName "Hashido"
-; Teknik kimlikler: ad değişse de DEĞİŞMEZ (yükseltmede eski değerler bulunsun; hizmetin günlük klasörü sabit).
+; Teknik kimlikler: ad değişse de DEĞİŞMEZ (yükseltmede eski değerler bulunsun).
 #define ServiceName "APFSforWindows"
-#define DataDirName "APFS for Windows"
 #define RunValueName "APFS for Windows"
+; Veri klasörleri (ProgramData, LOCALAPPDATA) ve HKCU ayar anahtarı 1.9.2'den beri yeni adla; 1.9.1 ve öncesinin adı LegacyName.
+; Taşımayı programın kendisi yapar (hizmet ProgramData'yı, tepsi kendi LOCALAPPDATA'sını ve HKCU'sunu; Apfs.Windows/DataPaths.cs);
+; kaldırma İKİ adı da temizler. HKLM'deki tepsi oturumları anahtarı (TrayRestart.cs) eski adla kalır.
+#define DataDirName "Hashido"
+#define LegacyName "APFS for Windows"
 #define SrcDir "..\publish\APFS for Windows"
 #define WinFspMsi "winfsp-2.1.25156.msi"
 
@@ -193,11 +197,15 @@ Type: files; Name: "{app}\zh-Hant\System.Windows.Forms.resources.dll"
 [UninstallDelete]
 ; Hizmetin rapor kuyruğu ve rapor ayarı (config.json): kaldırılıp yeniden kurulunca hizmet eski "açık" ayarıyla başlamasın.
 ; Günlük (log.txt) incelemek için kalır.
+; İki ad da (1.9.2): taşınmamış ya da "ikisi de var" durumunda kalmış eski klasör.
 Type: filesandordirs; Name: "{commonappdata}\{#DataDirName}\reports"
+Type: filesandordirs; Name: "{commonappdata}\{#LegacyName}\reports"
 ; Tepsinin gönderilmemiş raporları ve gönderilenler listesi (sent.jsonl). Aynı klasördeki tepsi günlüğü kalır.
 Type: filesandordirs; Name: "{localappdata}\{#DataDirName}\reports"
+Type: filesandordirs; Name: "{localappdata}\{#LegacyName}\reports"
 ; Tepsinin indirdiği güncelleme setup'ları (1.8.0).
 Type: filesandordirs; Name: "{localappdata}\{#DataDirName}\updates"
+Type: filesandordirs; Name: "{localappdata}\{#LegacyName}\updates"
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\apfs-tray.exe"; Parameters: "--show"; Comment: "{cm:ServiceDescription}"
@@ -297,7 +305,7 @@ var
   I, Code, Session, OwnSession: Integer;
   Own: DWORD;
 begin
-  RegDeleteValue(HKLM, 'SOFTWARE\{#DataDirName}', 'RestartTraySessions');
+  RegDeleteValue(HKLM, 'SOFTWARE\{#LegacyName}', 'RestartTraySessions');
   if ProcessIdToSessionId(GetCurrentProcessId, Own) then OwnSession := Own else OwnSession := -1;
   { Oturum numarası CSV'nin dördüncü alanı: "apfs-tray.exe","PID","Oturum adı","Oturum#","Bellek" }
   if not ExecAndCaptureOutput(ExpandConstant('{sys}\tasklist.exe'), '/FI "IMAGENAME eq apfs-tray.exe" /FO CSV /NH', '', SW_HIDE,
@@ -315,7 +323,7 @@ begin
     List := List + Field;
   end;
   if List <> '' then
-    RegWriteStringValue(HKLM, 'SOFTWARE\{#DataDirName}', 'RestartTraySessions', List);
+    RegWriteStringValue(HKLM, 'SOFTWARE\{#LegacyName}', 'RestartTraySessions', List);
 end;
 
 { Eski sürüm (veya install.ps1 kurulumu) çalışıyorsa dosyalar kilitli olmasın: tepsiyi kapat, hizmeti durdur (net stop bekler). }
@@ -389,9 +397,14 @@ end;
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep <> usPostUninstall then Exit;
-  RegDeleteValue(HKCU, 'Software\APFS for Windows', 'Reports');
-  RegDeleteKeyIfEmpty(HKCU, 'Software\APFS for Windows');
+  { İki ad da (1.9.2): taşıma yapılmadıysa onay eski anahtardadır }
+  RegDeleteValue(HKCU, 'Software\{#DataDirName}', 'Reports');
+  RegDeleteKeyIfEmpty(HKCU, 'Software\{#DataDirName}');
+  RegDeleteValue(HKCU, 'Software\{#LegacyName}', 'Reports');
+  RegDeleteKeyIfEmpty(HKCU, 'Software\{#LegacyName}');
+  { Yarıda kalmış anahtar taşımasının geçici kopyası (Apfs.Windows/DataPaths.cs StagingSuffix) }
+  RegDeleteKeyIncludingSubkeys(HKCU, 'Software\{#DataDirName}.tasiniyor');
   { Kurulumda yazılıp hizmetin okumadığı (yarıda kalmış kurulum) tepsi oturumları kaydı }
-  RegDeleteValue(HKLM, 'SOFTWARE\{#DataDirName}', 'RestartTraySessions');
-  RegDeleteKeyIfEmpty(HKLM, 'SOFTWARE\{#DataDirName}');
+  RegDeleteValue(HKLM, 'SOFTWARE\{#LegacyName}', 'RestartTraySessions');
+  RegDeleteKeyIfEmpty(HKLM, 'SOFTWARE\{#LegacyName}');
 end;

@@ -64,6 +64,10 @@ internal static class Program
             return;
         }
 
+        // 1.9.2: bu hesabın eski adlı klasörü (LOCALAPPDATA) ve ayar anahtarı (HKCU) yeni adlarına; ayar yazılmadan ve kuyruk
+        // açılmadan önce. Geliştirme kanalında dokunulmaz (kurulu programın verisi).
+        if (!dev) DataPaths.MigrateUserData();
+
         // 1.6.2: varsayılan tasarım Windows 11; eski sürümün yazdığı "brand" bir kez Windows 11'e çevrilir (palet okunmadan önce)
         UserSettings.MigrateDesignDefault();
 

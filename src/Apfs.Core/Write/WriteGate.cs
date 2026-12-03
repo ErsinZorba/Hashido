@@ -33,6 +33,8 @@ public sealed record LockedVolume(int Index, string Name);
 /// <item>şifreli birim (1.2.0) yalnızca: yazılım şifrelemesi tek anahtarla (fs bayrakları tam ONEKEY), kapsayıcıda NX_CRYPTO_SW,
 /// şifreleme işlemi yok/bitmiş (er_state 0, ENC_ROLLED yok, omap'te şifreleme/anahtar değiştirme bayrağı yok), dosya başına
 /// anahtar (crypto_state) yok ve tam denetim anahtarla temiz;</item>
+/// <item>şifrelemesi sonradan değiştirilmiş ya da kaldırılmış (ENC_ROLLED izli) birime, şifresiz olsa da yazılmaz; neden
+/// "şifrelemesi sonradan değiştirilmiş" (1.9.2; önce şifresizde "tanımadığı özellik");</item>
 /// <item>anahtarı verilmemiş (kilitli) böyle bir birim, kapsayıcıda en az bir yazılabilir birim (şifresiz ya da anahtarı verilmiş)
 /// varsa reddettirmez: <see cref="GateResult.LockedVolumes"/>'a girer ve dokunulmadan kalır (1.7.0); hepsi kilitliyse ret;</item>
 /// <item>kota hiçbir birimde, ayrılmış alan (rezerv) çok birimli kapsayıcıda hiçbir birimde tanımlı olmamalı (yazıcı kotaya
@@ -113,6 +115,11 @@ public static class WriteGate
             {
                 if ((fsFlags & ~ApfsFsFlagsAllowed) != 0)
                     Add("Gate.UnsupportedVolumeSetting", CoreText.U("Gate.UnsupportedVolumeSetting", name));
+                // Şifrelemesi Mac'te sonradan kaldırılmış birim (1.9.2): şifresiz ama ENC_ROLLED izi kalmış. Yazılmaz (gerçek diskteki
+                // iz doğrulanamadı; apfsck da ENC_ROLLED'ı doğrulamıyor); 1.9.1'e dek "tanımadığı özellik" deniyordu
+                // (yine de "yazılabilir" sayılır: yanındaki kilitli şifreli birime yanıltıcı bir "önce kilidini açın" eklenmesin)
+                if ((Bin.U64(v, 56) & ApfsConstants.ApfsIncompatEncRolled) != 0)
+                    Add("Gate.EncRolled", CoreText.U("Gate.EncRolled", name));
                 writable++;
             }
             // Kota yazıcıda gözetilmez; rezerv yalnız yazılan birim için gözetilir (kardeşin rezervi tüketilebilirdi)
@@ -125,7 +132,7 @@ public static class WriteGate
                 Add("Gate.EncryptionInProgress", CoreText.U("Gate.EncryptionInProgress", name));
             ulong incompat = Bin.U64(v, 56);
             if ((incompat & ApfsConstants.ApfsIncompatSealedVolume) != 0) Add("Gate.Sealed", CoreText.U("Gate.Sealed", name));
-            else if ((incompat & ~ApfsIncompatAllowed) != 0 || (Bin.U64(v, 40) & ~ApfsFeaturesAllowed) != 0 || Bin.U64(v, 48) != 0)
+            else if ((incompat & ~ApfsIncompatAllowed & ~ApfsConstants.ApfsIncompatEncRolled) != 0 || (Bin.U64(v, 40) & ~ApfsFeaturesAllowed) != 0 || Bin.U64(v, 48) != 0)
                 Add("Gate.UnknownVolumeFeature", CoreText.U("Gate.UnknownVolumeFeature", name));
         }
 

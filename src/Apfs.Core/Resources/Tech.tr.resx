@@ -1449,9 +1449,6 @@
   <data name="SmWriter.IpRingNoSlot" xml:space="preserve">
     <value>iç havuz bitmap halkasında boş yuva yok</value>
   </data>
-  <data name="SmWriter.MultiBlockIpBitmap" xml:space="preserve">
-    <value>çok bloklu iç havuz bitmap'i</value>
-  </data>
   <data name="SmWriter.StateFree" xml:space="preserve">
     <value>boş</value>
   </data>

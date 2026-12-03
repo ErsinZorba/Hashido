@@ -27,7 +27,7 @@ Plug the disk in and within a few seconds it shows up in File Explorer with a dr
 | 10 interface languages | English, Türkçe, Deutsch, Français, Español, Português (Brasil), Italiano, 日本語, 简体中文, 한국어 |
 
 ## Installation
-Run `Hashido-Setup-1.9.1.exe` and follow the wizard (Next › Install › Finish). Windows 10/11 (64-bit) is all you need;
+Run `Hashido-Setup-1.9.2.exe` and follow the wizard (Next › Install › Finish). Windows 10/11 (64-bit) is all you need;
 nothing else has to be installed: .NET comes with the program, and if the [WinFsp](https://winfsp.dev) driver is missing the wizard
 installs it too. After installation, **Hashido** is in the Start menu and the tray icon starts automatically at every sign-in.
 
@@ -37,10 +37,11 @@ installs it too. After installation, **Hashido** is in the Start menu and the tr
   (then called APFS for Windows), the program stays in its old folder, `C:\Program Files\APFS for Windows`.
 
 To uninstall: **Settings › Apps › Installed apps › Hashido › Uninstall**. Uninstalling writes nothing to your disks;
-the log (`C:\ProgramData\APFS for Windows\log.txt`) is kept for you to inspect, and WinFsp is not removed. Unsent reports and
-the list of sent ones (`C:\ProgramData\APFS for Windows\reports`, `%LOCALAPPDATA%\APFS for Windows\reports`) and your answer to the
+the log (`C:\ProgramData\Hashido\log.txt`) is kept for you to inspect, and WinFsp is not removed. Unsent reports and
+the list of sent ones (`C:\ProgramData\Hashido\reports`, `%LOCALAPPDATA%\Hashido\reports`; up to 1.9.1 these folders were named
+`APFS for Windows`, and both names are cleaned) and your answer to the
 automatic-reports question are deleted, so a reinstall asks again; passwords saved with "Remember on this computer" are
-deleted for the account that uninstalls; downloaded updates (`%LOCALAPPDATA%\APFS for Windows\updates`)
+deleted for the account that uninstalls; downloaded updates (`%LOCALAPPDATA%\Hashido\updates`)
 are deleted too; your language, appearance, notification and update settings are kept.
 
 ## Usage
@@ -184,7 +185,7 @@ repair, formatting; snapshots and the Time Machine structure; Fusion Drive; the 
 HFS+; hardware encryption of Apple Silicon/T2 internal disks.
 
 ## Privacy
-Last updated: 2026-11-30. This statement is binding in English; translations are for information only. The same text is in [worker/PRIVACY.md](worker/PRIVACY.md).
+Last updated: 2026-12-03. This statement is binding in English; translations are for information only. The same text is in [worker/PRIVACY.md](worker/PRIVACY.md) and on the [website](https://hashido.zorba.dev/privacy/).
 
 **Automatic reports are off until you say yes.** The first time the program starts it asks once whether it may send anonymous
 reports. Until you answer "Yes, send", nothing is collected or sent. You can change your choice at any time in **Settings**;
@@ -195,7 +196,7 @@ has answered "No" — one account's "No" stops them for every account.
 **What is sent and why.** Reports describe errors, crashes and successful operations (connecting a disk, unlocking, enabling
 writing, a writing session, safely ejecting). They help find bugs and show which disks and situations cause problems, especially
 with the experimental writing feature. A report contains only: program and Windows version, processor type, interface language,
-the operation, its result and error code, a rough duration range, the day; technical disk details: connection type (USB, NVMe…),
+the operation, its result, its error code and the program's fixed internal error identifier (e.g. `Omap.ObjectNotFound`; never a name or content), a rough duration range, the day; technical disk details: connection type (USB, NVMe…),
 sector and block size, partition scheme, number of APFS partitions and volumes, a rough size range (powers of two), APFS format
 feature flags, volume roles, encryption type, case sensitivity, whether snapshots exist, the name and version of the software
 that last wrote the volume (e.g. `apfs_kext (2313.1)`), a rough file count range; for writing sessions, rough ranges of the
@@ -214,11 +215,13 @@ individual reports to an AI service (Anthropic's Claude); they contain nothing b
 
 **How long.** Reports are deleted automatically 18 months after they are received.
 
-**On your computer.** Reports waiting to be sent are kept in `%ProgramData%\APFS for Windows\reports\` (at most 200) and, for
-the tray program's own crash reports, in `%LOCALAPPDATA%\APFS for Windows\reports\`. The last 20 reports sent are shown, exactly
-as sent, under **Settings › Show what was sent**. The program's log (`%ProgramData%\APFS for Windows\log.txt`, shown by
+**On your computer.** Reports waiting to be sent are kept in `%ProgramData%\Hashido\reports\` (at most 200) and, for
+the tray program's own crash reports, in `%LOCALAPPDATA%\Hashido\reports\`. The last 20 reports sent are shown, exactly
+as sent, under **Settings › Show what was sent**. The program's log (`%ProgramData%\Hashido\log.txt`, shown by
 "Open log") is never sent, but every account on this computer can read it; it contains the names of the disks and volumes that
-were connected and, when something goes wrong with a file, that file's name.
+were connected and, when something goes wrong with a file, that file's name. Up to version 1.9.1 these folders, and the settings
+key `HKEY_CURRENT_USER\Software\Hashido`, carried the program's old name, `APFS for Windows`; version 1.9.2 renames them when it
+first starts.
 
 **Your rights.** Because reports contain no identifier, nobody (including the developer) can tell which reports came from you,
 so individual reports cannot be found or deleted on request. Turning reports off stops all future reports.
@@ -229,12 +232,21 @@ when you click "Check now".
 Nothing about you or your disks is sent; GitHub sees the request as described in GitHub's privacy statement. If
 "Download and install updates automatically" is on (the default), the new setup file is downloaded from the project's
 GitHub release (`github.com`), checked against the SHA-256 checksum GitHub publishes for that file and rejected if it does not
-match, and installed only while no Mac disk is attached and only after you allow it in Windows' permission prompt (if User Account Control is set to elevate administrators
-without prompting, no prompt appears and the update installs on its own). The downloaded file is kept in `%LOCALAPPDATA%\APFS for Windows\updates` until the update is installed. Turning the option off
+match, and installed only while no Mac disk is attached (or, right after you sign in to Windows, while every attached Mac disk is
+read-only and no file on it is open: the disks are then safely ejected first and reattached if the update does not install) and
+only after you allow it in Windows' permission prompt (if User Account Control is set to elevate administrators
+without prompting, no prompt appears and the update installs on its own). The downloaded file is kept in `%LOCALAPPDATA%\Hashido\updates` until the update is installed. Turning the option off
 leaves only the notification.
 
 **Contact.** Questions and requests: [GitHub Issues](https://github.com/ErsinZorba/Hashido/issues). Changes to this
 statement are visible in the repository history.
+
+## Code signing policy
+Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+**Status:** the application to SignPath Foundation is pending; current releases are not signed yet.
+
+- Committers and reviewers: [ErsinZorba](https://github.com/ErsinZorba)
+- Approvers: [ErsinZorba](https://github.com/ErsinZorba)
 
 ## Building from source
 ```
@@ -252,7 +264,8 @@ own First Aid); the tests and development tools are not part of this repository.
 Hashido (橋戸) is Japanese for "bridge gate", a real family and place name: a gate between your Mac disk and Windows.
 It also carries "hash": every structure on an APFS disk has a checksum, and the program verifies these checksums and the
 name hashes so that every byte arrives intact. Up to version 1.3.0 the program was called APFS for Windows; some technical
-names (the service, the `C:\ProgramData\APFS for Windows` folder, the settings key) keep the old name so that upgrades work.
+names that you never see (the service, the program folder of upgraded installations) keep the old name so that upgrades work.
+The data folders and the settings key took the new name in version 1.9.2.
 
 ## License
 Copyright (C) 2026 Ersin Zorba. GNU General Public License version 3 (version 3 only; `GPL-3.0-only`), text in [LICENSE](LICENSE).

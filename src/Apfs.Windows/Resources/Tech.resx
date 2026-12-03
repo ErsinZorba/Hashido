@@ -414,6 +414,15 @@ Encrypted volumes: --password-prompt (asks for the password) or --password-stdin
   <data name="Svc.DataDirUntrusted" xml:space="preserve">
     <value>data folder: {0} could not be secured; until the next start the service writes there nothing and uses {1} instead.</value>
   </data>
+  <data name="Data.Moved" xml:space="preserve">
+    <value>data folder {0} was renamed to {1} (the program's new name; up to 1.9.1 it carried the old name).</value>
+  </data>
+  <data name="Data.BothKept" xml:space="preserve">
+    <value>{1} already exists, so the old {0} was left untouched and is no longer used.</value>
+  </data>
+  <data name="Data.MoveFailed" xml:space="preserve">
+    <value>{0} could not be renamed to {1} ({2}); the old location stays in use and the rename is retried at the next start.</value>
+  </data>
   <data name="Svc.PipeNameTaken" xml:space="preserve">
     <value>pipe name {0} is held by another process; the tray cannot connect until it is released. Retrying every 5 seconds.</value>
   </data>
@@ -569,6 +578,9 @@ Encrypted volumes: --password-prompt (asks for the password) or --password-stdin
   </data>
   <data name="Update.StartFailed" xml:space="preserve">
     <value>Update {0}: setup could not be started: {1}</value>
+  </data>
+  <data name="Update.DisksBusy" xml:space="preserve">
+    <value>Update {0}: not installed at sign-in: a disk has an open file or a copy in progress, or could not be ejected; nothing was forced, only the "ready" notice was shown.</value>
   </data>
   <data name="Update.Started" xml:space="preserve">
     <value>Update {0}: setup started.</value>

@@ -1449,9 +1449,6 @@
   <data name="SmWriter.IpRingNoSlot" xml:space="preserve">
     <value>no free slot in the internal pool bitmap ring</value>
   </data>
-  <data name="SmWriter.MultiBlockIpBitmap" xml:space="preserve">
-    <value>multi-block internal pool bitmap</value>
-  </data>
   <data name="SmWriter.StateFree" xml:space="preserve">
     <value>free</value>
   </data>

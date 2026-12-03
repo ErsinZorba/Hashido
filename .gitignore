@@ -13,3 +13,8 @@ fixtures/
 
 worker/node_modules/
 worker/.wrangler/
+
+# Sırlar (raporPaneliPlan 2.1; Claude okumaz)
+.env
+.dev.vars
+/.wrangler/

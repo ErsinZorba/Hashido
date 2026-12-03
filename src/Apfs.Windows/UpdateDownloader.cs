@@ -58,9 +58,9 @@ public sealed class UpdateDownloader : IDisposable
 
     /// <summary>
     /// Tepsinin indirme klasörü: yerel uygulama verisindeki teknik klasörün <c>updates</c> alt klasörü (kullanıcı başına;
-    /// kaldırıcı siler). Teknik klasör adı tek yerden (<see cref="ServiceLog.FallbackPathName"/>), raporlar klasörü gibi.
+    /// kaldırıcı siler). Klasör tek yerden (<see cref="DataPaths.UserDataDirectory"/>), raporlar klasörü gibi.
     /// </summary>
-    public static string DefaultDirectory => System.IO.Path.Combine(System.IO.Path.GetDirectoryName(ServiceLog.FallbackPathName)!, "updates");
+    public static string DefaultDirectory => System.IO.Path.Combine(DataPaths.UserDataDirectory, "updates");
 
     private readonly string _directory;
     private readonly TimeSpan _stall;

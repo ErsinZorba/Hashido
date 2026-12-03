@@ -77,6 +77,69 @@ public static class DataDirSecurity
     }
 
     /// <summary>
+    /// Kurulu hizmet (LocalSystem), <see cref="SecureServiceDataDirectory"/>'den ÖNCE (1.9.2): 1.9.1 ve öncesinin eski adlı ProgramData
+    /// klasörünü (<see cref="DataPaths.LegacyProgramDataDirectory"/>) <c>ProgramData\Hashido</c> adına tek adımda taşır. Hiçbir istisna
+    /// dışarı çıkmaz.
+    /// </summary>
+    public static DataPaths.Migration MigrateServiceDataDirectory()
+    {
+        try
+        {
+            // Kirli yeni klasörün izinleri SYSTEM'e okuma bile vermeyebilir: yedekle/geri yükle yetkileriyle (Secure gibi)
+            using var privileges = Privileges.Enable("SeTakeOwnershipPrivilege", "SeRestorePrivilege", "SeBackupPrivilege");
+            return MigrateLegacy(DataPaths.LegacyProgramDataDirectory, DataPaths.ProgramDataDirectory, []);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or Win32Exception or ArgumentException)
+        {
+            return new DataPaths.Migration(DataPaths.Outcome.Failed, DataPaths.LegacyProgramDataDirectory, DataPaths.ProgramDataDirectory, e.Message);
+        }
+    }
+
+    /// <summary>
+    /// Eski klasörü yeni adına taşır (yeniden adlandırma; içerik kopyalanmaz, bağ izlenmez: bağsa bağın kendisi taşınır ve ardından
+    /// <see cref="Secure"/> onu siler). Yeni adda zaten bir şey varsa: bağ, klasör olmayan ya da kirli (standart kullanıcının ProgramData'da
+    /// önceden açabileceği) bir şeyse <c>&lt;yeni&gt;.old-xxxxxxxx</c> olarak kenara alınır ve taşıma yapılır — yoksa hizmetin eski günlüğü
+    /// ve rapor onayları bir saldırganın klasörü yüzünden geride kalırdı; güvenilir bir klasörse yeni kazanır, eskiye dokunulmaz.
+    /// Taşınamazsa (eski klasörde açık tanıtıcı) eski yerinde kalır: o çalışmada <see cref="DataPaths.ServiceDataDirectory"/> onu seçer
+    /// ve hizmet onu güvenceye alır; sonraki açılış yeniden dener.
+    /// </summary>
+    internal static DataPaths.Migration MigrateLegacy(string legacy, string fresh, IReadOnlyList<SecurityIdentifier> alsoTrusted)
+    {
+        legacy = Path.GetFullPath(legacy);
+        fresh = Path.GetFullPath(fresh);
+        string? aside = null;
+        try
+        {
+            using (var old = OpenPath(legacy, FileReadAttributes | Synchronize))
+                if (old is null) return new DataPaths.Migration(DataPaths.Outcome.None, legacy, fresh);
+            using (var existing = OpenPath(fresh, FileReadAttributes | ReadControl | Synchronize))
+            {
+                if (existing is not null)
+                {
+                    var info = Info(existing);
+                    if (!IsLink(info) && IsDirectory(info) && !IsTainted(existing, TrustedSet(alsoTrusted)))
+                        return new DataPaths.Migration(DataPaths.Outcome.BothKept, legacy, fresh);
+                }
+            }
+            if (Exists(fresh)) aside = MovePathAside(fresh);
+            using var h = OpenPath(legacy, DeleteAccess | FileReadAttributes | Synchronize)
+                ?? throw new IOException(WinText.T("DataDir.StillLink", legacy));
+            Rename(h, null, @"\??\" + fresh, 0, legacy); // değiştirme bayrağı yok: bu arada yeni adda bir şey açıldıysa reddedilir
+            return new DataPaths.Migration(DataPaths.Outcome.Moved, legacy, fresh, MovedAside: aside);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or Win32Exception or ArgumentException)
+        {
+            return new DataPaths.Migration(DataPaths.Outcome.Failed, legacy, fresh, e.Message, aside);
+        }
+    }
+
+    private static bool Exists(string path)
+    {
+        using var h = OpenPath(path, FileReadAttributes | Synchronize);
+        return h is not null;
+    }
+
+    /// <summary>
     /// Hizmet dışındaki SYSTEM süreci (WinFsp Launcher'ın <c>apfs launcher-mount</c>'u) günlüğe yazmadan önce, HİÇBİR ŞEY
     /// değiştirmeden: kök var, bağ değil ve kirli değil, <c>log.txt</c>/<c>log.txt.1</c> varsa bağ değil, tek adlı, kirli değil. Değilse
     /// çağıran <see cref="ServiceLog.UseFallbackOnly"/> der (1.9.1; önceden güven kararına bakmadan ProgramData'ya yazıyordu).

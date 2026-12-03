@@ -1,5 +1,5 @@
 {
-  "$comment": "Hashido (APFS for Windows) raporlama olayı: uygulama (src/Apfs.Windows/Reporting/ReportSchema.cs) ve Worker (P3) AYNI dosyayı uygular. Yalnız şu anahtar sözcükler kullanılır: $ref (bu dosyanın üst düzey tanımlarından birinin adı: envelope, event, disk), type, properties, required, additionalProperties (false), enum, const, pattern, maxLength, minimum, maximum, items, maxItems. Tanımlanmamış her alan reddedilir. Sayısal 'Log2' alanları aralıktır: 0 → 0, aksi hâlde değerin ikili basamak sayısı (1 → 1, 2-3 → 2, 4-7 → 3, …); tam değer asla gönderilmez. Ad, seri numarası, UUID, tam boyut, parola/anahtar/ipucu, bilgisayar/kullanıcı adı, yol, istisna iletisi ve kalıcı cihaz kimliği için alan YOKTUR.",
+  "$comment": "Hashido (APFS for Windows) raporlama olayı: uygulama (src/Apfs.Windows/Reporting/ReportSchema.cs) ve Worker (P3) AYNI dosyayı uygular. Yalnız şu anahtar sözcükler kullanılır: $ref (bu dosyanın üst düzey tanımlarından birinin adı: envelope, event, disk), type, properties, required, additionalProperties (false), enum, const, pattern, maxLength, minimum, maximum, items, maxItems. Tanımlanmamış her alan reddedilir. Sayısal 'Log2' alanları aralıktır: 0 → 0, aksi hâlde değerin ikili basamak sayısı (1 → 1, 2-3 → 2, 4-7 → 3, …); tam değer asla gönderilmez. 'detail' (1.9.2) yalnız programın sabit iç hata tanımlayıcısıdır (metin kaynağı anahtarı, ör. Omap.ObjectNotFound). Ad, seri numarası, UUID, tam boyut, parola/anahtar/ipucu, bilgisayar/kullanıcı adı, yol, istisna iletisi ve kalıcı cihaz kimliği için alan YOKTUR.",
   "envelope": {
     "type": "object",
     "additionalProperties": false,
@@ -25,6 +25,7 @@
       "type": { "enum": ["mount", "unlock", "write-enable", "write-session", "eject", "disk-changed", "crash"] },
       "result": { "enum": ["ok", "fail", "refused", "busy", "detached", "abandoned"] },
       "code": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9.]{0,47}$" },
+      "detail": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9.]{0,47}$" },
       "gate": { "type": "array", "maxItems": 20, "items": { "type": "string", "pattern": "^(Gate|Write)\\.[A-Za-z]{1,40}$" } },
       "durLog2": { "type": "integer", "minimum": 0, "maximum": 64 },
       "day": { "type": "string", "pattern": "^20[0-9]{2}-[01][0-9]-[0-3][0-9]$" },

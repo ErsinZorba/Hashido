@@ -26,9 +26,17 @@ if (!ServiceLog.EchoToConsole)
     using var me = System.Security.Principal.WindowsIdentity.GetCurrent();
     if (me.IsSystem)
     {
+        // 1.9.2: eski adlı klasörler (DataPaths.LegacyDirName) önce yeni adlarına; güvence taşınmış (ya da taşınamadıysa eski) klasöre
+        var migrated = DataDirSecurity.MigrateServiceDataDirectory();
+        var localMigrated = DataPaths.MigrateLocalDirectory();
+        // Klasör bir kez seçilir ve sabitlenir: güvenceye alınan klasör, çalışma boyunca yazılan klasördür
+        DataPaths.PinServiceDataDirectory(DataPaths.ServiceDirectoryAfter(migrated));
         var secured = DataDirSecurity.SecureServiceDataDirectory();
         reportsTrusted = secured.ReportsTrusted;
         if (!secured.LogTrusted) ServiceLog.UseFallbackOnly();
+        if (migrated.MovedAside is { } movedAside) ServiceLog.Write(WinText.T("Svc.DataDirMovedAside", movedAside));
+        if (migrated.LogLine is { } m1) ServiceLog.Write(m1);
+        if (localMigrated.LogLine is { } m2) ServiceLog.Write(m2);
         if (secured.LinksRemoved > 0) ServiceLog.Write(WinText.T("Svc.DataDirLinksRemoved", secured.LinksRemoved));
         foreach (string aside in secured.MovedAside ?? []) ServiceLog.Write(WinText.T("Svc.DataDirMovedAside", aside));
         if (secured.FirstError is not null) ServiceLog.Write(WinText.T("Svc.DataDirSecureFailed", secured.FirstError));

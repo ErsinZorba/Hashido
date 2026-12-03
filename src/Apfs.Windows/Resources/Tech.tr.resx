@@ -414,6 +414,15 @@ Seçenekler: --volume N (birim sırası, varsayılan 0), --partition N (APFS bö
   <data name="Svc.DataDirUntrusted" xml:space="preserve">
     <value>veri klasörü: {0} güvenceye alınamadı; hizmet bir sonraki açılışa dek oraya hiçbir şey yazmaz, yerine {1} kullanılır.</value>
   </data>
+  <data name="Data.Moved" xml:space="preserve">
+    <value>veri yeri {0} yeni adıyla {1} oldu (programın yeni adı; 1.9.1'e dek eski adı taşıyordu).</value>
+  </data>
+  <data name="Data.BothKept" xml:space="preserve">
+    <value>{1} zaten var; eski {0} olduğu gibi bırakıldı ve artık kullanılmıyor.</value>
+  </data>
+  <data name="Data.MoveFailed" xml:space="preserve">
+    <value>{0} yeni adına ({1}) taşınamadı ({2}); eski yer kullanılmaya devam ediyor, bir sonraki açılışta yeniden denenecek.</value>
+  </data>
   <data name="Svc.PipeNameTaken" xml:space="preserve">
     <value>{0} kanal adı başka bir sürecin elinde; o bırakana dek tepsi bağlanamaz. 5 saniyede bir yeniden deneniyor.</value>
   </data>
@@ -569,6 +578,9 @@ Seçenekler: --volume N (birim sırası, varsayılan 0), --partition N (APFS bö
   </data>
   <data name="Update.StartFailed" xml:space="preserve">
     <value>Güncelleme {0}: setup başlatılamadı: {1}</value>
+  </data>
+  <data name="Update.DisksBusy" xml:space="preserve">
+    <value>Güncelleme {0}: oturum açılışında kurulmadı: bir diskte açık dosya ya da süren kopyalama var ya da disk çıkarılamadı; hiçbir şey zorlanmadı, yalnız "hazır" haberi verildi.</value>
   </data>
   <data name="Update.Started" xml:space="preserve">
     <value>Güncelleme {0}: setup başlatıldı.</value>

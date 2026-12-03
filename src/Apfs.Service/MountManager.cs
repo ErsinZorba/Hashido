@@ -156,6 +156,8 @@ internal sealed class MountManager : IDisposable
         public Guid? Uuid { get; set; }
         /// <summary>Raporlama: hata durumunun kodu (<see cref="ApfsErrorCode"/> adı; ileti değil).</summary>
         public string? FailureCode { get; set; }
+        /// <summary>Raporlama: hatanın kaynak anahtarı (<see cref="ApfsException.DetailKey"/>; 1.9.2), yoksa null.</summary>
+        public string? FailureDetail { get; set; }
         public ApfsMount? Mount { get; set; }
         public ApfsWritableMount? WritableMount { get; set; }
     }
@@ -458,12 +460,22 @@ internal sealed class MountManager : IDisposable
                     var tv = new TrackedVolume(c, p, r.Index, oid, r.Volume?.Name ?? WinText.U("Volume.DefaultName", r.Index));
                     volumes.Add(tv);
                     if (r.Volume is { } v) TryMount(disk, tv, v, notifyFailure);
+                    else if (r.Role is { } role && !ApfsVolume.IsUserVisibleRole(role))
+                    {
+                        // 1.9.2: kullanıcıya zaten gösterilmeyecek birim (ör. Mac sistem diskinin mühürlü "Macintosh HD"si,
+                        // şifreli iç birim) açılamazsa hata değil: açılsaydı da gizlenecekti. Bildirim yok, olay "ok" + gizli sayısı;
+                        // neden yalnız günlükte. Yazma kapısının Gate.Sealed reddi ayrı ve değişmez.
+                        tv.State = VolumeStatus.Hidden;
+                        tv.Message = WinText.U("Volume.InternalRole", ApfsVolume.RoleNameOf(role));
+                        ServiceLog.Write($"{disk.Key}: {tv.Name} ({ApfsVolume.RoleNameOf(role)}): {r.Error!.Message}");
+                    }
                     else if (r.Error!.Code == ApfsErrorCode.Encrypted) MarkNeedsPassword(disk, tv);
                     else
                     {
                         tv.State = VolumeStatus.Failed;
                         tv.Message = r.Error.Message;
                         tv.FailureCode = r.Error.Code.ToString();
+                        tv.FailureDetail = r.Error.DetailKey;
                         string text = WinText.U("Notice.VolumeOpenFailed", disk.Description, r.Index, r.Error.Message);
                         if (notifyFailure) AddNotice("hata", text);
                         else ServiceLog.Write($"{disk.Key}: {text}");
@@ -500,10 +512,11 @@ internal sealed class MountManager : IDisposable
                 _reports?.Record(() =>
                 {
                     int failed = volumes.Count(v => v.State == VolumeStatus.Failed);
+                    var firstFailed = volumes.FirstOrDefault(v => v.State == VolumeStatus.Failed);
                     return Event("mount", failed > 0 ? "fail" : "ok", disk, p, facts)
                         .WithVolumeCounts(volumes.Count(v => v.State == VolumeStatus.Mounted), volumes.Count(v => v.State == VolumeStatus.NeedsPassword),
                             volumes.Count(v => v.State == VolumeStatus.Hidden), failed)
-                        .WithCode(volumes.FirstOrDefault(v => v.State == VolumeStatus.Failed)?.FailureCode)
+                        .WithCode(firstFailed?.FailureCode).WithDetail(firstFailed?.FailureDetail)
                         .WithDuration(watch.Elapsed);
                 });
             if (kept) return;
@@ -515,7 +528,8 @@ internal sealed class MountManager : IDisposable
             string text = WinText.U("Notice.ContainerOpenFailed", disk.Description, e.Message);
             if (notifyFailure) AddNotice("hata", text);
             else ServiceLog.Write($"{disk.Key}: {text}");
-            if (report) _reports?.Record(() => Event("mount", "fail", disk, p, null).WithCode(e.Code.ToString()).WithDuration(watch.Elapsed));
+            if (report) _reports?.Record(() => Event("mount", "fail", disk, p, null).WithCode(e.Code.ToString()).WithDetail(e.DetailKey)
+                .WithDuration(watch.Elapsed));
         }
         catch (ObjectDisposedException) { } // disk bu arada bırakıldı (çıkarıldı)
     }
@@ -617,6 +631,7 @@ internal sealed class MountManager : IDisposable
             tv.State = VolumeStatus.Failed;
             tv.Message = e.Message;
             tv.FailureCode = e.Code.ToString();
+            tv.FailureDetail = e.DetailKey;
             if (notifyFailure) AddNotice("hata", WinText.U("Notice.MountFailed", v.Name, e.Message));
             else ServiceLog.Write($"{disk.Key}: {WinText.U("Notice.MountFailed", v.Name, e.Message)}");
             return false;
@@ -772,13 +787,14 @@ internal sealed class MountManager : IDisposable
             // boşaltır, durumu değiştirmez) yanıt boş sürücüye erişip istisnayla yanıtsız kalıyordu
             bool attached;
             string state;
-            string? mountPoint, message, failureCode;
-            lock (_gate) (attached, state, mountPoint, message, failureCode) = (IsAttached(disk), tv.State, tv.Mount?.MountPoint, tv.Message, tv.FailureCode);
+            string? mountPoint, message, failureCode, failureDetail;
+            lock (_gate) (attached, state, mountPoint, message, failureCode, failureDetail) =
+                (IsAttached(disk), tv.State, tv.Mount?.MountPoint, tv.Message, tv.FailureCode, tv.FailureDetail);
             if (!attached) return gone = DiskGoneDuringUnlock(disk, tv, uuid);
             DevPause("APFS_DEV_UNLOCK_RESPOND_DELAY_MS"); // yalnız geliştirme modu: bağlılık denetlendi, yanıt henüz kurulmadı
             if (state == VolumeStatus.Mounted && mountPoint is null) return gone = DiskGoneDuringUnlock(disk, tv, uuid);
             _reports?.Record(() => Event("unlock", state == VolumeStatus.Mounted ? "ok" : "fail", disk, container)
-                .WithCode(failureCode).WithDuration(watch.Elapsed));
+                .WithCode(failureCode).WithDetail(state == VolumeStatus.Mounted ? null : failureDetail).WithDuration(watch.Elapsed));
             return state == VolumeStatus.Mounted
                 ? new UnlockResponse(true, WinText.U("Unlock.Mounted", v.Name, mountPoint))
                 : new UnlockResponse(false, message ?? WinText.U("Unlock.MountFailed"));
@@ -791,7 +807,8 @@ internal sealed class MountManager : IDisposable
             if (!attached) return gone = DiskGoneDuringUnlock(disk, tv, uuid);
             // Parola yanlışsa günlüğe yalnızca olay yazılır, parola asla.
             ServiceLog.Write(WinText.T("Svc.UnlockFailed", disk.Key, tv.Name, e.Code));
-            _reports?.Record(() => Event("unlock", "fail", disk, container).WithCode(e.Code.ToString()).WithDuration(watch.Elapsed));
+            _reports?.Record(() => Event("unlock", "fail", disk, container).WithCode(e.Code.ToString()).WithDetail(e.DetailKey)
+                .WithDuration(watch.Elapsed));
             return new UnlockResponse(false, e.Message, Code: e.Code.ToString());
         }
         catch (ObjectDisposedException)
@@ -1052,7 +1069,7 @@ internal sealed class MountManager : IDisposable
         GateResult gate;
         string? refusal = null;
         List<string> refusalKeys = []; // raporda metin yerine anahtarlar
-        string? failCode = null;
+        string? failCode = null, failDetail = null;
         var keys = KeysOf(disk); // kapı ve yazıcılar aynı anahtarlarla (kapının kilitli saydığı birim yazıcıda da kilitli)
         try
         {
@@ -1064,6 +1081,8 @@ internal sealed class MountManager : IDisposable
             {
                 refusal = string.Join(" ", gate.Reasons);
                 refusalKeys.AddRange(gate.ReasonKeys);
+                // Tutarsızlıkta tam denetimin ilk hatasının anahtarı (1.9.2: sahada Gate.Inconsistent'in kökü görünmüyordu)
+                if (gate.ReasonKeys.Contains("Gate.Inconsistent")) failDetail = gate.Report?.FirstErrorKey;
             }
         }
         catch (Exception e)
@@ -1072,6 +1091,7 @@ internal sealed class MountManager : IDisposable
             refusal = WinText.U("Write.CheckFailed", e.Message);
             refusalKeys.Add("Write.CheckFailed");
             failCode = e is ApfsException ae ? ae.Code.ToString() : e.GetType().Name;
+            failDetail = (e as ApfsException)?.DetailKey;
         }
         if (refusal is not null)
         {
@@ -1082,7 +1102,7 @@ internal sealed class MountManager : IDisposable
             RemountReadOnly(disk, container, refusal);
             // Bildirim yok: neden yanıtta (tepsi penceresi açar) ve bölümün satırında
             _reports?.Record(() => Event("write-enable", failCode is null ? "refused" : "fail", disk, container)
-                .WithGate(refusalKeys).WithCode(failCode).WithDuration(watch.Elapsed));
+                .WithGate(refusalKeys).WithCode(failCode).WithDetail(failDetail).WithDuration(watch.Elapsed));
             return new UnlockResponse(false, refusal);
         }
 
@@ -1211,7 +1231,8 @@ internal sealed class MountManager : IDisposable
             string msg = WinText.U("Write.EnableFailed", e.Message);
             ServiceLog.Write($"{key}: {msg}");
             _reports?.Record(() => Event("write-enable", "fail", disk, container)
-                .WithCode(e is ApfsException ae ? ae.Code.ToString() : e.GetType().Name).WithDuration(watch.Elapsed));
+                .WithCode(e is ApfsException ae ? ae.Code.ToString() : e.GetType().Name).WithDetail((e as ApfsException)?.DetailKey)
+                .WithDuration(watch.Elapsed));
             bool stillAttached;
             lock (_gate) stillAttached = _disks.TryGetValue(key, out var current) && ReferenceEquals(current, disk);
             // Uyku yüzünden geri alındıysa bölüm satırına ret nedeni yazılmaz (diskin bir özelliği değil; yeniden denenebilir)

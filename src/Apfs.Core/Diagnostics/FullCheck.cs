@@ -24,10 +24,25 @@ public sealed class CheckReport
     /// <summary>Tırnak içindeki adları (dosya/klasör adları) "…" ile değiştirir; kişisel adlar günlüğe ve rapora girmesin.</summary>
     public static string HideNames(string s) => System.Text.RegularExpressions.Regex.Replace(s, "\"[^\"]*\"", "\"…\"");
 
+    /// <summary>
+    /// İlk hatanın kaynak anahtarı (ör. "Check.AllocCount"; 1.9.2): rapora yazma kapısının <c>Gate.Inconsistent</c> reddiyle
+    /// gider. Metin <c>CoreText.T</c>'den doğrudan gelmediyse null. Denetim yarıda kaldıysa nedenin (istisnanın) anahtarı.
+    /// </summary>
+    public string? FirstErrorKey { get; private set; }
+
     internal void Error(string s)
     {
+        if (Errors.Count == 0 && SuppressedErrors == 0) FirstErrorKey = CoreText.KeyOf(s);
         if (Errors.Count < MaxErrors) Errors.Add(s);
         else SuppressedErrors++;
+    }
+
+    /// <summary>Denetim istisnayla yarıda kaldı: ilk hata buysa anahtarı istisnanınki (yoksa "Check.Incomplete").</summary>
+    internal void Incomplete(ApfsException e)
+    {
+        bool first = Errors.Count == 0 && SuppressedErrors == 0;
+        Error(CoreText.T("Check.Incomplete", e.Detail ?? e.Message));
+        if (first) FirstErrorKey = e.DetailKey ?? "Check.Incomplete";
     }
 }
 
@@ -66,7 +81,7 @@ public static partial class FullCheck
         }
         catch (ApfsException e) when (e.Code is not ApfsErrorCode.IoError)
         {
-            r.Error(CoreText.T("Check.Incomplete", e.Detail ?? e.Message));
+            r.Incomplete(e);
         }
         return r;
     }

@@ -5,6 +5,10 @@ Este programa é software livre e de código aberto, distribuído sob a Licença
 
 O programa é fornecido sem nenhuma garantia. Recomendamos fazer backup dos seus discos do Mac antes de permitir que ele grave neles.
 
+O que esta instalação faz no seu computador: copia o programa para a pasta Arquivos de Programas, instala o driver WinFsp se ele estiver faltando, instala e inicia o serviço em segundo plano “Hashido” (LocalSystem), inicia o ícone da área de notificação a cada entrada no Windows para todos os usuários, adiciona o Hashido ao menu Iniciar e registra o programa no WinFsp Launcher. A desinstalação remove tudo isso; o WinFsp e o log são mantidos.
+
+Privacidade: relatórios anônimos só são enviados se você concordar na primeira vez que o programa for aberto. O programa pergunta ao GitHub se existe uma nova versão; você pode desligar isso em Configurações › Atualizações. Declaração de privacidade: https://hashido.zorba.dev/pt-br/privacy/
+
 Código-fonte: https://github.com/ErsinZorba/Hashido
 
 O texto completo da licença está no arquivo LICENSE, na pasta do programa, após a instalação.

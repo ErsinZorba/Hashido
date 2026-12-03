@@ -24,13 +24,17 @@ public enum UpdateTrigger
 /// <param name="IsAdministrator">Kullanıcı yönetici grubunda (bölünmüş jeton dahil).</param>
 /// <param name="DeclinedRecently">Bu sürüm son 24 saatte reddedildi ya da uygulanamadı.</param>
 /// <param name="SetupRunning">Bir Hashido setup'ı zaten çalışıyor (bu tepsiden ya da başka oturumdan).</param>
+/// <param name="AtStartup">Karar oturum açılışındaki denetimden (1.9.2; ana pencere kapanışı ve zamanlayıcı değil).</param>
+/// <param name="DisksReadOnly">Takılı bütün diskler salt okunur bağlı (hiçbir bölüm yazmaya açık değil; hizmete taze soruldu).</param>
 public readonly record struct UpdateInstallConditions(
-    bool AutoInstall, bool SetupReady, int? DiskCount, bool IsAdministrator, bool DeclinedRecently, bool SetupRunning);
+    bool AutoInstall, bool SetupReady, int? DiskCount, bool IsAdministrator, bool DeclinedRecently, bool SetupRunning,
+    bool AtStartup = false, bool DisksReadOnly = false);
 
 /// <summary>
 /// Uygulama içi güncellemenin saf kararları (1.8.0, <c>guncellemePlan</c> 2.3; tablo testleri <c>UpdatePolicyTests</c>) ve
 /// iki küçük sistem sorgusu (yönetici mi, setup çalışıyor mu). Kurulum anı: açılıştaki denetimin indirmesi bitince ve ana
-/// pencere kapatılınca; yalnız takılı Mac diski yokken (hizmet yanıt vermediyse kurulmaz).
+/// pencere kapatılınca; takılı Mac diski yokken (hizmet yanıt vermediyse kurulmaz). 1.9.2: oturum açılışında takılı diskler
+/// salt okunur ve boşsa onlar önce çıkarılır, sonra kurulur (<see cref="ShouldAutoInstall"/>).
 /// </summary>
 public static class UpdatePolicy
 {
@@ -64,9 +68,18 @@ public static class UpdatePolicy
         Version.TryParse(declinedVersion, out var d) && UpdateChecker.Normalize(d) == UpdateChecker.Normalize(version)
         && declinedUtc is { } t && t <= nowUtc && nowUtc - t < DeclineHold;
 
-    /// <summary>Kendiliğinden kurulum: her koşul tutmalı (biri yanlışsa kurulmaz).</summary>
+    /// <summary>
+    /// Kendiliğinden kurulum: her koşul tutmalı (biri yanlışsa kurulmaz). Takılı disk yoksa her kurulum anında; disk takılıysa
+    /// (1.9.2, kullanıcı kararının dar değişikliği) YALNIZ oturum açılışında ve bütün diskler salt okunurken — çağıran diskleri
+    /// "Güvenle çıkar"ın denetimiyle çıkarır (diskte açık dosya ya da süren kopyalama varsa hiçbir şey yapmadan vazgeçer, yalnız
+    /// "hazır" haberi), kurar, kurulum olmazsa geri bağlar. Neden: Mac'in iç diski hep takılı olan makinelerde kurulum hiç olmuyordu.
+    /// </summary>
     public static bool ShouldAutoInstall(UpdateInstallConditions c) =>
-        c.AutoInstall && c.SetupReady && c.DiskCount == 0 && c.IsAdministrator && !c.DeclinedRecently && !c.SetupRunning;
+        c.AutoInstall && c.SetupReady && c.IsAdministrator && !c.DeclinedRecently && !c.SetupRunning
+        && (c.DiskCount == 0 || (c.DiskCount > 0 && ReleasesDisks(c)));
+
+    /// <summary>Kurulum takılı diskler çıkarılarak yapılacak (1.9.2): disk var, oturum açılışı, hepsi salt okunur.</summary>
+    public static bool ReleasesDisks(UpdateInstallConditions c) => c.DiskCount > 0 && c.AtStartup && c.DisksReadOnly;
 
     /// <summary>
     /// "Hazır, tıklayıp Kur'a basabilirsiniz" balonu (1.9.0): kendiliğinden kurulumu YALNIZ takılı Mac diski engelliyor (öbür her koşul
@@ -74,7 +87,8 @@ public static class UpdatePolicy
     /// Sürüm başına bir kez (tepsi hatırlar).
     /// </summary>
     public static bool ShouldAnnounceReady(UpdateInstallConditions c) =>
-        c.AutoInstall && c.SetupReady && c.DiskCount > 0 && c.IsAdministrator && !c.DeclinedRecently && !c.SetupRunning;
+        c.AutoInstall && c.SetupReady && c.DiskCount > 0 && c.IsAdministrator && !c.DeclinedRecently && !c.SetupRunning
+        && !ReleasesDisks(c);
 
     /// <summary>
     /// Zamanlayıcı (6 sa) denetiminin indirdiği sürüm için "hazır" haberi (1.9.1): zamanlayıcı kurmaz, o yüzden disk sayısına

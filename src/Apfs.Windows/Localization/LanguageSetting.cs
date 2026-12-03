@@ -5,12 +5,12 @@ using Microsoft.Win32;
 namespace Apfs.Windows.Localization;
 
 /// <summary>
-/// Kullanıcının elle seçtiği arayüz dili (HKCU\Software\APFS for Windows, "Language"). Değer yoksa ya da geçersizse
-/// Windows'un görüntü dili kullanılır.
+/// Kullanıcının elle seçtiği arayüz dili (HKCU\Software\Hashido, "Language"; 1.9.1'e dek eski adlı anahtar — taşınmadıysa
+/// okurken o, <see cref="DataPaths.LegacyUserKeyPath"/>). Değer yoksa ya da geçersizse Windows'un görüntü dili kullanılır.
 /// </summary>
 public static class LanguageSetting
 {
-    public const string DefaultKeyPath = @"Software\APFS for Windows";
+    public const string DefaultKeyPath = DataPaths.UserKeyPath;
     private const string ValueName = "Language";
 
     /// <summary>Kayıt yolu; yalnız testler değiştirir.</summary>
@@ -21,7 +21,7 @@ public static class LanguageSetting
     {
         try
         {
-            using var key = Registry.CurrentUser.OpenSubKey(KeyPath);
+            using var key = DataPaths.OpenUserKeyForRead(KeyPath);
             return Languages.Resolve(key?.GetValue(ValueName) as string);
         }
         catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException) { return null; }
@@ -40,6 +40,7 @@ public static class LanguageSetting
             log(WinText.T("Language.SaveFailed", "test"));
             return false;
         }
+        DataPaths.BeforeUserKeyWrite(KeyPath); // eski adlı anahtar taşınmadıysa önce o (1.9.2)
         try
         {
             using var key = Registry.CurrentUser.CreateSubKey(KeyPath);

@@ -1,0 +1,94 @@
+# Release build on GitHub-hosted runners: builds the setup wizard from this public repository with tools\build-installer.ps1
+# and uploads it, unsigned, as an artifact (with the program folder). Code signing (SignPath) will be added as later steps;
+# the upload step has an id so they can use its artifact-id. Tests are not part of this repository.
+name: Build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # Only in the public repository (the private working copy spends no minutes).
+    if: ${{ github.repository == 'ErsinZorba/Hashido' }}
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      DOTNET_NOLOGO: "1"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      INNO_VERSION: "6.7.3"
+      INNO_URL: https://github.com/jrsoftware/issrc/releases/download/is-6_7_3/innosetup-6.7.3.exe
+      # From the winget manifest JRSoftware.InnoSetup 6.7.3 (microsoft/winget-pkgs), InstallerSha256.
+      INNO_SHA256: 9C73C3BAE7ED48D44112A0F48E66742C00090BDB5BEF71D9D3C056C66E97B732
+      WINFSP_URL: https://github.com/winfsp/winfsp/releases/download/v2.1/winfsp-2.1.25156.msi
+      WINFSP_SHA256: 073A70E00F77423E34BED98B86E600DEF93393BA5822204FAC57A29324DB9F7A
+    steps:
+      # The runner has core.autocrlf=true; build from the files exactly as committed.
+      - name: Keep line endings as committed
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.404"
+
+      - name: Inno Setup ${{ env.INNO_VERSION }}
+        shell: pwsh
+        run: |
+          $key = 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\Inno Setup 6_is1'
+          $have = (Get-ItemProperty $key -ErrorAction SilentlyContinue).DisplayVersion
+          Write-Host "Inno Setup on the runner: $have"
+          if ($have -ne $env:INNO_VERSION) {
+            $exe = Join-Path $env:RUNNER_TEMP 'innosetup.exe'
+            Invoke-WebRequest -Uri $env:INNO_URL -OutFile $exe
+            $hash = (Get-FileHash $exe -Algorithm SHA256).Hash
+            if ($hash -ne $env:INNO_SHA256) { throw "Inno Setup SHA-256 does not match: $hash" }
+            $p = Start-Process $exe -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', '/ALLUSERS' -Wait -PassThru
+            if ($p.ExitCode -ne 0) { throw "Inno Setup installer exit code $($p.ExitCode)" }
+            $have = (Get-ItemProperty $key).DisplayVersion
+          }
+          if ($have -ne $env:INNO_VERSION) { throw "Inno Setup $have, expected $env:INNO_VERSION" }
+          # build-installer.ps1 looks in LOCALAPPDATA first: make sure it uses the checked machine-wide copy.
+          if (Test-Path "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe") { throw 'A per-user Inno Setup would be used instead' }
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { throw 'ISCC.exe not found' }
+
+      # The official, unmodified WinFsp package embedded in the setup (build-installer.ps1 also checks its signature).
+      - name: WinFsp 2.1 package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force installer\redist | Out-Null
+          $msi = 'installer\redist\winfsp-2.1.25156.msi'
+          Invoke-WebRequest -Uri $env:WINFSP_URL -OutFile $msi
+          $hash = (Get-FileHash $msi -Algorithm SHA256).Hash
+          if ($hash -ne $env:WINFSP_SHA256) { throw "WinFsp MSI SHA-256 does not match: $hash" }
+
+      - name: Build the setup
+        id: setup
+        shell: pwsh
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\build-installer.ps1
+          if ($LASTEXITCODE -ne 0) { throw "build-installer.ps1 exit code $LASTEXITCODE" }
+          $version = ([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          $setup = "publish\Hashido-Setup-$version.exe"
+          if (-not (Test-Path $setup)) { throw "$setup missing" }
+          Get-FileHash $setup -Algorithm SHA256 | Format-List Algorithm, Hash, Path
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Upload the unsigned setup
+        id: upload-unsigned
+        uses: actions/upload-artifact@v7
+        with:
+          name: Hashido-Setup-${{ steps.setup.outputs.version }}-unsigned
+          path: |
+            publish/Hashido-Setup-${{ steps.setup.outputs.version }}.exe
+            publish/APFS for Windows/
+          if-no-files-found: error

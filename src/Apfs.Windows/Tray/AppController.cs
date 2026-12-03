@@ -241,6 +241,7 @@ public sealed class AppController : IDisposable
     /// </summary>
     private void ShowNotices(List<Notice> notices)
     {
+        if (QuietNotices) return; // açılıştaki güncelleme diskleri çıkarıyor (1.9.2): "kabloyu çekebilirsiniz" balonları çıkmasın
         var mode = _services.NotificationMode;
         var shown = notices.Where(n => TrayModel.ShowsNotice(mode, NoticeLevelOf([n]), n.Requested)).ToList();
         if (shown.Count == 0) return;
@@ -555,6 +556,72 @@ public sealed class AppController : IDisposable
         }
     }
 
+    // ---------------- Açılıştaki güncelleme için diskler (1.9.2) ----------------
+
+    /// <summary>Hizmetin disk bildirimleri balona çıkmıyor (imleç yine ilerler): yalnız açılıştaki güncelleme diskleri çıkarırken.</summary>
+    internal bool QuietNotices { get; private set; }
+
+    /// <summary>Oturum açılışındaki kendiliğinden kurulumun disk erişimi (<see cref="TrayFeatures"/>, <see cref="UpdatePolicy.ReleasesDisks"/>).</summary>
+    public UpdateDiskAccess UpdateDiskAccess => new(FreshAllReadOnlyAsync, ReleaseIdleForUpdateAsync, RestoreAfterUpdateAsync);
+
+    /// <summary>Taze durum: hiçbir birim yazmaya açık değil ve yazma geçişi ya da çıkarma sürmüyor. Yanıt yoksa null.</summary>
+    internal async Task<bool?> FreshAllReadOnlyAsync()
+    {
+        var s = await FreshStatusAsync();
+        if (s is null) return null;
+        return _switching.Count == 0 && _ejecting.Count == 0 && s.Disks.All(d => d.Volumes.All(v => !v.Writable));
+    }
+
+    /// <summary>
+    /// Bütün diskleri ZORLAMADAN çıkarır (hizmet açık dosya ya da süren kopyalama görürse hiçbir şey yapmadan "meşgul" der): soru
+    /// sorulmaz, kutu açılmaz, disk bildirimleri balona çıkmaz. Biri meşgulse ya da çıkarılamazsa, ya da bu arada yeni bir disk
+    /// takıldıysa çıkardıkları geri bağlanır ve false döner. Yazmaya açık disk çıkarılmaz (çağıran önce sorar; arada açıldıysa false).
+    /// </summary>
+    internal async Task<bool> ReleaseIdleForUpdateAsync()
+    {
+        QuietNotices = true;
+        bool ejected = false, released = false;
+        try
+        {
+            var s = await FreshStatusAsync();
+            if (s is null) return false;
+            foreach (var d in s.Disks)
+            {
+                if (d.Volumes.Any(v => v.Writable) || !_ejecting.Add(d.Id)) return false;
+                RaiseIfChanged();
+                UnlockResponse? r;
+                try { r = await SendEjectAsync(d.Id, force: false); }
+                finally
+                {
+                    _ejecting.Remove(d.Id);
+                    RaiseIfChanged();
+                }
+                if (r is not { Ok: true }) return false; // meşgul (Busy) ya da hata: zorlanmaz
+                ejected = true;
+            }
+            if (await FreshDiskCountAsync() is not 0) return false; // bu arada takılan disk (yanıt yoksa da kurulmaz)
+            await PollAsync(); // çıkarma bildirimleri sessizce geçilsin
+            released = true;
+            return true;
+        }
+        finally
+        {
+            // Başarıda diskler çıkarılmış ve bildirimler sessiz kalır (kurulum sürer; olmazsa RestoreAfterUpdateAsync)
+            if (!released)
+            {
+                if (ejected) await RescanAsync();
+                QuietNotices = false;
+            }
+        }
+    }
+
+    /// <summary>Kurulum olmadı: çıkarılan diskler yeniden bağlanır ("Yeniden tara"), bildirimler yeniden balona çıkar.</summary>
+    internal async Task RestoreAfterUpdateAsync()
+    {
+        try { await RescanAsync(); }
+        finally { QuietNotices = false; }
+    }
+
     private async Task<UnlockResponse?> SendEjectAsync(string disk, bool force)
     {
         var (reached, r) = await RequestAsync<UnlockResponse>(new Request("eject", Disk: disk, Force: force), TimeSpan.FromSeconds(60));
@@ -680,7 +747,10 @@ public sealed class AppController : IDisposable
         else await ModalAsync(() => ui.InformAsync(null, null, WinText.U("Log.NoneYet"), InformIcon.Info));
     }
 
-    /// <summary>Açılacak günlük dosyası: hizmetinki, yoksa yedek yol; ikisi de yoksa null.</summary>
+    /// <summary>
+    /// Açılacak günlük dosyası: hizmetinki, yoksa yedek yol; ikisi de yoksa null. Yollar <see cref="DataPaths"/>'ten: hizmet
+    /// ProgramData'yı henüz taşımadıysa eski adlı klasördeki günlük (1.9.2).
+    /// </summary>
     internal static string? LogPath()
     {
         string path = File.Exists(ServiceLog.PathName) ? ServiceLog.PathName : ServiceLog.FallbackPathName;

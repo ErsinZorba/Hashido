@@ -92,7 +92,9 @@ internal static partial class MountCommand
     /// </summary>
     public static int RunFromLauncher(CliOptions o)
     {
-        // SYSTEM olarak koşar (WinFsp Launcher): ProgramData günlüğüne yalnız hizmetin güvenceye aldığı hâldeyse yazılır (1.9.1)
+        // SYSTEM olarak koşar (WinFsp Launcher): ProgramData günlüğüne yalnız hizmetin güvenceye aldığı hâldeyse yazılır (1.9.1).
+        // Klasör bir kez seçilip sabitlenir (1.9.2): denetlenen klasör, yazılan klasördür. Taşımayı yalnız hizmet yapar.
+        DataPaths.PinServiceDataDirectory(DataPaths.ServiceDataDirectory);
         if (!DataDirSecurity.IsServiceLogAreaSafe()) ServiceLog.UseFallbackOnly();
         string disk = o.Require(0, "disk");
         if (SourceOpener.ParsePhysicalDrive(disk) is null)

@@ -2,19 +2,18 @@ namespace Apfs.Windows;
 
 /// <summary>
 /// Arka planda (hizmet veya WinFsp Launcher altında) çalışırken mesajların kaybolmaması için basit günlük:
-/// %ProgramData%\APFS for Windows\log.txt. Bu dosyaya yazılamıyorsa (ör. hizmet değil normal kullanıcıyken)
-/// %LOCALAPPDATA%\APFS for Windows\log.txt kullanılır. Parola veya dosya içeriği asla yazılmaz.
+/// %ProgramData%\Hashido\log.txt. Bu dosyaya yazılamıyorsa (ör. hizmet değil normal kullanıcıyken)
+/// %LOCALAPPDATA%\Hashido\log.txt kullanılır. Parola veya dosya içeriği asla yazılmaz. 1.9.1'e dek klasörler programın eski
+/// adını taşıyordu: yollar her seferinde <see cref="DataPaths"/>'ten (taşıma olmadıysa eski klasör).
 /// </summary>
 public static class ServiceLog
 {
     private const long MaxBytes = 1 << 20;
     private static readonly Lock Gate = new();
 
-    public static string PathName { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "APFS for Windows", "log.txt");
+    public static string PathName => Path.Combine(DataPaths.ServiceDataDirectory, "log.txt");
 
-    public static string FallbackPathName { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "APFS for Windows", "log.txt");
+    public static string FallbackPathName => Path.Combine(DataPaths.UserDataDirectory, "log.txt");
 
     /// <summary>Geliştirme (konsol) modunda satırlar ayrıca standart hataya yazılır.</summary>
     public static bool EchoToConsole { get; set; }

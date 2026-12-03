@@ -3,6 +3,16 @@ using Apfs.Windows.Reporting;
 namespace Apfs.Windows.Tray;
 
 /// <summary>
+/// Oturum açılışındaki kendiliğinden kurulumun disklere erişimi (1.9.2; <see cref="UpdatePolicy.ReleasesDisks"/>). Gerçeği
+/// <see cref="AppController"/>; testte sahte.
+/// </summary>
+/// <param name="AllReadOnly">Hizmete taze sorulur: takılı bütün diskler salt okunur mu (yanıt yoksa null = kurma).</param>
+/// <param name="ReleaseIdle">Bütün diskleri "Güvenle çıkar"ın denetimiyle, ZORLAMADAN çıkarır; birinde açık dosya/kopyalama varsa ya
+/// da biri çıkarılamazsa durur, çıkardıklarını geri bağlar ve false döner. Bu arada disk bildirimleri balona çıkmaz.</param>
+/// <param name="Restore">Kurulum olmadı (başlamadı, izin verilmedi): çıkarılan diskler yeniden bağlanır, bildirimler eski hâline döner.</param>
+public sealed record UpdateDiskAccess(Func<Task<bool?>> AllReadOnly, Func<Task<bool>> ReleaseIdle, Func<Task> Restore);
+
+/// <summary>
 /// Tepsinin arka plan işleri: otomatik raporlar (<see cref="ReportClient"/>) ve güncelleme (1.8.0: denetim, setup'ı indirip
 /// doğrulama, kendiliğinden ya da elle kurulum; <c>guncellemePlan</c> Parça 2). Raporlar arayüz iş parçacığının dışında; güncelleme
 /// akışının durumu yalnız arayüz iş parçacığında değişir (ağ ve dosya işi arka planda). Ağ hataları sessizce yutulur, setup
@@ -15,6 +25,7 @@ public sealed class TrayFeatures : IDisposable
     private readonly IUiHost _host;
     private readonly UpdateServices _services;
     private readonly Func<Task<int?>> _diskCount;
+    private readonly UpdateDiskAccess? _disks;
     private readonly UiTimer _startupTimer;
     private readonly UiTimer _periodicTimer;
     private ReportClient? _client;
@@ -27,9 +38,11 @@ public sealed class TrayFeatures : IDisposable
     /// <param name="diskCount">Hizmete taze sorulan disk sayısı; yanıt yoksa null (kendiliğinden kurulum koşulu).</param>
     /// <param name="services">Dış dünya (testte sahte); null = gerçekleri.</param>
     /// <param name="time">Zaman (testte elle ilerletilen); null = sistem saati.</param>
+    /// <param name="disks">Açılışta salt okunur diskleri çıkarıp kurmak için (1.9.2); null = yalnız disksizken kurulur.</param>
     public TrayFeatures(SynchronizationContext ui, IUiHost host, ReportRecorder local, Func<Task<int?>> diskCount,
-        UpdateServices? services = null, TimeProvider? time = null)
+        UpdateServices? services = null, TimeProvider? time = null, UpdateDiskAccess? disks = null)
     {
+        _disks = disks;
         _ui = ui;
         _host = host;
         _services = services ?? UpdateServices.Default;
@@ -140,7 +153,7 @@ public sealed class TrayFeatures : IDisposable
     public void MainWindowShown() => _ = CheckAsync(UpdateTrigger.MainWindow);
 
     /// <summary>Ana pencere kapatıldı (tepsiye gizlendi): koşullar tutarsa kendiliğinden kur.</summary>
-    public void MainWindowClosed() => _ = TryAutoInstallAsync();
+    public void MainWindowClosed() => _ = TryAutoInstallAsync(atStartup: false);
 
     /// <summary>Elle denetim (Ayarlar › Şimdi denetle, alt bağlantı): sınırsız; bulunan sürüm her zamanki gibi işlenir.</summary>
     public Task<UpdateCheckResult> CheckNowAsync() => CheckAsync(UpdateTrigger.Manual);
@@ -184,7 +197,7 @@ public sealed class TrayFeatures : IDisposable
                 if (trigger == UpdateTrigger.Manual) _ = DownloadAsync(info);
                 else if (await DownloadAsync(info) is { } got)
                 {
-                    if (trigger == UpdateTrigger.Startup) await TryAutoInstallAsync();
+                    if (trigger == UpdateTrigger.Startup) await TryAutoInstallAsync(atStartup: true);
                     // Zamanlayıcı kurmaz (kurulum anı açılış ve ana pencere kapanışı), ama haber verir (1.9.1): yoksa tepsisi günlerce
                     // açık kalan yönetici indirilen sürümü hiç duymuyordu
                     else if (trigger == UpdateTrigger.Timer) AnnounceTimerReady(got);
@@ -274,30 +287,68 @@ public sealed class TrayFeatures : IDisposable
         }
     }
 
-    /// <summary>Kendiliğinden kurulum koşulları tutuyorsa (<see cref="UpdatePolicy.ShouldAutoInstall"/>) setup'ı başlatır.</summary>
-    private async Task TryAutoInstallAsync()
+    /// <summary>
+    /// Kendiliğinden kurulum koşulları tutuyorsa (<see cref="UpdatePolicy.ShouldAutoInstall"/>) setup'ı başlatır. Oturum açılışında
+    /// takılı diskler salt okunursa (1.9.2) önce onlar zorlamadan çıkarılır; biri meşgulse kurulmaz, yalnız "hazır" haberi.
+    /// </summary>
+    private async Task TryAutoInstallAsync(bool atStartup)
     {
         // Elle "Kur" sürüyorsa kurulumu o sahiplenir (1.9.1): çıkardığı diskleri ret ya da hata olursa yalnız o geri bağlar
         if (_ready is not { } ready || SetupRunning || Updating) return;
         // Yalnız hâlâ bildirilen sürüm (sunucu sonradan "güncel" dediyse geri çekilmiştir)
         if (!Version.TryParse(UserSettings.UpdateNotifiedVersion, out var notified) || UpdateChecker.Normalize(notified) != UpdateChecker.Normalize(ready.Version)) return;
         int? disks = await _diskCount();
+        bool readOnly = atStartup && disks > 0 && _disks is not null && await _disks.AllReadOnly() == true;
         if (Updating) return; // disk sorgusu sürerken elle Kur başladı
         var c = new UpdateInstallConditions(
             AutoInstall, _ready == ready, disks, _services.IsAdministrator(),
             UpdatePolicy.DeclinedRecently(ready.Version, UserSettings.UpdateDeclinedVersion, UserSettings.UpdateDeclinedUtc, DateTime.UtcNow),
-            SetupRunning || _services.AnySetupRunning());
+            SetupRunning || _services.AnySetupRunning(), atStartup, readOnly);
         string version = ready.Version.ToString(3);
         if (UpdatePolicy.ShouldAnnounceReady(c)) AnnounceReady(version);
         if (!UpdatePolicy.ShouldAutoInstall(c)) return;
-        if (_announcedInstall != version)
+        if (!UpdatePolicy.ReleasesDisks(c))
         {
-            _announcedInstall = version;
-            // Ayarlar › Bildirimler'den BAĞIMSIZ, "tamamen kapat"ta da (kullanıcı 2026-11-22 "Kalsın"): bildirimden çok hemen açılacak
-            // Windows izin penceresinin açıklaması; habersiz izin penceresi şüphe uyandırır
-            Balloon?.Invoke(WinText.U("Update.Installing", Branding.ProductName, version));
+            AnnounceInstalling(version);
+            StartSetup(ready);
+            return;
         }
-        StartSetup(ready);
+        // Çıkarmadan setup başlayana dek Updating (1.9.2): elle Kur başlamasın, dil/tasarım yeniden başlaması diskler çıkarılmışken
+        // tepsiyi kapatmasın (setup başlayınca SetupRunning onu bekletir)
+        Updating = true;
+        UpdateChanged?.Invoke();
+        try
+        {
+            if (!await _disks!.ReleaseIdle())
+            {
+                _services.Log(WinText.T("Update.DisksBusy", version));
+                AnnounceReady(version); // açık dosya ya da çıkarılamayan disk: kurulum anı gelmedi, yalnız haber
+                return;
+            }
+            // Bu arada kullanıcının elle başlattığı başka bir setup ya da bırakılan sürüm
+            if (_ready != ready || SetupRunning || _services.AnySetupRunning())
+            {
+                await _disks.Restore();
+                return;
+            }
+            AnnounceInstalling(version);
+            if (!StartSetup(ready, _disks.Restore)) await _disks.Restore();
+        }
+        finally
+        {
+            Updating = false;
+            UpdateChanged?.Invoke();
+        }
+    }
+
+    /// <summary>"Güncelleniyor" balonu, sürüm başına bir kez.</summary>
+    private void AnnounceInstalling(string version)
+    {
+        if (_announcedInstall == version) return;
+        _announcedInstall = version;
+        // Ayarlar › Bildirimler'den BAĞIMSIZ, "tamamen kapat"ta da (kullanıcı 2026-11-22 "Kalsın"): bildirimden çok hemen açılacak
+        // Windows izin penceresinin açıklaması; habersiz izin penceresi şüphe uyandırır
+        Balloon?.Invoke(WinText.U("Update.Installing", Branding.ProductName, version));
     }
 
     /// <summary>

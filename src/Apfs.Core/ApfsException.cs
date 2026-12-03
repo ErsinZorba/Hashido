@@ -30,11 +30,18 @@ public sealed class ApfsException : Exception
     public ApfsErrorCode Code { get; }
     public string? Detail { get; }
 
+    /// <summary>
+    /// Ayrıntı metninin kaynak anahtarı (ör. "Omap.ObjectNotFound"; 1.9.2): ayrıntı <c>CoreText.T</c>'nin az önce ürettiği
+    /// metnin kendisiyse; başka yoldan kurulmuşsa null. Rapora iletinin yerine yalnız bu gider (ad ya da içerik taşımaz).
+    /// </summary>
+    public string? DetailKey { get; }
+
     public ApfsException(ApfsErrorCode code, string? detail = null, Exception? inner = null)
         : base(Describe(code, detail), inner)
     {
         Code = code;
         Detail = detail;
+        DetailKey = CoreText.KeyOf(detail);
     }
 
     public static string Describe(ApfsErrorCode code, string? detail) => code switch

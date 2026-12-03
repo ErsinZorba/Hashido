@@ -130,7 +130,10 @@ public sealed class ApfsVolume : IDisposable
     public static bool IsUserVisibleRole(ushort role) =>
         role is ApfsConstants.RoleNone or ApfsConstants.RoleUser or ApfsConstants.RoleData or ApfsConstants.RoleBackup;
 
-    public string RoleName => Role switch
+    public string RoleName => RoleNameOf(Role);
+
+    /// <summary>Rolün kullanıcı dilindeki adı (rolsüz birimde boş).</summary>
+    public static string RoleNameOf(ushort role) => role switch
     {
         ApfsConstants.RoleNone => "",
         ApfsConstants.RoleSystem => CoreText.U("Volume.RoleSystem"),
@@ -142,8 +145,22 @@ public sealed class ApfsVolume : IDisposable
         ApfsConstants.RoleData => CoreText.U("Volume.RoleData"),
         ApfsConstants.RoleUpdate => CoreText.U("Volume.RoleUpdate"),
         ApfsConstants.RoleBackup => CoreText.U("Volume.RoleBackup"),
-        _ => $"0x{Role:x}",
+        _ => $"0x{role:x}",
     };
+
+    /// <summary>
+    /// Açılamayan birimin rolünü yalnız süper bloğundan okur (kilit, ağaç ya da mühür denetimi yok). Süper blok okunamazsa ya da
+    /// APSB değilse null: rolü bilinmeyen birim hata olarak kalır.
+    /// </summary>
+    public static ushort? TryReadRole(ApfsContainer container, ulong oid)
+    {
+        try
+        {
+            var sb = container.Reader.ReadObject(container.Omap.Resolve(oid, container.Xid).Paddr, ApfsConstants.TypeFs, oid);
+            return Bin.U32(sb, 32) == ApfsConstants.ApfsMagic ? Bin.U16(sb, 964) : null;
+        }
+        catch (ApfsException) { return null; }
+    }
 
     /// <summary>
     /// Birimi açar. Şifreli birimde <paramref name="passwordProvider"/> çağrılır (null dönerse veya verilmemişse Encrypted hatası,

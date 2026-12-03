@@ -5,6 +5,10 @@ Copyright (C) 2026 Ersin Zorba
 
 이 프로그램은 어떠한 보증도 없이 제공됩니다. 쓰기를 허용하기 전에 Mac 디스크를 백업하는 것이 좋습니다.
 
+이 설치 프로그램이 컴퓨터에서 하는 일: 프로그램을 Program Files 폴더에 복사하고, WinFsp 드라이버가 없으면 설치하고, 백그라운드 서비스 “Hashido”(LocalSystem)를 설치하고 시작하며, 모든 사용자가 로그인할 때마다 알림 영역 아이콘을 시작하고, 시작 메뉴에 Hashido를 추가하고, 프로그램을 WinFsp Launcher에 등록합니다. 제거하면 이 모든 것이 제거되며, WinFsp와 로그는 남습니다.
+
+개인정보: 익명 보고서는 프로그램을 처음 시작할 때 동의한 경우에만 전송됩니다. 프로그램은 GitHub에 새 버전이 있는지 묻습니다. 이 기능은 설정 › 업데이트에서 끌 수 있습니다. 개인정보 처리방침: https://hashido.zorba.dev/ko/privacy/
+
 소스 코드: https://github.com/ErsinZorba/Hashido
 
 라이선스 전문은 설치 후 프로그램 폴더의 LICENSE 파일에 있습니다.

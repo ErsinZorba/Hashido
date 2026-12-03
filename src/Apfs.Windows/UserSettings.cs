@@ -224,7 +224,7 @@ public static class UserSettings
     {
         try
         {
-            using var key = Registry.CurrentUser.OpenSubKey(LanguageSetting.KeyPath);
+            using var key = DataPaths.OpenUserKeyForRead(LanguageSetting.KeyPath); // taşınmadıysa eski anahtar (1.9.2)
             value = key?.GetValue(name);
             return true;
         }
@@ -246,6 +246,7 @@ public static class UserSettings
     private static bool Write(string name, object? value)
     {
         if (WriteFault?.Invoke(name) == true) return false;
+        DataPaths.BeforeUserKeyWrite(LanguageSetting.KeyPath); // eski adlı anahtar taşınmadıysa önce o (1.9.2)
         try
         {
             using var key = Registry.CurrentUser.CreateSubKey(LanguageSetting.KeyPath);

@@ -27,7 +27,7 @@ Diski takarsınız, birkaç saniye içinde Dosya Gezgini'nde sürücü harfi ola
 | 10 arayüz dili | Türkçe, English, Deutsch, Français, Español, Português (Brasil), Italiano, 日本語, 简体中文, 한국어 |
 
 ## Kurulum
-`Hashido-Setup-1.9.1.exe` dosyasını çalıştırın ve sihirbazı izleyin (İleri › Kur › Son). Windows 10/11 (64 bit) yeter;
+`Hashido-Setup-1.9.2.exe` dosyasını çalıştırın ve sihirbazı izleyin (İleri › Kur › Son). Windows 10/11 (64 bit) yeter;
 başka bir şey kurmanız gerekmez: .NET programla birlikte gelir, [WinFsp](https://winfsp.dev) sürücüsü yoksa sihirbaz onu da kurar.
 Kurulumdan sonra Başlat menüsünde **Hashido** bulunur ve tepsi simgesi her oturumda kendiliğinden açılır.
 
@@ -37,10 +37,11 @@ Kurulumdan sonra Başlat menüsünde **Hashido** bulunur ve tepsi simgesi her ot
   (o zamanki adıyla APFS for Windows) yükseltirseniz program eski klasöründe, `C:\Program Files\APFS for Windows`'ta kalır.
 
 Kaldırmak için: **Ayarlar › Uygulamalar › Yüklü uygulamalar › Hashido › Kaldır**. Kaldırma disklerinize hiçbir şey yazmaz;
-günlük (`C:\ProgramData\APFS for Windows\log.txt`) incelemeniz için bırakılır, WinFsp kaldırılmaz. Gönderilmemiş
-raporlar ile gönderilenlerin listesi (`C:\ProgramData\APFS for Windows\reports`, `%LOCALAPPDATA%\APFS for Windows\reports`) ve otomatik raporlar
+günlük (`C:\ProgramData\Hashido\log.txt`) incelemeniz için bırakılır, WinFsp kaldırılmaz. Gönderilmemiş
+raporlar ile gönderilenlerin listesi (`C:\ProgramData\Hashido\reports`, `%LOCALAPPDATA%\Hashido\reports`; 1.9.1'e dek bu klasörlerin
+adı `APFS for Windows`'tu, iki ad da temizlenir) ve otomatik raporlar
 sorusuna verdiğiniz cevap silinir, yeniden kurulumda yeniden sorulur; "Bu bilgisayarda hatırla" ile kaydedilen parolalar
-kaldıran hesap için silinir; indirilmiş güncellemeler (`%LOCALAPPDATA%\APFS for Windows\updates`)
+kaldıran hesap için silinir; indirilmiş güncellemeler (`%LOCALAPPDATA%\Hashido\updates`)
 de silinir; dil, görünüm, bildirim ve güncelleme ayarlarınız kalır.
 
 ## Kullanım
@@ -179,7 +180,7 @@ Kilitli şifreli birime yazma; şifreli birimin parolasını değiştirme, şifr
 Fusion Drive; mühürlü macOS sistem birimi; DMG/sparsebundle dosyaları; HFS+; Apple Silicon/T2 dahili disk donanım şifrelemesi.
 
 ## Gizlilik
-Son güncelleme: 2026-11-30. Bağlayıcı olan [İngilizce metindir](README.md#privacy); bu çeviri bilgi amaçlıdır. Aynı metin [worker/PRIVACY.md](worker/PRIVACY.md) dosyasında da var.
+Son güncelleme: 2026-12-03. Bağlayıcı olan [İngilizce metindir](README.md#privacy); bu çeviri bilgi amaçlıdır. Aynı metin [worker/PRIVACY.md](worker/PRIVACY.md) dosyasında ve [web sitesinde](https://hashido.zorba.dev/tr/privacy/) de var.
 
 **Otomatik raporlar siz "evet" diyene kadar kapalıdır.** Program ilk açılışta bir kez anonim rapor gönderip gönderemeyeceğini
 sorar. "Evet, gönder" demediğiniz sürece hiçbir şey toplanmaz ve gönderilmez. Seçiminizi istediğiniz zaman **Ayarlar**'dan
@@ -189,8 +190,8 @@ toplanır — bir hesabın "Hayır"ı bütün hesaplar için durdurur.
 
 **Ne gönderilir, neden.** Raporlar hataları, çökmeleri ve başarılı işlemleri (disk bağlama, kilit açma, yazmaya açma, yazma
 oturumu, güvenle çıkarma) anlatır. Hataları bulmaya ve özellikle deneysel yazma özelliğinde hangi disklerin ve durumların sorun
-çıkardığını görmeye yarar. Bir rapor yalnız şunları içerir: program ve Windows sürümü, işlemci türü, arayüz dili, işlem, sonucu
-ve hata kodu, kaba süre aralığı, gün; diskin teknik özellikleri: bağlantı türü (USB, NVMe…), sektör ve blok boyutu, bölüm
+çıkardığını görmeye yarar. Bir rapor yalnız şunları içerir: program ve Windows sürümü, işlemci türü, arayüz dili, işlem, sonucu,
+hata kodu ve programın sabit iç hata tanımlayıcısı (ör. `Omap.ObjectNotFound`; ad ya da içerik asla), kaba süre aralığı, gün; diskin teknik özellikleri: bağlantı türü (USB, NVMe…), sektör ve blok boyutu, bölüm
 şeması, APFS bölümü ve birim sayısı, kaba boyut aralığı (2'nin kuvvetleri), APFS biçim özellik bayrakları, birim rolleri,
 şifreleme türü, harf duyarlılığı, anlık görüntü (snapshot) olup olmadığı, birime en son yazan yazılımın adı ve sürümü (ör.
 `apfs_kext (2313.1)`), kaba dosya sayısı aralığı; yazma oturumlarında kaydetme, bayt ve işlem sayılarının kaba aralıkları ve
@@ -209,10 +210,12 @@ hizmetine (Anthropic'in Claude'u) verebilir; raporlar yukarıda sayılan alanlar
 
 **Ne kadar süre.** Raporlar alındıktan 18 ay sonra kendiliğinden silinir.
 
-**Bilgisayarınızda.** Gönderilmeyi bekleyen raporlar `%ProgramData%\APFS for Windows\reports\` klasöründe (en çok 200), tepsi
-programının kendi çökme raporları ise `%LOCALAPPDATA%\APFS for Windows\reports\` klasöründe durur. Gönderilen son 20 rapor, gönderildiği biçimiyle **Ayarlar › Gönderilenleri göster**'de görünür. Programın günlüğü
-(`%ProgramData%\APFS for Windows\log.txt`, "Günlüğü aç"ın gösterdiği) hiç gönderilmez ama bu bilgisayardaki her hesap onu
-okuyabilir; günlükte bağlanan disklerin ve birimlerin adları ve bir dosyada sorun çıkınca o dosyanın adı bulunur.
+**Bilgisayarınızda.** Gönderilmeyi bekleyen raporlar `%ProgramData%\Hashido\reports\` klasöründe (en çok 200), tepsi
+programının kendi çökme raporları ise `%LOCALAPPDATA%\Hashido\reports\` klasöründe durur. Gönderilen son 20 rapor, gönderildiği biçimiyle **Ayarlar › Gönderilenleri göster**'de görünür. Programın günlüğü
+(`%ProgramData%\Hashido\log.txt`, "Günlüğü aç"ın gösterdiği) hiç gönderilmez ama bu bilgisayardaki her hesap onu
+okuyabilir; günlükte bağlanan disklerin ve birimlerin adları ve bir dosyada sorun çıkınca o dosyanın adı bulunur. 1.9.1 sürümüne
+kadar bu klasörler ve `HKEY_CURRENT_USER\Software\Hashido` ayar anahtarı programın eski adını (`APFS for Windows`) taşıyordu;
+1.9.2 ilk açılışında onları yeni adına taşır.
 
 **Haklarınız.** Raporlar hiçbir kimlik taşımadığı için hiç kimse (geliştirici dahil) hangi raporun sizden geldiğini bilemez; bu
 yüzden tek tek raporlar istek üzerine bulunamaz ya da silinemez. Raporları kapatmak bundan sonraki bütün raporları durdurur.
@@ -222,12 +225,21 @@ yüzden tek tek raporlar istek üzerine bulunamaz ya da silinemez. Raporları ka
 çalışırken günde bir kez ve "Şimdi denetle"ye tıkladığınızda. Size ya da disklerinize dair hiçbir şey gönderilmez; GitHub isteği kendi gizlilik açıklamasındaki
 gibi görür. "Güncellemeleri kendiliğinden indir ve kur" açıksa (varsayılan), yeni kurulum dosyası projenin GitHub
 sürümünden (`github.com`) indirilir, GitHub'ın o dosya için yayımladığı SHA-256 sağlama değeriyle karşılaştırılır, tutmazsa
-reddedilir; yalnız takılı Mac diski yokken ve Windows'un izin penceresinde siz onaylayınca kurulur (Kullanıcı Hesabı Denetimi yöneticileri
+reddedilir; yalnız takılı Mac diski yokken (ya da Windows'ta oturum açtığınız anda takılı bütün Mac diskleri salt okunurken ve
+üzerlerinde açık dosya yokken: diskler önce güvenle çıkarılır, güncelleme kurulmazsa yeniden bağlanır) ve Windows'un izin
+penceresinde siz onaylayınca kurulur (Kullanıcı Hesabı Denetimi yöneticileri
 sormadan yükseltecek biçimde ayarlıysa izin penceresi çıkmaz, güncelleme kendiliğinden kurulur). İndirilen dosya
-güncelleme kurulana dek `%LOCALAPPDATA%\APFS for Windows\updates` klasöründe durur. Seçeneği kapatırsanız yalnız bildirim kalır.
+güncelleme kurulana dek `%LOCALAPPDATA%\Hashido\updates` klasöründe durur. Seçeneği kapatırsanız yalnız bildirim kalır.
 
 **İletişim.** Sorular ve istekler: [GitHub Issues](https://github.com/ErsinZorba/Hashido/issues). Bu açıklamadaki
 değişiklikler depo geçmişinde görünür.
+
+## Kod imzalama politikası
+Ücretsiz kod imzası [SignPath.io](https://about.signpath.io/) tarafından, sertifika [SignPath Foundation](https://signpath.org/) tarafından sağlanır.
+**Durum:** SignPath Foundation başvurusu sürüyor; şimdiki sürümler henüz imzalı değil.
+
+- Commit yazanlar ve gözden geçirenler: [ErsinZorba](https://github.com/ErsinZorba)
+- Onaylayanlar: [ErsinZorba](https://github.com/ErsinZorba)
 
 ## Kaynaktan derleme
 ```
@@ -245,7 +257,8 @@ testler ve geliştirme araçları bu depoda yer almaz.
 Hashido (橋戸) Japoncada "köprü kapısı" demektir; gerçek bir soyadı ve yer adıdır: Mac diskinizle Windows arasında bir kapı.
 İçinde "hash" de var: APFS diskteki her yapının bir denetim toplamı vardır; program bu denetim toplamlarını ve ad karmalarını
 doğrular, böylece her bayt bozulmadan ulaşır. Program 1.3.0 sürümüne kadar APFS for Windows adını taşıyordu; yükseltmeler
-sorunsuz olsun diye bazı teknik adlar (hizmet, `C:\ProgramData\APFS for Windows` klasörü, ayar anahtarı) eski adla kalır.
+sorunsuz olsun diye hiç görmediğiniz bazı teknik adlar (hizmet, yükseltilen kurulumların program klasörü) eski adla kalır. Veri
+klasörleri ve ayar anahtarı 1.9.2'de yeni adı aldı.
 
 ## Lisans
 Copyright (C) 2026 Ersin Zorba. GNU Genel Kamu Lisansı sürüm 3 (yalnız sürüm 3; `GPL-3.0-only`), metni [LICENSE](LICENSE).

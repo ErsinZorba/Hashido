@@ -85,6 +85,19 @@ public static partial class ReportEvents
         return e;
     }
 
+    /// <summary>
+    /// Hatanın programdaki sabit iç tanımlayıcısı (metin kaynağı anahtarı, ör. "Omap.ObjectNotFound"; 1.9.2): kodun
+    /// NEREDEN geldiğini söyler. Ad, yol ya da içerik taşımaz; biçime uymayan değer (anahtar olmayan bir şey) yazılmaz.
+    /// </summary>
+    public static JsonObject WithDetail(this JsonObject e, string? key)
+    {
+        if (key is not null && DetailPattern().IsMatch(key)) e["detail"] = key;
+        return e;
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"^[A-Za-z][A-Za-z0-9.]{0,47}$")]
+    private static partial System.Text.RegularExpressions.Regex DetailPattern();
+
     public static JsonObject WithDuration(this JsonObject e, TimeSpan t)
     {
         e["durLog2"] = DurationLog2(t);

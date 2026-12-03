@@ -36,11 +36,11 @@ public sealed class ReportRecorder
         _enabled = Effective();
     }
 
-    /// <summary>ProgramData'daki günlük klasörünün altında "reports" (teknik klasör; ürün adıyla değişmez).</summary>
-    public static string DefaultServiceDirectory => Path.Combine(Path.GetDirectoryName(ServiceLog.PathName)!, "reports");
+    /// <summary>ProgramData'daki hizmet klasörünün altında "reports" (<see cref="DataPaths.ServiceDataDirectory"/>).</summary>
+    public static string DefaultServiceDirectory => Path.Combine(DataPaths.ServiceDataDirectory, "reports");
 
-    /// <summary>Tepsinin kendi kuyruğu: LOCALAPPDATA'daki yedek günlük klasörünün altında "reports".</summary>
-    public static string DefaultUserDirectory => Path.Combine(Path.GetDirectoryName(ServiceLog.FallbackPathName)!, "reports");
+    /// <summary>Tepsinin kendi kuyruğu: LOCALAPPDATA'daki klasörün altında "reports" (<see cref="DataPaths.UserDataDirectory"/>).</summary>
+    public static string DefaultUserDirectory => Path.Combine(DataPaths.UserDataDirectory, "reports");
 
     public string Directory { get; }
 

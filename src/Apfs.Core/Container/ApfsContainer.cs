@@ -224,7 +224,7 @@ public sealed class ApfsContainer : IDisposable
             }
             catch (ApfsException e) when (e.Code is not ApfsErrorCode.IoError)
             {
-                result.Add(new VolumeOpenResult(i, null, e));
+                result.Add(new VolumeOpenResult(i, null, e, ApfsVolume.TryReadRole(this, oid)));
             }
         }
         return result;
@@ -325,4 +325,6 @@ public sealed class ApfsContainer : IDisposable
     }
 }
 
-public sealed record VolumeOpenResult(int Index, ApfsVolume? Volume, ApfsException? Error);
+/// <param name="Role">Açılamayan birimin rolü (süper bloğundan ucuz okuma; okunamazsa null). Hizmet kullanıcıya zaten
+/// gösterilmeyecek roldeki açılamayan birimi (ör. mühürlü sistem birimi) hata saymaz, gizler (1.9.2).</param>
+public sealed record VolumeOpenResult(int Index, ApfsVolume? Volume, ApfsException? Error, ushort? Role = null);

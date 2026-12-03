@@ -14,7 +14,11 @@ namespace Apfs.Write;
 /// düğüm sınırı sorunu yoktur.) macOS'tan kalan boş kuyruk kayıtları oturumun ilk işleminde bitmap'e geri verilir.
 /// Aynı işlemde ayrılıp bırakılan blok hiç kalıcı olmadığından hemen boşa çıkar.</item>
 /// <item>Parça bitmap'leri, CIB'ler ve CAB'lar yerinde değiştirilmez: commit'te iç havuzdan yeni bir kopyaya yazılır, eskisi iç
-/// havuz boş kuyruğuna girer. İç havuzun kendi bitmap'i 16 kopyalık halkada bir sonraki boş yuvaya yazılır.</item>
+/// havuz boş kuyruğuna girer. İç havuzun kendi bitmap'i (<c>sm_ip_bm_size_in_blocks</c> = n blok; ~1,32 TiB üstünde n &gt; 1)
+/// 16 × n yuvalık halkada durur: commit'te yalnız DEĞİŞEN bitmap blokları halkanın boş listesinin başından alınan yeni yuvalara
+/// yazılır (önce bütün yeni yuvalar alınır, sonra eskiler listenin sonuna eklenir; değişen bloğun xid'i güncellenir). Eski yuva
+/// ancak liste ~14 commit boyunca dönünce yeniden kullanılır → bir önceki checkpoint'in bitmap'i bu commit'te ezilmez (1.9.2;
+/// 1.9.1'e dek n &gt; 1 reddediliyordu).</item>
 /// </list>
 /// </summary>
 internal sealed class SpacemanWriter
@@ -44,7 +48,8 @@ internal sealed class SpacemanWriter
 
     private readonly MutableBTree _fqIp, _fqMain;
     private int _searchHint;
-    private bool _ipDirty; // iç havuz bitmap'i diskteki son kopyadan farklı (halkada yeni yuvaya yazılmalı)
+    // İç havuz bitmap'inin diskteki son kopyasından farklı blokları (sırası; halkada yeni yuvaya yazılmalı)
+    private readonly SortedSet<int> _dirtyIpBlocks = [];
 
     public SpacemanWriter(ObjectReader reader, NxSuperblock sb, Checkpoint cp, Func<ulong> newEphemeralOid)
     {
@@ -52,7 +57,6 @@ internal sealed class SpacemanWriter
         _bs = reader.BlockSize;
         var sm = Spaceman.Read(reader, sb, cp);
         if (sm.Tier2.BlockCount != 0) throw new ApfsException(ApfsErrorCode.Unsupported, CoreText.T("SmWriter.FusionSpaceman"));
-        if (sm.IpBmSizeInBlocks != 1) throw new ApfsException(ApfsErrorCode.Unsupported, CoreText.T("SmWriter.MultiBlockIpBitmap"));
         if (sm.Main.CabCount != 0) throw new ApfsException(ApfsErrorCode.Unsupported, CoreText.T("SmWriter.CibUnsupported"));
         Mapping = sm.Mapping;
         _raw = (byte[])sm.Raw.Clone();
@@ -364,20 +368,39 @@ internal sealed class SpacemanWriter
         bool was = (_ipBitmap[bit >> 3] & mask) != 0;
         if (was == used) throw ApfsException.Corrupt(CoreText.T("SmWriter.IpBlockAlreadyState", paddr, (used ? CoreText.T("SmWriter.StateUsed") : CoreText.T("SmWriter.StateFree"))));
         _ipBitmap[bit >> 3] = (byte)(used ? _ipBitmap[bit >> 3] | mask : _ipBitmap[bit >> 3] & ~mask);
-        _ipDirty = true;
+        _dirtyIpBlocks.Add((int)(bit / (_bs * 8UL)));
     }
 
     private ulong AllocateIp()
     {
-        for (ulong i = 0; i < _ipBlockCount; i++)
-            if ((_ipBitmap[i >> 3] & (1 << (int)(i & 7))) == 0)
-            {
-                SetIp(_ipBase + i, used: true);
-                _allocatedIpThisTx.Add(_ipBase + i);
-                return _ipBase + i;
-            }
-        throw ApfsException.Corrupt(CoreText.T("SmWriter.IpFull"));
+        // Dolu baytlar topluca atlanır (7 TiB'ta iç havuz ~175 bin blok; değişen her parça bitmap'i ve CIB için bir arama)
+        uint count = checked((uint)_ipBlockCount);
+        uint i = IpSearchStartForTest < count ? NextFree(_ipBitmap, IpSearchStartForTest, count) : count;
+        if (i >= count) i = NextFree(_ipBitmap, 0, count);
+        if (i >= count) throw ApfsException.Corrupt(CoreText.T("SmWriter.IpFull"));
+        SetIp(_ipBase + i, used: true);
+        _allocatedIpThisTx.Add(_ipBase + i);
+        return _ipBase + i;
     }
+
+    /// <summary>
+    /// Testler: iç havuz bitmap'inin BÜTÜN bloklarını değişmiş sayar (içerik aynı kalır) → sonraki commit n yuvayı birden döndürür.
+    /// Doğal iş yükü iç havuzu en küçük adresten doldurduğundan çoğu commit yalnız ilk bloğu değiştirir.
+    /// </summary>
+    internal void MarkWholeIpBitmapDirtyForTest()
+    {
+        for (int i = 0; i < _ipBitmap.Length / (int)_bs; i++) _dirtyIpBlocks.Add(i);
+    }
+
+    /// <summary>
+    /// Testler: iç havuz ayırması bu bitten aramaya başlar (orada boş yoksa baştan). Son bitmap bloğuna yöneltilince yeni kopyalar orada,
+    /// bırakılan eskiler ilk blokta değişir → bir commit'te birden çok blok GERÇEK ayırma/bırakma yoluyla değişir (kirli blok takibi
+    /// zorla kirletmeden bağımsız sınanır). Varsayılan 0 (en küçük adres).
+    /// </summary>
+    internal uint IpSearchStartForTest { get; set; }
+
+    /// <summary>İç havuz bitmap'inin blok sayısı (n) ve bir bloğun kapsadığı bit sayısı (testler).</summary>
+    internal (int Blocks, uint BitsPerBlock) IpBitmapShapeForTest => (_ipBitmap.Length / (int)_bs, _bs * 8);
 
     private void FreeIp(ulong paddr)
     {
@@ -432,8 +455,8 @@ internal sealed class SpacemanWriter
         WriteFreeQueueInfo(Spaceman.SfqMain, CountQueue(_fqMain), xid);
         WriteFreeQueueInfo(Spaceman.SfqIp, CountQueue(_fqIp), xid);
 
-        // 4) İç havuz bitmap'i: halkadaki boş listenin başından yeni yuva; eskisi listenin sonuna
-        if (_ipDirty) { writes.Add(RotateIpBitmap(xid)); _ipDirty = false; }
+        // 4) İç havuz bitmap'i: değişen her blok için halkadaki boş listenin başından yeni yuva; eskileri listenin sonuna
+        if (_dirtyIpBlocks.Count > 0) { writes.AddRange(RotateIpBitmap(xid)); _dirtyIpBlocks.Clear(); }
 
         _allocatedThisTx.Clear();
         _allocatedIpThisTx.Clear();
@@ -483,28 +506,47 @@ internal sealed class SpacemanWriter
         return b;
     }
 
-    private (ulong, byte[]) RotateIpBitmap(ulong xid)
+    /// <summary>
+    /// Değişen iç havuz bitmap bloklarını halkada yeni yuvalara taşır. Boş liste baştan (head) kuyruğa (tail) bağlıdır; kuyruk
+    /// boştur ama "sonraki"si 0xFFFF'tir ve listeden ALINMAZ (liste hiç boşalmaz; apfsck check_ip_free_next). Önce bütün yeni
+    /// yuvalar alınır, sonra eskiler sona eklenir: aynı commit'te eski (bir önceki checkpoint'in gösterdiği) yuva yeni kopyaya
+    /// verilemez. Değişmeyen blokların yuvası ve xid'i olduğu gibi kalır.
+    /// </summary>
+    private List<(ulong, byte[])> RotateIpBitmap(ulong xid)
     {
         uint ringLen = Bin.U32(_raw, 164);
         ulong ringBase = Bin.U64(_raw, 168);
         uint bitmapOff = Bin.U32(_raw, 328), xidOff = Bin.U32(_raw, 324), nextOff = Bin.U32(_raw, 332);
         ushort head = Bin.U16(_raw, 320), tail = Bin.U16(_raw, 322);
-        ushort old = Bin.U16(_raw, (int)bitmapOff);
-        ushort slot = head;
         ushort NextOf(ushort i) => Bin.U16(_raw, (int)(nextOff + i * 2));
         void SetNext(ushort i, ushort v) => BinaryPrimitives.WriteUInt16LittleEndian(_raw.AsSpan((int)(nextOff + i * 2)), v);
-        if (slot >= ringLen || slot == tail) throw ApfsException.Corrupt(CoreText.T("SmWriter.IpRingNoSlot"));
+        int[] blocks = [.. _dirtyIpBlocks];
 
-        head = NextOf(slot);          // yeni yuva listeden çıkar
-        SetNext(slot, 0xFFFF);
-        SetNext(tail, old);           // eski yuva listenin sonuna
-        SetNext(old, 0xFFFF);
-        tail = old;
+        var fresh = new ushort[blocks.Length];
+        for (int k = 0; k < blocks.Length; k++)
+        {
+            ushort slot = head;
+            if (slot >= ringLen || slot == tail) throw ApfsException.Corrupt(CoreText.T("SmWriter.IpRingNoSlot"));
+            head = NextOf(slot);      // yeni yuva listeden çıkar
+            SetNext(slot, 0xFFFF);
+            fresh[k] = slot;
+        }
+        var writes = new List<(ulong, byte[])>(blocks.Length);
+        for (int k = 0; k < blocks.Length; k++)
+        {
+            int at = (int)bitmapOff + blocks[k] * 2;
+            ushort old = Bin.U16(_raw, at);
+            if (old >= ringLen) throw ApfsException.Corrupt(CoreText.T("SmWriter.IpRingNoSlot"));
+            SetNext(tail, old);       // eski yuva listenin sonuna
+            SetNext(old, 0xFFFF);
+            tail = old;
+            BinaryPrimitives.WriteUInt16LittleEndian(_raw.AsSpan(at), fresh[k]);
+            BinaryPrimitives.WriteUInt64LittleEndian(_raw.AsSpan((int)xidOff + blocks[k] * 8), xid);
+            writes.Add((ringBase + fresh[k], _ipBitmap.AsSpan(blocks[k] * (int)_bs, (int)_bs).ToArray()));
+        }
         BinaryPrimitives.WriteUInt16LittleEndian(_raw.AsSpan(320), head);
         BinaryPrimitives.WriteUInt16LittleEndian(_raw.AsSpan(322), tail);
-        BinaryPrimitives.WriteUInt16LittleEndian(_raw.AsSpan((int)bitmapOff), slot);
-        BinaryPrimitives.WriteUInt64LittleEndian(_raw.AsSpan((int)xidOff), xid);
-        return (ringBase + slot, (byte[])_ipBitmap.Clone());
+        return writes;
     }
 
     /// <summary>Alan yöneticisi nesnesinin (geçici) son hâli; checkpoint yazıcısı sağlama toplamını hesaplar.</summary>
