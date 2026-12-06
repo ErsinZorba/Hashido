@@ -1,7 +1,7 @@
 # Privacy statement / Gizlilik açıklaması
 
-Last updated: 2026-12-03. The English text is binding; the Turkish translation is for information only.
-Son güncelleme: 2026-12-03. Bağlayıcı olan İngilizce metindir; Türkçe çeviri bilgi amaçlıdır.
+Last updated: 2026-12-06. The English text is binding; the Turkish translation is for information only.
+Son güncelleme: 2026-12-06. Bağlayıcı olan İngilizce metindir; Türkçe çeviri bilgi amaçlıdır.
 
 The same text is in the README ([English](../README.md#privacy), [Türkçe](../README.tr.md#gizlilik)).
 
@@ -14,14 +14,16 @@ accounts each account's choice counts: reports are collected only while no accou
 has answered "No" — one account's "No" stops them for every account.
 
 **What is sent and why.** Reports describe errors, crashes and successful operations (connecting a disk, unlocking, enabling
-writing, a writing session, safely ejecting). They help find bugs and show which disks and situations cause problems, especially
+writing, a writing session, safely ejecting, updating the program). They help find bugs and show which disks and situations cause problems, especially
 with the experimental writing feature. A report contains only: program and Windows version, processor type, interface language,
 the operation, its result, its error code and the program's fixed internal error identifier (e.g. `Omap.ObjectNotFound`; never a name or content), a rough duration range, the day; technical disk details: connection type (USB, NVMe…),
 sector and block size, partition scheme, number of APFS partitions and volumes, a rough size range (powers of two), APFS format
 feature flags, volume roles, encryption type, case sensitivity, whether snapshots exist, the name and version of the software
 that last wrote the volume (e.g. `apfs_kext (2313.1)`), a rough file count range; for writing sessions, rough ranges of the
 number of saves, bytes and operations and how the session ended; for crashes, the error type and the names of the program's
-own functions where it happened. The exact list of allowed fields is [`worker/schema.json`](schema.json); the program and
+own functions where it happened; for updates, whether the update installed or a fixed code for why not (for example the
+permission was not given, a Mac disk was attached, or GitHub did not answer); the version being installed is not sent as a separate
+field (like every report, it carries only the program's own version). The exact list of allowed fields is [`worker/schema.json`](schema.json); the program and
 the server both reject any report with a field not in that list.
 
 **Never sent:** file, folder, volume or disk names, file contents, serial numbers, UUIDs or other identifiers, exact sizes,
@@ -47,8 +49,8 @@ first starts.
 so individual reports cannot be found or deleted on request. Turning reports off stops all future reports.
 
 **Update check and updates.** Unless you turn it off in Settings › Updates, the program asks GitHub (`api.github.com`) whether
-a newer version exists: when it starts or its window opens (usually at most once an hour), once a day while it runs, and
-when you click "Check now".
+a newer version exists: when it starts or its window opens (usually at most once an hour), once a day while it runs, an hour
+after a check that got no answer, and when you click "Check now".
 Nothing about you or your disks is sent; GitHub sees the request as described in GitHub's privacy statement. If
 "Download and install updates automatically" is on (the default), the new setup file is downloaded from the project's
 GitHub release (`github.com`), checked against the SHA-256 checksum GitHub publishes for that file and rejected if it does not
@@ -56,7 +58,8 @@ match, and installed only while no Mac disk is attached (or, right after you sig
 read-only and no file on it is open: the disks are then safely ejected first and reattached if the update does not install) and
 only after you allow it in Windows' permission prompt (if User Account Control is set to elevate administrators
 without prompting, no prompt appears and the update installs on its own). The downloaded file is kept in `%LOCALAPPDATA%\Hashido\updates` until the update is installed. Turning the option off
-leaves only the notification.
+leaves only the notification. If automatic reports are on, the result of an update (installed, or why not) is sent as a report
+as described above, once per version and outcome.
 
 **Contact.** Questions and requests: [GitHub Issues](https://github.com/ErsinZorba/Hashido/issues). Changes to this
 statement are visible in the repository history.
@@ -70,13 +73,15 @@ bilgisayarda her hesabın seçimi sayılır: raporlar yalnız son 30 günde prog
 toplanır — bir hesabın "Hayır"ı bütün hesaplar için durdurur.
 
 **Ne gönderilir, neden.** Raporlar hataları, çökmeleri ve başarılı işlemleri (disk bağlama, kilit açma, yazmaya açma, yazma
-oturumu, güvenle çıkarma) anlatır. Hataları bulmaya ve özellikle deneysel yazma özelliğinde hangi disklerin ve durumların sorun
+oturumu, güvenle çıkarma, programı güncelleme) anlatır. Hataları bulmaya ve özellikle deneysel yazma özelliğinde hangi disklerin ve durumların sorun
 çıkardığını görmeye yarar. Bir rapor yalnız şunları içerir: program ve Windows sürümü, işlemci türü, arayüz dili, işlem, sonucu,
 hata kodu ve programın sabit iç hata tanımlayıcısı (ör. `Omap.ObjectNotFound`; ad ya da içerik asla), kaba süre aralığı, gün; diskin teknik özellikleri: bağlantı türü (USB, NVMe…), sektör ve blok boyutu, bölüm
 şeması, APFS bölümü ve birim sayısı, kaba boyut aralığı (2'nin kuvvetleri), APFS biçim özellik bayrakları, birim rolleri,
 şifreleme türü, harf duyarlılığı, anlık görüntü (snapshot) olup olmadığı, birime en son yazan yazılımın adı ve sürümü (ör.
 `apfs_kext (2313.1)`), kaba dosya sayısı aralığı; yazma oturumlarında kaydetme, bayt ve işlem sayılarının kaba aralıkları ve
-oturumun nasıl bittiği; çökmelerde hata türü ve programın kendi işlevlerinden hangisinde olduğu. İzin verilen alanların tam
+oturumun nasıl bittiği; çökmelerde hata türü ve programın kendi işlevlerinden hangisinde olduğu; güncellemelerde güncellemenin
+kurulup kurulmadığı ya da neden kurulmadığını söyleyen sabit bir kod (ör. izin verilmedi, Mac diski takılıydı, GitHub yanıt
+vermedi); kurulan sürüm ayrı bir alan olarak gönderilmez (her rapor gibi yalnız programın kendi sürümünü taşır). İzin verilen alanların tam
 listesi [`worker/schema.json`](schema.json); program da sunucu da bu listede olmayan alan taşıyan raporu reddeder.
 
 **Asla gönderilmez:** dosya, klasör, birim ya da disk adları, dosya içerikleri, seri numaraları, UUID ya da başka kimlikler, tam
@@ -103,7 +108,7 @@ yüzden tek tek raporlar istek üzerine bulunamaz ya da silinemez. Raporları ka
 
 **Güncelleme denetimi ve güncellemeler.** Ayarlar › Güncellemeler'den kapatmadığınız sürece program GitHub'a
 (`api.github.com`) yeni sürüm olup olmadığını sorar: açılınca ya da penceresi açılınca (genellikle en fazla saatte bir),
-çalışırken günde bir kez ve "Şimdi denetle"ye tıkladığınızda. Size ya da disklerinize dair hiçbir şey gönderilmez; GitHub isteği kendi gizlilik açıklamasındaki
+çalışırken günde bir kez, yanıt alamayan bir denetimden bir saat sonra ve "Şimdi denetle"ye tıkladığınızda. Size ya da disklerinize dair hiçbir şey gönderilmez; GitHub isteği kendi gizlilik açıklamasındaki
 gibi görür. "Güncellemeleri kendiliğinden indir ve kur" açıksa (varsayılan), yeni kurulum dosyası projenin GitHub
 sürümünden (`github.com`) indirilir, GitHub'ın o dosya için yayımladığı SHA-256 sağlama değeriyle karşılaştırılır, tutmazsa
 reddedilir; yalnız takılı Mac diski yokken (ya da Windows'ta oturum açtığınız anda takılı bütün Mac diskleri salt okunurken ve
@@ -111,6 +116,8 @@ reddedilir; yalnız takılı Mac diski yokken (ya da Windows'ta oturum açtığ�
 penceresinde siz onaylayınca kurulur (Kullanıcı Hesabı Denetimi yöneticileri
 sormadan yükseltecek biçimde ayarlıysa izin penceresi çıkmaz, güncelleme kendiliğinden kurulur). İndirilen dosya
 güncelleme kurulana dek `%LOCALAPPDATA%\Hashido\updates` klasöründe durur. Seçeneği kapatırsanız yalnız bildirim kalır.
+Otomatik raporlar açıksa güncellemenin sonucu (kuruldu ya da neden kurulmadı) yukarıda anlatıldığı gibi, sürüm ve sonuç başına
+bir kez rapor olarak gönderilir.
 
 **İletişim.** Sorular ve istekler: [GitHub Issues](https://github.com/ErsinZorba/Hashido/issues). Bu açıklamadaki
 değişiklikler depo geçmişinde görünür.

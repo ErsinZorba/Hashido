@@ -140,7 +140,7 @@
   </data>
   <data name="Consent.SentList" xml:space="preserve">
     <value>• 程序和 Windows 版本、处理器类型、界面语言
-• 操作（连接、解锁、写入、安全弹出）及其结果和错误代码
+• 操作（连接、解锁、写入、安全弹出、更新）及其结果和错误代码
 • 磁盘的技术信息：连接类型（USB、NVMe 等）、大致容量范围、卷数、加密类型、格式特性</value>
   </data>
   <data name="Consent.Text" xml:space="preserve">

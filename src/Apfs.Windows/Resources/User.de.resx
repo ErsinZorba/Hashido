@@ -140,7 +140,7 @@
   </data>
   <data name="Consent.SentList" xml:space="preserve">
     <value>• Programm- und Windows-Version, Prozessortyp, Sprache der Oberfläche
-• Der Vorgang (Verbinden, Entsperren, Schreiben, sicheres Auswerfen), sein Ergebnis und Fehlercode
+• Der Vorgang (Verbinden, Entsperren, Schreiben, sicheres Auswerfen, Aktualisieren), sein Ergebnis und Fehlercode
 • Technische Angaben zum Datenträger: Anschlussart (USB, NVMe…), ungefährer Größenbereich, Anzahl der Volumes, Verschlüsselungsart, Formatmerkmale</value>
   </data>
   <data name="Consent.Text" xml:space="preserve">

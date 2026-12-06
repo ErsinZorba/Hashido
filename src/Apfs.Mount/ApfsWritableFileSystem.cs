@@ -108,7 +108,18 @@ public sealed class ApfsWritableFileSystem : FileSystemBase, IDisposable
     /// Kullanımda mı: açık dosya ya da son 3 sn'de okuma/yazma (kopyalama sürüyor olabilir). Commit bekleyen değişiklik sayılmaz:
     /// ayırma onları zaten kalıcı yapar.
     /// </summary>
-    public bool IsBusy => OpenFileCount > 0 || Environment.TickCount64 - Interlocked.Read(ref _lastIoTicks) < 3000;
+    public bool IsBusy => ActiveFileCount > 0 || Environment.TickCount64 - Interlocked.Read(ref _lastIoTicks) < 3000;
+
+    private readonly HandleActivity _activity = new();
+
+    /// <summary>Okumayan/yazmayan açık dosyanın boşta sayıldığı süre (ms); bkz. <see cref="HandleActivity"/>.</summary>
+    public int HandleIdleMs { get; set; } = HandleActivity.DefaultIdleMs;
+
+    /// <summary>
+    /// Etkin açık dosya sayısı (1.9.3): yazma erişimiyle ya da sıralı okumayla açılmış, yeni oluşturulmuş, yakın zamanda açılmış
+    /// ya da dosyası okunup yazılmış tanıtıcılar. Uzun süredir boşta duran salt okunur açılış sayılmaz.
+    /// </summary>
+    public int ActiveFileCount => _activity.ActiveCount(HandleIdleMs);
 
     private long _lastOpenTicks = long.MinValue / 2;
 
@@ -351,6 +362,16 @@ public sealed class ApfsWritableFileSystem : FileSystemBase, IDisposable
         return (parent, WindowsNames.FromWindows(parts[^1]), odd, !parentCanonical);
     }
 
+    /// <summary>
+    /// Hedef ad Windows'un aygıt saydığı bir ad (CON, aux.txt…; uzun yol önekiyle ya da uzantılı adları dosya sayan Windows 11'den
+    /// gelebilir): oluşturma/ad değiştirme "ad geçersiz" — böyle bir dosya sonra başka adla (<c>CON_</c>) ve kilitli görünürdü.
+    /// </summary>
+    private static void RefuseReservedTarget(string fileName)
+    {
+        var parts = WindowsPath.Split(fileName);
+        if (parts.Length > 0 && WindowsNames.IsReserved(parts[^1])) throw new ApfsException(ApfsErrorCode.InvalidName, fileName);
+    }
+
     /// <summary>Hedef ad haritadan bulunan bir girdiye gidiyor: oluşturma/ad değiştirme reddedilir ("ad zaten var").</summary>
     private static void RefuseOddTarget(bool odd, string fileName)
     {
@@ -457,6 +478,8 @@ public sealed class ApfsWritableFileSystem : FileSystemBase, IDisposable
             if (!ino.IsDirectory)
             {
                 Interlocked.Increment(ref _openFiles);
+                _activity.Opened(fileDesc, ino.Id, always: (createOptions & HandleActivity.FileSequentialOnly) != 0
+                    || (!contentReadOnly && (grantedAccess & HandleActivity.ChangingAccess) != 0));
                 Interlocked.Exchange(ref _lastOpenTicks, Environment.TickCount64); // açılış da etkinlik (yalnız Güvenle çıkar'ın ikinci bakışı)
             }
             fileInfo = InfoOf(ino, name);
@@ -500,6 +523,7 @@ public sealed class ApfsWritableFileSystem : FileSystemBase, IDisposable
                 return ApfsFileSystem.StatusAccessDenied;
             }
             RefuseOddTarget(odd, fileName);
+            RefuseReservedTarget(fileName);
             bool dir = (createOptions & FileDirectoryFile) != 0;
             if (!dir) WithRoom(() => _vol.EnsureNewFileRoom(allocationSize)); // ön ayırma: sığmazsa dosya hiç oluşturulmaz
             bool hidden = (fileAttributes & FileAttributeHidden) != 0; // gizli bayrağı oluşturmayla tek işlemde (yarım kalmaz)
@@ -508,7 +532,11 @@ public sealed class ApfsWritableFileSystem : FileSystemBase, IDisposable
             _operations++;
             fileNode = new Node(id);
             fileDesc = new OpenHandle(dir);
-            if (!dir) Interlocked.Increment(ref _openFiles);
+            if (!dir)
+            {
+                Interlocked.Increment(ref _openFiles);
+                _activity.Opened(fileDesc, id, always: true); // yeni dosya: yazılmak için oluşturuldu
+            }
             fileInfo = InfoOf(id);
             normalizedName = null!;
             Touched();
@@ -523,6 +551,7 @@ public sealed class ApfsWritableFileSystem : FileSystemBase, IDisposable
         {
             if (Refused is var refused and not ApfsFileSystem.StatusSuccess) { fileInfo = default; return refused; }
             ulong id = ((Node)fileNode).Id;
+            _activity.Io(id);
             // macOS'un sıkıştırdığı dosya bu sürümde salt okunur (kullanıcı kararı 2026-10-05: gerçek Mac dosyasında sınanmadı);
             // SetSize bunu RequireWritableFile'da reddeder → "erişim engellendi"
             // İçeriği salt okunursa önce aynı ret (öznitelik de değişmeden)
@@ -567,7 +596,10 @@ public sealed class ApfsWritableFileSystem : FileSystemBase, IDisposable
     private void Release(object fileDesc)
     {
         if (fileDesc is OpenHandle h && !h.IsDirectory && Interlocked.Exchange(ref h.Released, 1) == 0)
+        {
             Interlocked.Decrement(ref _openFiles);
+            _activity.Closed(h);
+        }
     }
 
     public override int GetFileInfo(object fileNode, object fileDesc, out FileInfo fileInfo)
@@ -591,6 +623,7 @@ public sealed class ApfsWritableFileSystem : FileSystemBase, IDisposable
         lock (_gate)
         {
             Touched();
+            _activity.Io(((Node)fileNode).Id);
             var ino = _view.GetInode(((Node)fileNode).Id);
             if (ino.IsDirectory) return ApfsFileSystem.StatusNotSupported;
             var span = new Span<byte>((void*)buffer, (int)Math.Min(length, int.MaxValue));
@@ -650,7 +683,7 @@ public sealed class ApfsWritableFileSystem : FileSystemBase, IDisposable
         {
             try { list.Add((WindowsNameMap.Display(index, e), InfoOf(_view.GetInode(e.FileId), e.Name))); }
             catch (ApfsException ex) when (ex.Code is not ApfsErrorCode.IoError) { Error?.Invoke(CoreText.T("Fs.EntryUnreadable", e.Name, ex.Message)); }
-            odd |= WindowsNameMap.IsOdd(e.Name);
+            odd |= WindowsNameMap.IsMapped(e.Name);
         }
         if (odd && WindowsPath.SuffixedNotice(index, ref _namesLogged) is { } notice) Log?.Invoke(notice);
         list.Sort((a, b) => DirOrder.Compare(a.Name, b.Name));
@@ -681,6 +714,7 @@ public sealed class ApfsWritableFileSystem : FileSystemBase, IDisposable
         {
             if (Refused is var refused and not ApfsFileSystem.StatusSuccess) { bytesTransferred = 0; fileInfo = default; return refused; }
             ulong id = ((Node)fileNode).Id;
+            _activity.Io(id);
             ulong size = _vol.GetSize(id);
             if (constrainedIo)
             {
@@ -706,6 +740,7 @@ public sealed class ApfsWritableFileSystem : FileSystemBase, IDisposable
         {
             if (Refused is var refused and not ApfsFileSystem.StatusSuccess) { fileInfo = default; return refused; }
             ulong id = ((Node)fileNode).Id;
+            _activity.Io(id);
             // Ayırma boyutu yalnızca bir ipucu; dosyadan küçükse dosya kısalır (WinFsp sözleşmesi). Büyükse hiçbir şey ayrılmaz ama
             // o kadar veri şimdi sığmıyorsa "disk dolu" (önceden yer denetlenmeden başarılı dönüyor, kopya sonda kesiliyordu)
             if (!setAllocationSize || newSize < _vol.GetSize(id))
@@ -768,6 +803,7 @@ public sealed class ApfsWritableFileSystem : FileSystemBase, IDisposable
             var (dstParent, dstName, dstOdd, dstShadowed) = ResolveParent(newFileName);
             if (dstShadowed) return ApfsFileSystem.StatusAccessDenied; // tuhaf adlı klasörün altına taşınmaz
             RefuseOddTarget(dstOdd, newFileName);
+            RefuseReservedTarget(newFileName);
             WithRoom(() => _vol.Rename(srcParent.Id, srcName, dstParent.Id, dstName, replaceIfExists));
             _operations++;
             Touched();

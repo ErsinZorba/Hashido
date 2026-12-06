@@ -579,6 +579,9 @@ Seçenekler: --volume N (birim sırası, varsayılan 0), --partition N (APFS bö
   <data name="Update.StartFailed" xml:space="preserve">
     <value>Güncelleme {0}: setup başlatılamadı: {1}</value>
   </data>
+  <data name="Update.CheckFailed" xml:space="preserve">
+    <value>Güncelleme denetimi yanıt alamadı ({0}); son denetim saati ilerletilmedi, güncelleme bildirimi açıksa bir saat sonra yeniden denenecek.</value>
+  </data>
   <data name="Update.DisksBusy" xml:space="preserve">
     <value>Güncelleme {0}: oturum açılışında kurulmadı: bir diskte açık dosya ya da süren kopyalama var ya da disk çıkarılamadı; hiçbir şey zorlanmadı, yalnız "hazır" haberi verildi.</value>
   </data>

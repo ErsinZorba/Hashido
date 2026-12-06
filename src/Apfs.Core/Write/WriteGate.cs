@@ -15,6 +15,13 @@ public sealed record GateResult(bool Allowed, IReadOnlyList<string> Reasons, Wri
     public IReadOnlyList<string> ReasonKeys { get; init; } = [];
 
     /// <summary>
+    /// Reddin kaynağı, rapordaki <c>detail</c> (1.9.3): "tutarsız yapı"da tam denetimin ilk hatasının anahtarı (varsa alt
+    /// nedeniyle, ör. "Check.InodeXFields.Type17"), "güncel tutulamayan özellik"te ilk engelin etiket anahtarı (ör.
+    /// "Check.LabelPurgeable"). Öbür nedenlerde null. Ad ya da değer taşımaz.
+    /// </summary>
+    public string? DetailKey { get; init; }
+
+    /// <summary>
     /// İzin verildiğinde, anahtarı verilmediği için kilitli KALACAK şifreli birimler (kapsayıcıdaki sıra + ad). Bunlara yazılmaz,
     /// yazıcıları açılmaz; kapsayıcıdaki öbür birimler yazılabilir (1.7.0).
     /// </summary>
@@ -140,7 +147,8 @@ public static class WriteGate
         if (writable == 0)
             foreach (var l in locked) Add("Gate.Locked", CoreText.U("Gate.Locked", l.Name));
 
-        if (reasons.Count > 0) return Refused(reasons, null);
+        if (reasons.Count > 0)
+            return Refused(reasons, null, reasons.Exists(r => r.Key == "Gate.WriteBlocker") ? "Check.LabelCab" : null);
 
         // Tam denetimin belleği diskteki nesne sayısıyla büyür: bütçeyi aşacaksa hiç başlatma (1.9.1)
         var (needed, budget) = FullCheck.MemoryEstimate(c);
@@ -149,19 +157,19 @@ public static class WriteGate
         // Yapısal denetim en sonda: pahalıdır ve yukarıdaki kurallar geçmeden anlamsızdır
         var report = FullCheck.Run(c, keys: keyList);
         if (!report.IsClean)
-            return Refused([("Gate.Inconsistent", CoreText.U("Gate.Inconsistent"))], report);
+            return Refused([("Gate.Inconsistent", CoreText.U("Gate.Inconsistent"))], report, report.FirstErrorKey);
         if (report.WriteBlockers.Count > 0)
-            return Refused([.. report.WriteBlockers.Select(b => ("Gate.WriteBlocker", CoreText.U("Gate.WriteBlocker", b)))], report);
+            return Refused([.. report.WriteBlockers.Select(b => ("Gate.WriteBlocker", CoreText.U("Gate.WriteBlocker", b)))], report, report.FirstBlockerKey);
         if (report.OwnershipIncomplete)
             return Refused([("Gate.Unresolvable", CoreText.U("Gate.Unresolvable"))], report);
         return new GateResult(true, [], new WriteGrant(sb.Uuid, sb.Xid), report) { LockedVolumes = locked };
     }
 
     /// <summary>Aynı metin bir kez (ör. iki birimde aynı neden); anahtar listesi metinle aynı sırada kalır.</summary>
-    private static GateResult Refused(List<(string Key, string Text)> reasons, CheckReport? report)
+    private static GateResult Refused(List<(string Key, string Text)> reasons, CheckReport? report, string? detailKey = null)
     {
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var kept = reasons.Where(r => seen.Add(r.Text)).ToList();
-        return new GateResult(false, [.. kept.Select(r => r.Text)], null, report) { ReasonKeys = [.. kept.Select(r => r.Key)] };
+        return new GateResult(false, [.. kept.Select(r => r.Text)], null, report) { ReasonKeys = [.. kept.Select(r => r.Key)], DetailKey = detailKey };
     }
 }

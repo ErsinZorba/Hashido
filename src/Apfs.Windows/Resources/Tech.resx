@@ -579,6 +579,9 @@ Encrypted volumes: --password-prompt (asks for the password) or --password-stdin
   <data name="Update.StartFailed" xml:space="preserve">
     <value>Update {0}: setup could not be started: {1}</value>
   </data>
+  <data name="Update.CheckFailed" xml:space="preserve">
+    <value>Update check got no answer ({0}); the last check time is not advanced, it is tried again in an hour if update notices are on.</value>
+  </data>
   <data name="Update.DisksBusy" xml:space="preserve">
     <value>Update {0}: not installed at sign-in: a disk has an open file or a copy in progress, or could not be ejected; nothing was forced, only the "ready" notice was shown.</value>
   </data>

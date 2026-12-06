@@ -169,7 +169,7 @@ public sealed class DirectoryIndex
         if (exists) SessionRemove(e.Name);
         // Harita yalnız tuhaf ad varsa ya da tuhaf ad eklenince değişebilir: büyük klasöre sıradan dosya kopyalarken her eklemede
         // klasör yeniden taranmasın (bağımsız inceleme)
-        if (WindowsMap is { HasOdd: true } || WindowsNameMap.IsOdd(e.Name)) WindowsMap = null;
+        if (WindowsMap is { HasOdd: true } || WindowsNameMap.IsMapped(e.Name)) WindowsMap = null;
         _entries.Add(e);
         if (!IsCompact) { Index(e, _entries.Count - 1); return; }
         // Sona eklenen girdi zincirlerin de sonuna gider (sıra = listedeki sıra, sözlüklü dizindeki aday sırasıyla aynı)

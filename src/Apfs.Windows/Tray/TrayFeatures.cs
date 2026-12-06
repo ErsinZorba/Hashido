@@ -19,7 +19,7 @@ public sealed record UpdateDiskAccess(Func<Task<bool?>> AllReadOnly, Func<Task<b
 /// reddi günlüğe yazılır. Onay penceresi cevaplanmadıysa hiçbir rapor gönderilmez. winuiPlan P1'den beri arayüz kütüphanesinden
 /// bağımsız (zamanlayıcılar <see cref="UiTimer"/>, kutular <see cref="IUiHost"/>, dış dünya <see cref="UpdateServices"/>).
 /// </summary>
-public sealed class TrayFeatures : IDisposable
+public sealed partial class TrayFeatures : IDisposable
 {
     private readonly SynchronizationContext _ui;
     private readonly IUiHost _host;
@@ -59,7 +59,23 @@ public sealed class TrayFeatures : IDisposable
             await CheckAsync(UpdateTrigger.Startup);
         };
         _periodicTimer.Tick += async () => await CheckAsync(UpdateTrigger.Timer);
+        _retryTimer = new UiTimer(ui, RetryAfter, time);
+        _retryTimer.Tick += async () =>
+        {
+            _retryTimer.Stop();
+            _retryPending = false;
+            await CheckAsync(UpdateTrigger.Retry);
+        };
     }
+
+    /// <summary>Yanıtsız kalan otomatik denetimden sonra yeniden deneme (1.9.3; GitHub'ın kimliksiz sınırı saatte 60 istek).</summary>
+    public static readonly TimeSpan RetryAfter = TimeSpan.FromHours(1);
+
+    private readonly UiTimer _retryTimer;
+    /// <summary>Otomatik denetim yanıtsız kaldı, yeniden deneme bekliyor: o zamana dek öbür otomatik denetimler yapılmaz.</summary>
+    private bool _retryPending;
+    /// <summary>Art arda başarısız denetimlerin son nedeni (günlüğe her neden bir kez yazılır); yanıt gelince null.</summary>
+    private string? _lastFailure;
 
     public ReportRecorder Local { get; }
     public SentLog Sent { get; }
@@ -166,16 +182,28 @@ public sealed class TrayFeatures : IDisposable
         // (reddedildi ya da doğrulanamadı, 24 sa) gerekmez
         bool newerKnown = Version.TryParse(UserSettings.UpdateNotifiedVersion, out var known) && UpdateChecker.Normalize(known) > UpdateChecker.Normalize(current)
             && !UpdatePolicy.DeclinedRecently(known, UserSettings.UpdateDeclinedVersion, UserSettings.UpdateDeclinedUtc, DateTime.UtcNow);
-        if ((_checking > 0 && trigger != UpdateTrigger.Manual) || !UpdatePolicy.ShouldCheck(trigger, UserSettings.UpdateNotify, UserSettings.UpdateLastCheckUtc, DateTime.UtcNow, newerKnown && AutoInstall))
+        if ((_checking > 0 && trigger != UpdateTrigger.Manual) || (_retryPending && trigger != UpdateTrigger.Manual)
+            || (trigger is UpdateTrigger.Startup or UpdateTrigger.MainWindow && FailedRecently(UserSettings.UpdateFailedUtc, DateTime.UtcNow))
+            || !UpdatePolicy.ShouldCheck(trigger, UserSettings.UpdateNotify, UserSettings.UpdateLastCheckUtc, DateTime.UtcNow, newerKnown && AutoInstall))
             return none;
         _checking++;
         try
         {
             var result = await Task.Run(() => _services.QueryUpdate(current));
+            if (!result.Answered)
+            {
+                CheckFailed(result.Failure, current);
+                return result;
+            }
+            // Yalnız yanıt alınan denetim saati ilerletir (1.9.3): önceden başarısız denetim de "denetlendi" sayılıyor, sorun bir gün gizleniyordu
             UserSettings.UpdateLastCheckUtc = DateTime.UtcNow;
+            if (UserSettings.UpdateFailedUtc is not null) UserSettings.UpdateFailedUtc = null;
+            _lastFailure = null;
+            _retryPending = false;
+            _retryTimer.Stop();
             if (result.Update is not { } info)
             {
-                if (result.Answered) ForgetWithdrawn(current);
+                ForgetWithdrawn(current);
                 return result;
             }
             _latest = info;
@@ -207,6 +235,57 @@ public sealed class TrayFeatures : IDisposable
         }
         catch (Exception) { return none; } // güncelleme tepsiyi asla düşürmez
         finally { _checking--; }
+    }
+
+    /// <summary>
+    /// Denetim yanıtsız kaldı (1.9.3): son denetim saati ilerlemez; nedeni günlüğe (aynı neden art arda bir kez) ve rapora (kurulu sürüm
+    /// ve neden başına bir kez); <see cref="RetryAfter"/> sonra yeniden denenir (bildirim açıksa), o zamana dek öbür otomatik denetimler
+    /// beklenir (elle denetim her zaman yapılır).
+    /// </summary>
+    private void CheckFailed(string? failure, Version current)
+    {
+        string reason = failure is { } f && CodePart().IsMatch(f) ? f : "Unknown";
+        if (_lastFailure != reason)
+        {
+            _lastFailure = reason;
+            _services.Log(WinText.T("Update.CheckFailed", reason));
+        }
+        ReportUpdate(current, "fail", "Check" + reason);
+        UserSettings.UpdateFailedUtc = DateTime.UtcNow;
+        _retryPending = true;
+        _retryTimer.Start();
+    }
+
+    /// <summary>
+    /// Son yanıtsız denetimden bu yana bir saat geçmedi (saat geri alınmışsa: geçti sayılır). Yeniden başlayan tepsi (dil, tasarım,
+    /// çökme) yanıtsız kalan denetimi hemen yinelemesin: yanıtsız denetim son denetim saatini ilerletmediği için tek engel bu.
+    /// </summary>
+    private static bool FailedRecently(DateTime? failedUtc, DateTime nowUtc) =>
+        failedUtc is { } t && t <= nowUtc && nowUtc - t < UpdatePolicy.MinInterval;
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"^[A-Za-z0-9]{1,30}$")]
+    private static partial System.Text.RegularExpressions.Regex CodePart();
+
+    private static readonly Lock ReportedGate = new();
+    private const int MaxReported = 20;
+
+    /// <summary>
+    /// Güncellemenin sonucu rapora (1.9.3, <c>update</c> olayı): <paramref name="version"/> (hedef sürüm; denetim hatasında kurulu sürüm)
+    /// ve sonuç+kod başına BİR kez (HKCU <c>UpdateReported</c>), yalnız raporlar açıkken (kapalıyken işaret de konmaz: sonradan açılınca
+    /// raporlanabilsin). Olayda sürüm olarak yalnız uygulamanın kendi sürümü gider.
+    /// </summary>
+    private void ReportUpdate(Version version, string result, string? code = null)
+    {
+        if (!Local.Enabled) return;
+        string key = $"{UpdateChecker.Normalize(version).ToString(3)}:{result}{(code is null ? "" : "." + code)}";
+        lock (ReportedGate)
+        {
+            var done = (UserSettings.UpdateReported ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries).ToList();
+            if (done.Contains(key, StringComparer.Ordinal)) return;
+            done.Add(key);
+            UserSettings.UpdateReported = string.Join(';', done.TakeLast(MaxReported));
+        }
+        Local.Record(() => ReportEvents.Create("update", result, "tray").WithCode(code));
     }
 
     /// <summary>
@@ -270,6 +349,7 @@ public sealed class TrayFeatures : IDisposable
                     // Dosya Release'tekiyle tutmuyor (yanlış özet, boyut ya da sürüm): her denetimde ~40 MB yeniden indirilmesin
                     Decline(info.Version);
                     _services.Log(WinText.T("Update.Held", info.Version.ToString(3)));
+                    ReportUpdate(info.Version, "fail", "Unverifiable");
                 }
                 return null;
             }
@@ -305,7 +385,11 @@ public sealed class TrayFeatures : IDisposable
             UpdatePolicy.DeclinedRecently(ready.Version, UserSettings.UpdateDeclinedVersion, UserSettings.UpdateDeclinedUtc, DateTime.UtcNow),
             SetupRunning || _services.AnySetupRunning(), atStartup, readOnly);
         string version = ready.Version.ToString(3);
-        if (UpdatePolicy.ShouldAnnounceReady(c)) AnnounceReady(version);
+        if (UpdatePolicy.ShouldAnnounceReady(c))
+        {
+            AnnounceReady(version);
+            ReportUpdate(ready.Version, "busy", "DiskAttached"); // kendiliğinden kurulumu yalnız takılı disk bekletiyor
+        }
         if (!UpdatePolicy.ShouldAutoInstall(c)) return;
         if (!UpdatePolicy.ReleasesDisks(c))
         {
@@ -322,6 +406,7 @@ public sealed class TrayFeatures : IDisposable
             if (!await _disks!.ReleaseIdle())
             {
                 _services.Log(WinText.T("Update.DisksBusy", version));
+                ReportUpdate(ready.Version, "busy", "DisksBusy");
                 AnnounceReady(version); // açık dosya ya da çıkarılamayan disk: kurulum anı gelmedi, yalnız haber
                 return;
             }
@@ -395,6 +480,7 @@ public sealed class TrayFeatures : IDisposable
         {
             _services.Log(WinText.T("Update.StartFailed", version, e.Message));
             Decline(setup.Version);
+            ReportUpdate(setup.Version, "fail", "StartFailed");
             return false;
         }
         if (process is null) return false;
@@ -417,6 +503,8 @@ public sealed class TrayFeatures : IDisposable
                 // Başarılı kurulumda tepsi buraya gelmeden kapatılır (PrepareToInstall); yaşıyorsak kurulum olmadı
                 _services.Log(WinText.T("Update.Declined", setup.Version.ToString(3), code));
                 Decline(setup.Version);
+                // Inno çıkış 2: kullanıcı izin vermedi ya da vazgeçti; başkası kurulum hatası (negatif kod işaretsiz yazılır: şema deseni)
+                ReportUpdate(setup.Version, code == 2 ? "refused" : "fail", "SetupExit" + ((uint)code).ToString(System.Globalization.CultureInfo.InvariantCulture));
                 failed = true;
             }
             // Elle güncellemenin çıkardığı diskler SetupRunning düşmeden geri bağlanır (1.9.1): bekleyen dil/tasarım yeniden
@@ -452,8 +540,10 @@ public sealed class TrayFeatures : IDisposable
         {
             _services.Log(WinText.T("Update.NotApplied", target.ToString(3), current.ToString(3)));
             Decline(target);
+            ReportUpdate(target, "fail", "NotApplied");
             return;
         }
+        ReportUpdate(current, "ok");
         _ui.Post(_ => Announce(WinText.U("Update.Updated", Branding.ProductName, current.ToString(3)), requested: true), null);
     }
 
@@ -554,6 +644,7 @@ public sealed class TrayFeatures : IDisposable
     {
         _startupTimer.Dispose();
         _periodicTimer.Dispose();
+        _retryTimer.Dispose();
         _ready?.Dispose();
         _client?.Dispose();
     }

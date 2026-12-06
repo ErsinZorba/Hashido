@@ -3,6 +3,15 @@ using Microsoft.Win32.SafeHandles;
 
 namespace Apfs.Windows;
 
+/// <summary>Güvenle çıkar'ın aygıt adımı; testler sahtesini verebilsin diye arayüz.</summary>
+public interface IDiskEjector
+{
+    /// <summary>Fiziksel disk numarası için çıkarılacak aygıt (çıkarmaz); bulunamazsa null.</summary>
+    DiskEjector.Target? Find(int diskNumber);
+
+    DiskEjector.Result Eject(DiskEjector.Target target);
+}
+
 /// <summary>
 /// "Güvenle çıkar": fiziksel diskin çıkarılabilir üst aygıtını (ör. USB kutusu) Windows'a çıkarttırır; Windows'un kendi
 /// "Donanımı güvenle kaldır" simgesinin yaptığı işin aynısı. Diske hiçbir şey yazılmaz; aygıtlar yalnızca sorgu
@@ -22,6 +31,18 @@ public static class DiskEjector
 
     public sealed record Target(string DiskInstanceId, string EjectInstanceId, bool Removable);
 
+    /// <summary>Çıkarmanın sonucu. Ret olursa <paramref name="Error"/> kullanıcıya gösterilecek neden, <paramref name="Code"/> rapor kodu.</summary>
+    public readonly record struct Result(bool Ok, string? Error, string? Code);
+
+    /// <summary>Windows'un kendi aygıt yöneticisiyle çalışan çıkarıcı.</summary>
+    public static IDiskEjector Default { get; } = new SystemEjector();
+
+    private sealed class SystemEjector : IDiskEjector
+    {
+        public Target? Find(int diskNumber) => DiskEjector.Find(diskNumber);
+        public Result Eject(Target target) => DiskEjector.Eject(target);
+    }
+
     /// <summary>\\.\PhysicalDriveN için çıkarılacak aygıtı bulur (çıkarmaz). Bulunamazsa null.</summary>
     public static Target? Find(int diskNumber)
     {
@@ -37,23 +58,44 @@ public static class DiskEjector
         return new Target(id, id, false);
     }
 
-    /// <summary>Aygıtı çıkarır. Başarılıysa (true, null), değilse (false, Türkçe neden).</summary>
-    public static (bool Ok, string? Error) Eject(Target target)
+    /// <summary>Aygıtı çıkarır. Başarılıysa Ok, değilse neden ve rapor kodu.</summary>
+    public static Result Eject(Target target)
     {
         if (CM_Locate_DevNodeW(out uint node, target.EjectInstanceId, 0) != CrSuccess)
-            return (true, null); // aygıt zaten yok: çıkarılmış sayılır
+            return new Result(true, null, null); // aygıt zaten yok: çıkarılmış sayılır
         var veto = new char[260];
         // Veto adı için ara bellek verildiğinde Windows kendi penceresini göstermez (hizmetten çağrılabilir).
         uint cr = CM_Request_Device_EjectW(node, out int vetoType, veto, (uint)veto.Length, 0);
-        if (cr == CrSuccess && vetoType == 0) return (true, null);
+        if (cr == CrSuccess && vetoType == 0) return new Result(true, null, null);
         string who = new string(veto).TrimEnd('\0');
-        return (false, vetoType switch
-        {
-            3 or 4 => WinText.T("Ejector.InUse", who),
-            5 or 6 => WinText.T("Ejector.OpenHandles"),
-            _ => WinText.T("Ejector.Refused", cr, vetoType, (who.Length > 0 ? ", " + who : "")),
-        });
+        return new Result(false, RefusalText(cr, vetoType, who), RefusalCode(cr, vetoType));
     }
+
+    private const uint CrRemoveVetoed = 0x17;
+
+    /// <summary>PNP_VETO_TYPE adları (cfg.h); rapor kodunda "Veto" önekiyle.</summary>
+    private static readonly string[] VetoNames =
+    [
+        "TypeUnknown", "LegacyDevice", "PendingClose", "WindowsApp", "WindowsService", "OutstandingOpen", "Device", "Driver",
+        "IllegalDeviceRequest", "InsufficientPower", "NonDisableable", "LegacyDriver", "InsufficientRights", "AlreadyRemoved",
+    ];
+
+    /// <summary>
+    /// Reddin rapor kodu: Windows bir ret türü bildirdiyse "Veto&lt;tür&gt;" (ör. VetoOutstandingOpen), yoksa aygıt yöneticisinin
+    /// dönüş kodu "Cr&lt;onaltılı&gt;". Reddedenin adı (program, aygıt) koda girmez.
+    /// </summary>
+    public static string RefusalCode(uint cr, int vetoType) =>
+        vetoType != 0 || cr == CrRemoveVetoed
+            ? "Veto" + (vetoType >= 0 && vetoType < VetoNames.Length ? VetoNames[vetoType] : "Type" + (uint)vetoType)
+            : "Cr" + cr.ToString("X", System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>Reddin kullanıcıya gösterilen nedeni (<paramref name="who"/>: Windows'un bildirdiği program/aygıt adı, boş olabilir).</summary>
+    public static string RefusalText(uint cr, int vetoType, string who) => vetoType switch
+    {
+        3 or 4 => WinText.T("Ejector.InUse", who),
+        5 or 6 => WinText.T("Ejector.OpenHandles"),
+        _ => WinText.T("Ejector.Refused", cr, vetoType, (who.Length > 0 ? ", " + who : "")),
+    };
 
     private static bool IsRemovable(uint node)
     {

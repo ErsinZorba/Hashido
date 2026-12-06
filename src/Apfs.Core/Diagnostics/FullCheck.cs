@@ -30,11 +30,29 @@ public sealed class CheckReport
     /// </summary>
     public string? FirstErrorKey { get; private set; }
 
-    internal void Error(string s)
+    /// <summary>
+    /// İlk yazma engelinin etiket anahtarı (ör. "Check.LabelDirStats"; 1.9.3): rapora <c>Gate.WriteBlocker</c> reddiyle gider
+    /// (hangi özelliğin yazmayı kapattığı sahada görünmüyordu).
+    /// </summary>
+    public string? FirstBlockerKey { get; private set; }
+
+    /// <param name="sub">Kuralın alt nedeni (yalnız harf/rakam, ör. "Type17"; 1.9.3): ilk hataysa anahtarın sonuna noktayla eklenir.</param>
+    internal void Error(string s, string? sub = null)
     {
-        if (Errors.Count == 0 && SuppressedErrors == 0) FirstErrorKey = CoreText.KeyOf(s);
+        if (Errors.Count == 0 && SuppressedErrors == 0)
+        {
+            string? key = CoreText.KeyOf(s);
+            FirstErrorKey = key is not null && sub is not null ? $"{key}.{sub}" : key;
+        }
         if (Errors.Count < MaxErrors) Errors.Add(s);
         else SuppressedErrors++;
+    }
+
+    /// <summary>Yazma engeli ekler; ilk engelin etiket anahtarı <see cref="FirstBlockerKey"/> olur (raporun <c>detail</c>'i).</summary>
+    internal void Blocker(string text, string key)
+    {
+        if (WriteBlockers.Count == 0) FirstBlockerKey = key;
+        WriteBlockers.Add(text);
     }
 
     /// <summary>Denetim istisnayla yarıda kaldı: ilk hata buysa anahtarı istisnanınki (yoksa "Check.Incomplete").</summary>
@@ -179,7 +197,7 @@ public static partial class FullCheck
             var reaper = ReaperState.Read(cp, sb);
             if (reaper.Problem is { } p) r.Error(p);
             foreach (var m in reaper.NotRewrittenByWriter(cp, sb))
-                r.WriteBlockers.Add(CoreText.T("Check.UnknownEphemeral", m.Oid, m.Type, m.Subtype));
+                r.Blocker(CoreText.T("Check.UnknownEphemeral", m.Oid, m.Type, m.Subtype), "Check.UnknownEphemeral");
         }
 
         // ---- kapsayıcı nesne haritası ----
@@ -398,9 +416,9 @@ public static partial class FullCheck
         // birimde kapı zaten reddeder; şifresiz birimde de macOS işlemi sürdürmeye kalkardı) (1.9.1)
         uint omFlags = Bin.U32(omap.Raw, 32);
         if ((omFlags & ~OmapFlagsValidMask) != 0) r.Error(CoreText.T("Check.OmapFlags", what, omFlags));
-        else if ((omFlags & OmapCryptoBusyFlags) != 0) r.WriteBlockers.Add($"{what}: {CoreText.T("Check.LabelEncryptionInProgress")}");
+        else if ((omFlags & OmapCryptoBusyFlags) != 0) r.Blocker($"{what}: {CoreText.T("Check.LabelEncryptionInProgress")}", "Check.LabelEncryptionInProgress");
         // Bekleyen geri dönüş (om_pending_revert_min/max): macOS sonraki bağlamada eski hâle döner, yazılanlar kaybolur
-        if (Bin.U64(omap.Raw, 72) != 0 || Bin.U64(omap.Raw, 80) != 0) r.WriteBlockers.Add($"{what}: {CoreText.T("Check.LabelRevert")}");
+        if (Bin.U64(omap.Raw, 72) != 0 || Bin.U64(omap.Raw, 80) != 0) r.Blocker($"{what}: {CoreText.T("Check.LabelRevert")}", "Check.LabelRevert");
         return omap.AllRecords().ToList();
     }
 
@@ -418,7 +436,7 @@ public static partial class FullCheck
         // Anlık görüntüye / eski süper bloğa geri dönüş ya da anlık görüntüden kök (apfs_revert_to_xid, revert_to_sblock_oid,
         // root_to_xid): macOS birimi o hâle döndürür, yazılanlar kaybolur (1.9.1; apfsck "not supported")
         if (Bin.U64(apsb, 160) != 0 || Bin.U64(apsb, 168) != 0 || Bin.U64(apsb, 968) != 0)
-            r.WriteBlockers.Add($"{label}: {CoreText.T("Check.LabelRevert")}");
+            r.Blocker($"{label}: {CoreText.T("Check.LabelRevert")}", "Check.LabelRevert");
         foreach (var (off, name) in new[] { (976, CoreText.T("Check.LabelEncryptionInProgress")), (1024, CoreText.T("Check.LabelIntegrityMeta")), (1032, CoreText.T("Check.LabelFextTree")), (1000, CoreText.T("Check.LabelSnapshotExtension")) })
             if (Bin.U64(apsb, off) != 0) { unsupported = true; r.Warnings.Add(CoreText.T("Check.UnsupportedStructure", label, name)); }
         if (unsupported) r.OwnershipIncomplete = true;
@@ -607,7 +625,8 @@ public static partial class FullCheck
         var extents = new Dictionary<ulong, List<(ulong Logical, ulong Len, ulong Phys)>>();
         var xattrStreams = new List<(ulong Owner, ulong StreamId, ulong Size, ulong Alloc)>();
         ulong maxId = 0;
-        var blockers = new HashSet<string>(StringComparer.Ordinal);
+        var blockers = new List<(string Key, string Text)>(); // anahtar başına bir kez, ilk görülme sırasıyla
+        void Block(string key, string text) { if (!blockers.Exists(b => b.Key == key)) blockers.Add((key, text)); }
         var rules = new RecordRules(label, v.IsEncrypted, r);
 
         foreach (var e in v.AllRecords())
@@ -619,21 +638,23 @@ public static partial class FullCheck
             {
                 case JType.Inode:
                     inodes[id] = new InodeFacts(Inode.Parse(id, e.Value));
-                    if ((inodes[id].Inode.InternalFlags & 0x2) != 0) blockers.Add(CoreText.T("Check.LabelDirStats"));
+                    if ((inodes[id].Inode.InternalFlags & 0x2) != 0) Block("Check.LabelDirStats", CoreText.T("Check.LabelDirStats"));
                     rules.Inode(id, inodes[id].Inode, e.Value);
                     maxId = Math.Max(maxId, inodes[id].Inode.ParentId); // üst de kullanılan kimliktir (apfsck check_inode_ids)
                     break;
                 case JType.DirStats:
-                    blockers.Add(CoreText.T("Check.LabelDirStats"));
+                    Block("Check.LabelDirStats", CoreText.T("Check.LabelDirStats"));
                     break;
                 case JType.FileInfo:
-                    blockers.Add(CoreText.T("Check.LabelFileInfo"));
+                    Block("Check.LabelFileInfo", CoreText.T("Check.LabelFileInfo"));
                     break;
                 case JType.DirRec:
                     var de = ApfsVolume.ParseDirRec(e.Key, e.Value);
                     if (de is null) { r.Error(CoreText.T("Check.UnnamedDirEntry", label, id)); break; }
                     if (!ValidEntryName(e.Key)) r.Error(CoreText.T("Check.DirEntryNameInvalid", label, id));
                     else if (!ValidUtf8Name(e.Key)) r.Error(CoreText.T("Check.DirEntryNameNotUtf8", label, id));
+                    // Temizlenebilir dosya girdisi (üst 7; 1.9.3): yazıcı bu girdileri dosya değişince/silinince güncel tutamaz
+                    if (id == PurgeableDirId) Block("Check.LabelPurgeable", CoreText.T("Check.LabelPurgeable"));
                     drecs.Add((id, de, DrecSiblingId(e.Value)));
                     maxId = Math.Max(maxId, de.FileId);
                     int hashedLen = (int)(Bin.U32(e.Key, 8) & 0x3FF);
@@ -688,14 +709,20 @@ public static partial class FullCheck
         rules.Finish();
         if (cryptoStates > 0 && (v.FsFlags & ApfsConstants.ApfsFsOneKey) != 0)
             r.Error(CoreText.T("Check.PerFileKeysOnOneKey", label, cryptoStates));
-        foreach (var b in blockers) r.WriteBlockers.Add($"{label}: {b}");
+        foreach (var (bkey, btext) in blockers) r.Blocker($"{label}: {btext}", bkey);
         if (!inodes.ContainsKey(Inode.RootDirId)) r.Error(CoreText.T("Check.RootDirMissing", label));
 
         // Dizin girdileri → inode
         foreach (var (parent, de, siblingId) in drecs)
         {
+            // Temizlenebilir (purgeable) dosyaların girdileri inode'u olmayan sanal klasörde (7) durur (1.9.3; apfsck dir.c
+            // parse_dentry_record): üst inode aranmaz, çocuk ve bağlantı sayısına katılmaz, tür alanı dosyanın türü değildir
+            // (macOS orada 4 ya da 5 tutar). Önce "klasörü yok" hatası veriliyor, sağlam disk yazmaya "tutarsız" diye açılmıyordu.
+            // Yalnız muafiyet: bayrak ↔ üst eşitliği ve ad biçimi bilerek DENETLENMEZ (macOS'un geçerli diskini reddetmemek için).
+            bool purgeable = parent == PurgeableDirId;
             // Kök klasör ve özel klasörün girdileri, inode'u olmayan sanal üstte (1) durur
-            if (parent != Inode.RootDirParent)
+            if (purgeable) { /* üst inode yok, aranmaz */ }
+            else if (parent != Inode.RootDirParent)
             {
                 if (!inodes.TryGetValue(parent, out var p)) { r.Error(CoreText.T("Check.EntryParentMissing", label, de.Name, parent)); continue; }
                 if (!p.Inode.IsDirectory) r.Error(CoreText.T("Check.EntryParentNotDir", label, de.Name));
@@ -703,10 +730,14 @@ public static partial class FullCheck
             }
             else if (de.FileId is not (Inode.RootDirId or PrivateDirId)) r.Error(CoreText.T("Check.EntryVirtualParentNotRoot", label, de.Name));
             if (!inodes.TryGetValue(de.FileId, out var t)) { r.Error(CoreText.T("Check.EntryInodeMissing", label, de.Name, de.FileId)); continue; }
-            t.Drecs++;
-            if (parent != PurgeableDirId && t.FirstName is null) { t.FirstName = de.Name; t.FirstParent = parent; }
+            // Temizlenebilir girdi inode'un adı/üstü ve bağlantısı sayılmaz; SIBLING_ID taşıyorsa kardeş kaydıyla eşleşir (apfsck aynı)
+            if (!purgeable)
+            {
+                t.Drecs++;
+                if (t.FirstName is null) { t.FirstName = de.Name; t.FirstParent = parent; }
+            }
             if (siblingId != 0) Sibling(siblings, de.FileId, siblingId).SetOrCheck(parent, de.Name, link: false);
-            if (ExpectedType(t.Inode) != de.Type) r.Error(CoreText.T("Check.EntryTypeMismatch", label, de.Name));
+            if (!purgeable && ExpectedType(t.Inode) != de.Type) r.Error(CoreText.T("Check.EntryTypeMismatch", label, de.Name));
         }
 
         CheckParentChains(inodes, label, r);

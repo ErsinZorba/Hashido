@@ -22,7 +22,13 @@ namespace Apfs.Volume;
 /// adın kendisi bugünkü aramayla da bulunur; tuhaf girdiyi bulan arama yine haritaya bakar (kilitli), ikizlerden biri kendi adıyla,
 /// öbürü <c>~2</c> ile görünür. Gösterilen ad girdinin kendisine bağlıdır (ada değil).
 /// </para>
-/// Harita klasör dizini başına ilk gerekince bir kez kurulur (yalnız tuhaf adlar için; çoğu klasörde boş), yazma oturumu dizini
+/// <para>
+/// 1.9.3: Windows'un aygıt saydığı ad (<c>CON</c>, <c>aux.txt</c>, <c>COM1</c>…; <see cref="WindowsNames.DeviceNameLength"/>) da
+/// haritadan gösterilir: Windows böyle bir yolu dosya sistemine hiç göndermez (dosya listelenir ama açılamazdı). Aygıt adının
+/// ardına <c>_</c> eklenir (<c>CON_</c>, <c>aux_.txt</c>); o ad doluysa tuhaf adlardaki gibi <c>~2</c>. Girdi haritadan bulunduğu
+/// için yazılabilir sürücüde kilitlidir; asıl adıyla (uzun yol öneki) bulunmaz.
+/// </para>
+/// Harita klasör dizini başına ilk gerekince bir kez kurulur (yalnız haritalı adlar için; çoğu klasörde boş), yazma oturumu dizini
 /// değiştirince yeniden.
 /// </summary>
 public sealed class WindowsNameMap
@@ -63,6 +69,12 @@ public sealed class WindowsNameMap
         return false;
     }
 
+    /// <summary>
+    /// Girdi haritadan mı gösterilir: tuhaf ad (<see cref="IsOdd"/>) ya da Windows adı aygıt adı sayılan ad. Böyle girdi bugünkü
+    /// aramayla bulunsa da "bulundu" sayılmaz (yazılabilir sürücüde kilitli).
+    /// </summary>
+    public static bool IsMapped(string apfsName) => IsOdd(apfsName) || WindowsNames.IsReserved(WindowsNames.ToWindows(apfsName));
+
     /// <summary>Klasörün haritası (ilk çağrıda kurulur; aynı anda iki kez kurulması zararsızdır).</summary>
     public static WindowsNameMap Of(DirectoryIndex dir) => dir.WindowsMap ??= Build(dir);
 
@@ -72,7 +84,7 @@ public sealed class WindowsNameMap
     /// </summary>
     public static DirEntry? Find(DirectoryIndex dir, string windowsName, out bool canonical)
     {
-        if (dir.Find(WindowsNames.FromWindows(windowsName)) is { } e && !IsOdd(e.Name))
+        if (dir.Find(WindowsNames.FromWindows(windowsName)) is { } e && !IsMapped(e.Name))
         {
             canonical = true;
             return e;
@@ -83,13 +95,13 @@ public sealed class WindowsNameMap
 
     /// <summary>Girdinin Windows'ta gösterilen adı.</summary>
     public static string Display(DirectoryIndex dir, DirEntry e) =>
-        IsOdd(e.Name) && Of(dir)._display.TryGetValue(e, out var shown) ? shown : WindowsNames.ToWindows(e.Name);
+        IsMapped(e.Name) && Of(dir)._display.TryGetValue(e, out var shown) ? shown : WindowsNames.ToWindows(e.Name);
 
     private static WindowsNameMap Build(DirectoryIndex dir)
     {
         List<DirEntry>? odd = null;
         foreach (var e in dir.Entries)
-            if (IsOdd(e.Name)) (odd ??= []).Add(e);
+            if (IsMapped(e.Name)) (odd ??= []).Add(e);
         if (odd is null) return Empty;
         odd.Sort((a, b) => string.CompareOrdinal(a.Name, b.Name));
         IEqualityComparer<string> cmp = dir.CaseInsensitive ? FoldComparer.Instance : StringComparer.Ordinal;
@@ -98,7 +110,7 @@ public sealed class WindowsNameMap
         var shadowed = new List<(DirEntry Entry, string Windows)>();
         foreach (var e in odd)
         {
-            string w = WindowsNames.ToWindows(e.Name);
+            string w = WindowsNames.Unreserve(WindowsNames.ToWindows(e.Name)); // aygıt adı "_" ile; öbürleri olduğu gibi
             // Adın bugünkü araması başka bir girdi bulmuyorsa (kaçış aralıklı ad kendini bulur; ikizinden yalnız dizindeki ilki)
             var same = dir.Find(WindowsNames.FromWindows(w));
             if ((same is null || ReferenceEquals(same, e)) && byWindows.TryAdd(w, e)) display[e] = w;

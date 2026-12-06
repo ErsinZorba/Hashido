@@ -27,7 +27,7 @@ Diski takarsınız, birkaç saniye içinde Dosya Gezgini'nde sürücü harfi ola
 | 10 arayüz dili | Türkçe, English, Deutsch, Français, Español, Português (Brasil), Italiano, 日本語, 简体中文, 한국어 |
 
 ## Kurulum
-`Hashido-Setup-1.9.2.exe` dosyasını çalıştırın ve sihirbazı izleyin (İleri › Kur › Son). Windows 10/11 (64 bit) yeter;
+`Hashido-Setup-1.9.3.exe` dosyasını çalıştırın ve sihirbazı izleyin (İleri › Kur › Son). Windows 10/11 (64 bit) yeter;
 başka bir şey kurmanız gerekmez: .NET programla birlikte gelir, [WinFsp](https://winfsp.dev) sürücüsü yoksa sihirbaz onu da kurar.
 Kurulumdan sonra Başlat menüsünde **Hashido** bulunur ve tepsi simgesi her oturumda kendiliğinden açılır.
 
@@ -124,8 +124,11 @@ diski yeniden salt okunur bağlar.
 
 ## Diski çıkarma
 Ana pencerede diskin adının yanındaki **Güvenle çıkar**'a tıklayın (tepsi panelinde: çıkarma simgesi). Birimler ayrılır, Windows diski çıkarır ve
-"Kabloyu şimdi çekebilirsiniz" bildirimi gelir. O anda diskten bir dosya açıksa veya kopyalanıyorsa program önce sorar:
-"Kopyalama sürüyor gibi görünüyor" → **Vazgeç** (kopyalama sürer) veya **Yine de çıkar** (kopyalama yarıda kalır).
+"Kabloyu şimdi çekebilirsiniz" bildirimi gelir. O anda diskten bir dosya okunuyor, yazılıyor veya kopyalanıyorsa program önce sorar:
+"Kopyalama sürüyor gibi görünüyor" → **Vazgeç** (kopyalama sürer) veya **Yine de çıkar** (kopyalama yarıda kalır). Yalnız salt okunur
+açık bırakılmış (ör. bir belge penceresinde ya da duraklatılmış bir oynatıcıda) ve yaklaşık 10 saniyedir okunmayan dosya çıkarmayı
+durdurmaz. Windows diski, başka bir program hâlâ açık tuttuğu için (ör. aynı diskin başka bir bölümündeki dosya) çıkarmayı reddederse
+program kısa bir süre yeniden dener, sonra bunu söyler ve birimleri yeniden bağlar.
 Gezgin'de sürücünün sağ tık menüsünde "Çıkar" görünmez (WinFsp sürücüleri Windows'a sanal sürücü olarak görünür). Salt okunur
 bir diski doğrudan çekmek diske zarar vermez; yalnızca o anda süren bir kopyalama yarıda kalır. Yazılabilir bir diski de doğrudan
 çekmek diski bozmaz (bir önceki kayıtlı hâliyle açılır), ama son değişiklikler kaybolabilir: önce Güvenle çıkar.
@@ -168,7 +171,10 @@ Kurulumdan sonra araç PATH'e eklenmez; tam yoluyla çalıştırın: `& "C:\Prog
 - Mac'te büyük/küçük harf duyarsız birimlerde (varsayılan) Windows'taki gibi davranılır. "ı" ile "i" Mac'teki gibi farklı harflerdir.
 - Mac'te geçerli olup Windows'ta yasak olan karakterler (`: * ? " < > | \`, sondaki nokta ve boşluk) Windows'un ve macOS'un
   dosya paylaşımında kullandığı standart eşlemeyle (SFM) özel karakterlere çevrilir. Gezgin'de görünür, açılır ve kopyalanabilir.
-- Bilinen sınırlama: `CON`, `NUL`, `AUX`, `COM1` gibi Windows'a ayrılmış adlarla başlayan dosyalar bazı programlarda açılmayabilir.
+- Windows'a ayrılmış adlar Mac'te sıradan dosya adıdır: `NUL` her Windows'ta, eski sürümlerde `CON`, `AUX`, `COM1`, `aux.txt` ve
+  benzerleri de. Windows'unuzun açamadığı ad, ayrılmış adın ardına alt çizgi eklenerek gösterilir (`NUL_`, `aux_.txt`); böylece dosya
+  açılır ve kopyalanabilir. Yazılabilir sürücüde böyle bir dosya salt okunurdur (böyle adlı klasörde klasör ve
+  içindeki her şey).
 
 ## Sıkıştırılmış dosyalar
 macOS birçok dosyayı şeffaf biçimde sıkıştırarak saklar. Bu dosyalar Windows'ta da normal görünür ve açılır; boyutları açılmış
@@ -180,7 +186,7 @@ Kilitli şifreli birime yazma; şifreli birimin parolasını değiştirme, şifr
 Fusion Drive; mühürlü macOS sistem birimi; DMG/sparsebundle dosyaları; HFS+; Apple Silicon/T2 dahili disk donanım şifrelemesi.
 
 ## Gizlilik
-Son güncelleme: 2026-12-03. Bağlayıcı olan [İngilizce metindir](README.md#privacy); bu çeviri bilgi amaçlıdır. Aynı metin [worker/PRIVACY.md](worker/PRIVACY.md) dosyasında ve [web sitesinde](https://hashido.zorba.dev/tr/privacy/) de var.
+Son güncelleme: 2026-12-06. Bağlayıcı olan [İngilizce metindir](README.md#privacy); bu çeviri bilgi amaçlıdır. Aynı metin [worker/PRIVACY.md](worker/PRIVACY.md) dosyasında ve [web sitesinde](https://hashido.zorba.dev/tr/privacy/) de var.
 
 **Otomatik raporlar siz "evet" diyene kadar kapalıdır.** Program ilk açılışta bir kez anonim rapor gönderip gönderemeyeceğini
 sorar. "Evet, gönder" demediğiniz sürece hiçbir şey toplanmaz ve gönderilmez. Seçiminizi istediğiniz zaman **Ayarlar**'dan
@@ -189,13 +195,15 @@ bilgisayarda her hesabın seçimi sayılır: raporlar yalnız son 30 günde prog
 toplanır — bir hesabın "Hayır"ı bütün hesaplar için durdurur.
 
 **Ne gönderilir, neden.** Raporlar hataları, çökmeleri ve başarılı işlemleri (disk bağlama, kilit açma, yazmaya açma, yazma
-oturumu, güvenle çıkarma) anlatır. Hataları bulmaya ve özellikle deneysel yazma özelliğinde hangi disklerin ve durumların sorun
+oturumu, güvenle çıkarma, programı güncelleme) anlatır. Hataları bulmaya ve özellikle deneysel yazma özelliğinde hangi disklerin ve durumların sorun
 çıkardığını görmeye yarar. Bir rapor yalnız şunları içerir: program ve Windows sürümü, işlemci türü, arayüz dili, işlem, sonucu,
 hata kodu ve programın sabit iç hata tanımlayıcısı (ör. `Omap.ObjectNotFound`; ad ya da içerik asla), kaba süre aralığı, gün; diskin teknik özellikleri: bağlantı türü (USB, NVMe…), sektör ve blok boyutu, bölüm
 şeması, APFS bölümü ve birim sayısı, kaba boyut aralığı (2'nin kuvvetleri), APFS biçim özellik bayrakları, birim rolleri,
 şifreleme türü, harf duyarlılığı, anlık görüntü (snapshot) olup olmadığı, birime en son yazan yazılımın adı ve sürümü (ör.
 `apfs_kext (2313.1)`), kaba dosya sayısı aralığı; yazma oturumlarında kaydetme, bayt ve işlem sayılarının kaba aralıkları ve
-oturumun nasıl bittiği; çökmelerde hata türü ve programın kendi işlevlerinden hangisinde olduğu. İzin verilen alanların tam
+oturumun nasıl bittiği; çökmelerde hata türü ve programın kendi işlevlerinden hangisinde olduğu; güncellemelerde güncellemenin
+kurulup kurulmadığı ya da neden kurulmadığını söyleyen sabit bir kod (ör. izin verilmedi, Mac diski takılıydı, GitHub yanıt
+vermedi); kurulan sürüm ayrı bir alan olarak gönderilmez (her rapor gibi yalnız programın kendi sürümünü taşır). İzin verilen alanların tam
 listesi [`worker/schema.json`](worker/schema.json); program da sunucu da bu listede olmayan alan taşıyan raporu reddeder.
 
 **Asla gönderilmez:** dosya, klasör, birim ya da disk adları, dosya içerikleri, seri numaraları, UUID ya da başka kimlikler, tam
@@ -222,7 +230,7 @@ yüzden tek tek raporlar istek üzerine bulunamaz ya da silinemez. Raporları ka
 
 **Güncelleme denetimi ve güncellemeler.** Ayarlar › Güncellemeler'den kapatmadığınız sürece program GitHub'a
 (`api.github.com`) yeni sürüm olup olmadığını sorar: açılınca ya da penceresi açılınca (genellikle en fazla saatte bir),
-çalışırken günde bir kez ve "Şimdi denetle"ye tıkladığınızda. Size ya da disklerinize dair hiçbir şey gönderilmez; GitHub isteği kendi gizlilik açıklamasındaki
+çalışırken günde bir kez, yanıt alamayan bir denetimden bir saat sonra ve "Şimdi denetle"ye tıkladığınızda. Size ya da disklerinize dair hiçbir şey gönderilmez; GitHub isteği kendi gizlilik açıklamasındaki
 gibi görür. "Güncellemeleri kendiliğinden indir ve kur" açıksa (varsayılan), yeni kurulum dosyası projenin GitHub
 sürümünden (`github.com`) indirilir, GitHub'ın o dosya için yayımladığı SHA-256 sağlama değeriyle karşılaştırılır, tutmazsa
 reddedilir; yalnız takılı Mac diski yokken (ya da Windows'ta oturum açtığınız anda takılı bütün Mac diskleri salt okunurken ve
@@ -230,6 +238,8 @@ reddedilir; yalnız takılı Mac diski yokken (ya da Windows'ta oturum açtığ�
 penceresinde siz onaylayınca kurulur (Kullanıcı Hesabı Denetimi yöneticileri
 sormadan yükseltecek biçimde ayarlıysa izin penceresi çıkmaz, güncelleme kendiliğinden kurulur). İndirilen dosya
 güncelleme kurulana dek `%LOCALAPPDATA%\Hashido\updates` klasöründe durur. Seçeneği kapatırsanız yalnız bildirim kalır.
+Otomatik raporlar açıksa güncellemenin sonucu (kuruldu ya da neden kurulmadı) yukarıda anlatıldığı gibi, sürüm ve sonuç başına
+bir kez rapor olarak gönderilir.
 
 **İletişim.** Sorular ve istekler: [GitHub Issues](https://github.com/ErsinZorba/Hashido/issues). Bu açıklamadaki
 değişiklikler depo geçmişinde görünür.

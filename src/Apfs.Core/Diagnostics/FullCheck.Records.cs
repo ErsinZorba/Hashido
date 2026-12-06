@@ -63,12 +63,16 @@ public static partial class FullCheck
         private readonly Dictionary<string, int> _counts = new(StringComparer.Ordinal);
         private readonly HashSet<ulong> _decmpfs = [], _compressed = [];
 
-        private void Report(string key, string text)
+        private void Report(string key, string text, string? sub = null)
         {
             int n = _counts.GetValueOrDefault(key) + 1;
             _counts[key] = n;
-            if (n <= 5) r.Error(text);
+            if (n <= 5) r.Error(text, sub);
         }
+
+        /// <summary>Alt nedenin rapor kodu: "type 17" → "Type17", "count 0" → "Count0" (yalnız harf/rakam).</summary>
+        private static string SubCode(string why) =>
+            string.Concat(why.Split(' ').Select(p => char.ToUpperInvariant(p[0]) + p[1..]));
 
         /// <summary>Kural başına toplamlar (5'i aşanlar).</summary>
         public void Finish()
@@ -89,7 +93,7 @@ public static partial class FullCheck
                 Report("Check.UncompressedSizeWithoutFlag", CoreText.T("Check.UncompressedSizeWithoutFlag", label, id));
             if (XFieldProblem(v, out var types, out ulong cryptoId) is { } why)
             {
-                Report("Check.InodeXFields", CoreText.T("Check.InodeXFields", label, id, why));
+                Report("Check.InodeXFields", CoreText.T("Check.InodeXFields", label, id, why), SubCode(why));
                 return;
             }
             if (types.Contains(InodeXField.SparseBytes) != ((ino.InternalFlags & InodeIsSparse) != 0)

@@ -140,7 +140,7 @@
   </data>
   <data name="Consent.SentList" xml:space="preserve">
     <value>• 프로그램 및 Windows 버전, 프로세서 종류, 표시 언어
-• 작업(연결, 잠금 해제, 쓰기, 안전하게 꺼내기), 그 결과와 오류 코드
+• 작업(연결, 잠금 해제, 쓰기, 안전하게 꺼내기, 업데이트), 그 결과와 오류 코드
 • 디스크의 기술 정보: 연결 방식(USB, NVMe 등), 대략적인 크기 범위, 볼륨 수, 암호화 종류, 포맷 기능</value>
   </data>
   <data name="Consent.Text" xml:space="preserve">

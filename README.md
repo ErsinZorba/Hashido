@@ -27,7 +27,7 @@ Plug the disk in and within a few seconds it shows up in File Explorer with a dr
 | 10 interface languages | English, Türkçe, Deutsch, Français, Español, Português (Brasil), Italiano, 日本語, 简体中文, 한국어 |
 
 ## Installation
-Run `Hashido-Setup-1.9.2.exe` and follow the wizard (Next › Install › Finish). Windows 10/11 (64-bit) is all you need;
+Run `Hashido-Setup-1.9.3.exe` and follow the wizard (Next › Install › Finish). Windows 10/11 (64-bit) is all you need;
 nothing else has to be installed: .NET comes with the program, and if the [WinFsp](https://winfsp.dev) driver is missing the wizard
 installs it too. After installation, **Hashido** is in the Start menu and the tray icon starts automatically at every sign-in.
 
@@ -127,8 +127,11 @@ read-only again.
 
 ## Ejecting a disk
 Click **Safely eject** next to the disk's name in the main window (in the tray panel: the eject icon). The volumes are unmounted, Windows ejects the disk and
-the notification "You can unplug the cable now" appears. If a file on the disk is open or being copied at that moment, the program asks
-first: "A copy seems to be in progress" → **Cancel** (the copy goes on) or **Eject anyway** (the copy is cut short).
+the notification "You can unplug the cable now" appears. If a file on the disk is being read, written or copied at that moment, the program asks
+first: "A copy seems to be in progress" → **Cancel** (the copy goes on) or **Eject anyway** (the copy is cut short). A file that is
+only left open read-only (for example in a document window or a paused player) and has not been read for about 10 seconds does not stop
+ejecting. If Windows refuses to eject the disk because another program still has it open (for example a file on another partition of the
+same disk), the program tries again for a moment, then says so and mounts the volumes again.
 File Explorer does not show "Eject" in the drive's right-click menu (WinFsp drives appear to Windows as virtual drives). Unplugging a
 read-only disk directly does not harm it; only a copy in progress is cut short. Unplugging a writable disk directly does not corrupt
 it either (it opens in its previously saved state), but the latest changes may be lost: use Safely eject first.
@@ -172,7 +175,10 @@ After installation the tool is not added to PATH; run it with its full path: `& 
 - On case-insensitive Mac volumes (the default) behaviour is the same as on Windows. Turkish "ı" and "i" are different letters, as on the Mac.
 - Characters valid on the Mac but forbidden on Windows (`: * ? " < > | \`, trailing dot and space) are mapped to special characters
   with the standard mapping (SFM) used by Windows and macOS file sharing. They appear in File Explorer, open and can be copied.
-- Known limitation: files whose names start with names reserved by Windows, such as `CON`, `NUL`, `AUX`, `COM1`, may not open in some programs.
+- Names reserved by Windows are ordinary file names on the Mac: `NUL` on every Windows, and on older versions also `CON`, `AUX`,
+  `COM1`, `aux.txt` and the like. A name your Windows cannot open is shown with an underscore after the reserved name (`NUL_`,
+  `aux_.txt`) so that the file opens and can be copied; on a writable drive such a file is read-only (a folder with such a name:
+  the folder and everything in it).
 
 ## Compressed files
 macOS stores many files transparently compressed. These files look and open normally on Windows too; their sizes are shown
@@ -185,7 +191,7 @@ repair, formatting; snapshots and the Time Machine structure; Fusion Drive; the 
 HFS+; hardware encryption of Apple Silicon/T2 internal disks.
 
 ## Privacy
-Last updated: 2026-12-03. This statement is binding in English; translations are for information only. The same text is in [worker/PRIVACY.md](worker/PRIVACY.md) and on the [website](https://hashido.zorba.dev/privacy/).
+Last updated: 2026-12-06. This statement is binding in English; translations are for information only. The same text is in [worker/PRIVACY.md](worker/PRIVACY.md) and on the [website](https://hashido.zorba.dev/privacy/).
 
 **Automatic reports are off until you say yes.** The first time the program starts it asks once whether it may send anonymous
 reports. Until you answer "Yes, send", nothing is collected or sent. You can change your choice at any time in **Settings**;
@@ -194,14 +200,16 @@ accounts each account's choice counts: reports are collected only while no accou
 has answered "No" — one account's "No" stops them for every account.
 
 **What is sent and why.** Reports describe errors, crashes and successful operations (connecting a disk, unlocking, enabling
-writing, a writing session, safely ejecting). They help find bugs and show which disks and situations cause problems, especially
+writing, a writing session, safely ejecting, updating the program). They help find bugs and show which disks and situations cause problems, especially
 with the experimental writing feature. A report contains only: program and Windows version, processor type, interface language,
 the operation, its result, its error code and the program's fixed internal error identifier (e.g. `Omap.ObjectNotFound`; never a name or content), a rough duration range, the day; technical disk details: connection type (USB, NVMe…),
 sector and block size, partition scheme, number of APFS partitions and volumes, a rough size range (powers of two), APFS format
 feature flags, volume roles, encryption type, case sensitivity, whether snapshots exist, the name and version of the software
 that last wrote the volume (e.g. `apfs_kext (2313.1)`), a rough file count range; for writing sessions, rough ranges of the
 number of saves, bytes and operations and how the session ended; for crashes, the error type and the names of the program's
-own functions where it happened. The exact list of allowed fields is [`worker/schema.json`](worker/schema.json); the program and
+own functions where it happened; for updates, whether the update installed or a fixed code for why not (for example the
+permission was not given, a Mac disk was attached, or GitHub did not answer); the version being installed is not sent as a separate
+field (like every report, it carries only the program's own version). The exact list of allowed fields is [`worker/schema.json`](worker/schema.json); the program and
 the server both reject any report with a field not in that list.
 
 **Never sent:** file, folder, volume or disk names, file contents, serial numbers, UUIDs or other identifiers, exact sizes,
@@ -227,8 +235,8 @@ first starts.
 so individual reports cannot be found or deleted on request. Turning reports off stops all future reports.
 
 **Update check and updates.** Unless you turn it off in Settings › Updates, the program asks GitHub (`api.github.com`) whether
-a newer version exists: when it starts or its window opens (usually at most once an hour), once a day while it runs, and
-when you click "Check now".
+a newer version exists: when it starts or its window opens (usually at most once an hour), once a day while it runs, an hour
+after a check that got no answer, and when you click "Check now".
 Nothing about you or your disks is sent; GitHub sees the request as described in GitHub's privacy statement. If
 "Download and install updates automatically" is on (the default), the new setup file is downloaded from the project's
 GitHub release (`github.com`), checked against the SHA-256 checksum GitHub publishes for that file and rejected if it does not
@@ -236,7 +244,8 @@ match, and installed only while no Mac disk is attached (or, right after you sig
 read-only and no file on it is open: the disks are then safely ejected first and reattached if the update does not install) and
 only after you allow it in Windows' permission prompt (if User Account Control is set to elevate administrators
 without prompting, no prompt appears and the update installs on its own). The downloaded file is kept in `%LOCALAPPDATA%\Hashido\updates` until the update is installed. Turning the option off
-leaves only the notification.
+leaves only the notification. If automatic reports are on, the result of an update (installed, or why not) is sent as a report
+as described above, once per version and outcome.
 
 **Contact.** Questions and requests: [GitHub Issues](https://github.com/ErsinZorba/Hashido/issues). Changes to this
 statement are visible in the repository history.

@@ -366,6 +366,9 @@
   <data name="Check.LabelNode" xml:space="preserve">
     <value>{0} düğümü</value>
   </data>
+  <data name="Check.LabelPurgeable" xml:space="preserve">
+    <value>temizlenebilir dosya girdileri</value>
+  </data>
   <data name="Check.LabelRevert" xml:space="preserve">
     <value>önceki bir hâle bekleyen geri dönüş</value>
   </data>

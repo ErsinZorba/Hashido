@@ -101,6 +101,29 @@ public static class UserSettings
         set => Write(UpdateReadyValue, value);
     }
 
+    private const string UpdateReportedValue = "UpdateReported"; // metin, ";" ile ayrılmış "<sürüm>:<sonuç>.<kod>" (1.9.3)
+
+    /// <summary>
+    /// Rapor kuyruğuna yazılmış <c>update</c> olaylarının anahtarları (1.9.3; aynı sürüm ve sonuç bir kez raporlanır). Sıra eskiden yeniye.
+    /// </summary>
+    public static string? UpdateReported
+    {
+        get => ReadString(UpdateReportedValue);
+        set => Write(UpdateReportedValue, value);
+    }
+
+    private const string UpdateFailedValue = "UpdateFailed"; // metin, ISO 8601 UTC: son yanıtsız denetim (1.9.3); yanıt gelince silinir
+
+    /// <summary>
+    /// Son yanıtsız güncelleme denetiminin anı (1.9.3): yanıtsız denetim <see cref="UpdateLastCheckUtc"/>'yi ilerletmez; bu değer tepsi
+    /// yeniden başlasa da açılış ve ana pencere denetimlerini bir saat bekletir. Yanıt alınınca silinir.
+    /// </summary>
+    public static DateTime? UpdateFailedUtc
+    {
+        get => ReadString(UpdateFailedValue) is { } s && DateTime.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var t) ? t : null;
+        set => Write(UpdateFailedValue, value?.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture));
+    }
+
     /// <summary><see cref="UpdateDeclinedVersion"/>'ın kaydedildiği an (24 saat o sürüm kendiliğinden önerilmez).</summary>
     public static DateTime? UpdateDeclinedUtc
     {

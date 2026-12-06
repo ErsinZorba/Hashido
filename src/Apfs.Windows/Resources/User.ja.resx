@@ -140,7 +140,7 @@
   </data>
   <data name="Consent.SentList" xml:space="preserve">
     <value>• プログラムと Windows のバージョン、プロセッサの種類、表示言語
-• 操作（接続、ロック解除、書き込み、安全な取り出し）、その結果とエラー コード
+• 操作（接続、ロック解除、書き込み、安全な取り出し、更新）、その結果とエラー コード
 • ディスクの技術情報: 接続の種類（USB、NVMe など）、おおよそのサイズの範囲、ボリューム数、暗号化の種類、フォーマットの機能</value>
   </data>
   <data name="Consent.Text" xml:space="preserve">

@@ -1,5 +1,5 @@
 {
-  "$comment": "Hashido (APFS for Windows) raporlama olayı: uygulama (src/Apfs.Windows/Reporting/ReportSchema.cs) ve Worker (P3) AYNI dosyayı uygular. Yalnız şu anahtar sözcükler kullanılır: $ref (bu dosyanın üst düzey tanımlarından birinin adı: envelope, event, disk), type, properties, required, additionalProperties (false), enum, const, pattern, maxLength, minimum, maximum, items, maxItems. Tanımlanmamış her alan reddedilir. Sayısal 'Log2' alanları aralıktır: 0 → 0, aksi hâlde değerin ikili basamak sayısı (1 → 1, 2-3 → 2, 4-7 → 3, …); tam değer asla gönderilmez. 'detail' (1.9.2) yalnız programın sabit iç hata tanımlayıcısıdır (metin kaynağı anahtarı, ör. Omap.ObjectNotFound). Ad, seri numarası, UUID, tam boyut, parola/anahtar/ipucu, bilgisayar/kullanıcı adı, yol, istisna iletisi ve kalıcı cihaz kimliği için alan YOKTUR.",
+  "$comment": "Hashido (APFS for Windows) raporlama olayı: uygulama (src/Apfs.Windows/Reporting/ReportSchema.cs) ve Worker (P3) AYNI dosyayı uygular. Yalnız şu anahtar sözcükler kullanılır: $ref (bu dosyanın üst düzey tanımlarından birinin adı: envelope, event, disk), type, properties, required, additionalProperties (false), enum, const, pattern, maxLength, minimum, maximum, items, maxItems. Tanımlanmamış her alan reddedilir. Sayısal 'Log2' alanları aralıktır: 0 → 0, aksi hâlde değerin ikili basamak sayısı (1 → 1, 2-3 → 2, 4-7 → 3, …); tam değer asla gönderilmez. 'detail' (1.9.2) yalnız programın sabit iç hata tanımlayıcısıdır (metin kaynağı anahtarı, ör. Omap.ObjectNotFound). 'update' (1.9.3) tepsinin güncelleme sonucudur: result + code (sabit neden adı, ör. SetupExit2, CheckHttp403); kurulan sürüm ayrı alan olarak gönderilmez (her olay gibi 'app' gönderen programın sürümüdür; 'ok' olayında yeni sürüm). Ad, seri numarası, UUID, tam boyut, parola/anahtar/ipucu, bilgisayar/kullanıcı adı, yol, istisna iletisi ve kalıcı cihaz kimliği için alan YOKTUR.",
   "envelope": {
     "type": "object",
     "additionalProperties": false,
@@ -22,7 +22,7 @@
       "procArch": { "enum": ["x64", "arm64", "x86", "other"] },
       "lang": { "enum": ["tr", "en", "de", "fr", "es", "pt-BR", "it", "ja", "zh-Hans", "ko", "other"] },
       "process": { "enum": ["service", "tray"] },
-      "type": { "enum": ["mount", "unlock", "write-enable", "write-session", "eject", "disk-changed", "crash"] },
+      "type": { "enum": ["mount", "unlock", "write-enable", "write-session", "eject", "disk-changed", "crash", "update"] },
       "result": { "enum": ["ok", "fail", "refused", "busy", "detached", "abandoned"] },
       "code": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9.]{0,47}$" },
       "detail": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9.]{0,47}$" },

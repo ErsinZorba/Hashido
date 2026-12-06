@@ -59,7 +59,17 @@ internal sealed class MountManager : IDisposable
     {
         _imageSources = imageSources;
         _reports = reports;
+        _ejector = imageSources is not null && DevEjector.FromEnvironment() is { } dev ? dev : DiskEjector.Default;
+        // Yalnız geliştirme modu (testler): boşta sayılma süresini kısaltır
+        if (imageSources is not null && int.TryParse(Environment.GetEnvironmentVariable("APFS_DEV_HANDLE_IDLE_MS"), out int idle) && idle > 0)
+            Apfs.Mount.HandleActivity.DefaultIdleMs = idle;
+        // Yalnız geliştirme modu (testler): bütün aygıt adı adayları ayrılmış sayılır (Windows 10 kuralı; yeni Windows'ta yalnız NUL öyle)
+        if (imageSources is not null && Environment.GetEnvironmentVariable("APFS_DEV_RESERVED_NAMES") == "all")
+            Apfs.Util.WindowsNames.ReservedRule = static _ => true;
     }
+
+    /// <summary>Güvenle çıkar'ın aygıt adımı (geliştirme modunda <c>APFS_DEV_EJECT_VETO</c> ile sahtesi).</summary>
+    private readonly IDiskEjector _ejector;
 
     /// <summary>
     /// Takılı bir disk. <see cref="Device"/> diskin tamamını salt okunur açar (bütün salt okunur kapsayıcılar ve kimlik denetimi
@@ -365,7 +375,7 @@ internal sealed class MountManager : IDisposable
         {
             for (int p = 0; p < count; p++) MountContainer(disk, p, report: true);
             // Yalnız geliştirme modu (testler): bağlama ile diskin listeye girmesi arasındaki pencereyi genişletir
-            DevPause("APFS_DEV_ATTACH_DELAY_MS");
+            DevPause("APFS_DEV_ATTACH_DELAY_MS", endsOnStop: true);
             if (device is RawDiskDevice raw)
                 disk.RemovalWatch = DeviceNotifications.WatchHandle(raw.Handle, a => OnHandleEvent(key, a));
         }
@@ -829,12 +839,19 @@ internal sealed class MountManager : IDisposable
     /// Yalnız geliştirme modu (testler, <c>--image</c>): ortam değişkeninde ms verilmişse günlüğe değişkenin adını yazıp o kadar bekler
     /// (test o satırı görünce yarışan isteği gönderir).
     /// </summary>
-    private void DevPause(string variable)
+    private void DevPause(string variable, bool endsOnStop = false)
     {
         if (_imageSources is null || !int.TryParse(Environment.GetEnvironmentVariable(variable), out int ms)) return;
         ServiceLog.Write(variable);
-        Thread.Sleep(ms);
+        if (endsOnStop) _devStopSignal.Wait(ms);
+        else Thread.Sleep(ms);
     }
+
+    /// <summary>
+    /// Yalnız geliştirme modu: <see cref="Dispose"/> kurar; durdurmayı bekleyen <see cref="DevPause"/> (bağlama penceresi) hemen biter.
+    /// Önceden bağlama penceresi sabit 3 sn'ydi: yüklü tam koşuda testin durdurma süreci pencereden sonra geliyordu (1.9.3).
+    /// </summary>
+    private readonly ManualResetEventSlim _devStopSignal = new();
 
     /// <summary>Disk hâlâ bu nesneyle listede mi (<see cref="_gate"/> altında çağrılır).</summary>
     private bool IsAttached(TrackedDisk disk) => _disks.TryGetValue(disk.Key, out var current) && ReferenceEquals(current, disk);
@@ -902,7 +919,9 @@ internal sealed class MountManager : IDisposable
         DiskEjector.Target? target = null;
         if (_imageSources is null && diskKey.StartsWith("PhysicalDrive", StringComparison.OrdinalIgnoreCase)
             && int.TryParse(diskKey.AsSpan(13), out int number))
-            target = DiskEjector.Find(number);
+            target = _ejector.Find(number);
+        else if (_ejector is DevEjector dev)
+            target = dev.Find(0);
 
         // Yalnız denetlenen disk nesnesi (ikinci bakış sırasında çekilip yeniden takılan diskin yerine geçen yeni nesne değil)
         if (!ReleaseDisk(diskKey, "", rememberReleased: true, notify: false, closeKind: "eject", expected: disk))
@@ -913,14 +932,32 @@ internal sealed class MountManager : IDisposable
             AddNotice("bilgi", WinText.U("Notice.Detached", disk.Description), requested: true);
             return new UnlockResponse(true, WinText.U("Eject.Detached"));
         }
-        var (ok, error) = DiskEjector.Eject(target);
-        _reports?.Record(() => Event("eject", ok ? "ok" : "fail", disk, null));
-        if (ok)
+        // Windows aygıtta başkasının açık tanıtıcısı varken reddeder (ölçüldü: aynı diskte Windows'un bağladığı başka bölümde açık
+        // dosya; başka bir programın diskin kendisine açtığı tanıtıcı). Tanıtıcı geçici olabilir (virüs taraması, disk izleme aracı):
+        // kısa aralıkla birkaç kez denenir. Windows bazı retleri saniyeler sonra verir; kullanıcı uzun beklemesin diye yeniden deneme
+        // yalnız ilk denemeden beri EjectRetryWindowMs geçmediyse yapılır. Her ret günlüğe yazılır; hepsi reddedilirse son reddin kodu
+        // rapora girer ve disk yeniden bağlanır.
+        DiskEjector.Result result = default;
+        long firstAttempt = Environment.TickCount64;
+        for (int attempt = 1; attempt <= EjectAttempts; attempt++)
+        {
+            if (attempt > 1)
+            {
+                if (Environment.TickCount64 - firstAttempt > EjectRetryWindowMs) break;
+                Thread.Sleep(EjectRetryMs);
+            }
+            result = _ejector.Eject(target);
+            if (result.Ok) break;
+            ServiceLog.Write(WinText.T("Svc.EjectRefused", diskKey, result.Error));
+        }
+        string? refusal = result.Ok ? null : result.Code;
+        _reports?.Record(() => Event("eject", refusal is null ? "ok" : "fail", disk, null).WithCode(refusal));
+        if (result.Ok)
         {
             AddNotice("bilgi", WinText.U("Notice.Ejected", disk.Description), requested: true);
             return new UnlockResponse(true, WinText.U("Eject.Ejected"));
         }
-        ServiceLog.Write(WinText.T("Svc.EjectRefused", diskKey, error));
+        string? error = result.Error;
         lock (_gate) _released.Remove(diskKey);
         QueueRescan();
         return new UnlockResponse(false, WinText.U("Eject.Remounting", error));
@@ -941,10 +978,17 @@ internal sealed class MountManager : IDisposable
     /// </summary>
     private const int SecondLookMs = 4500, QuietMs = 3000;
 
+    /// <summary>Windows çıkarmayı reddederse toplam deneme sayısı, denemeler arası bekleme ve yeniden denemenin yapılacağı süre.</summary>
+    private const int EjectAttempts = 3, EjectRetryMs = 700, EjectRetryWindowMs = 4000;
+
     /// <summary>Reddi açtıktan sonra süren açılışların bitmesi için en uzun bekleme.</summary>
     private const int OpeningWaitMs = 5000;
 
-    private static int OpenFiles(TrackedVolume v) => (v.Mount?.FileSystem.OpenFileCount ?? 0) + (v.WritableMount?.FileSystem.OpenFileCount ?? 0);
+    /// <summary>
+    /// Çıkarmayı durduran açık dosyalar (1.9.3): kopyalama/yazma tanıtıcıları ve yakın zamanda açılmış ya da okunmuş olanlar. Uzun
+    /// süredir boşta duran salt okunur açılış (duraklatılmış oynatıcı, açık unutulmuş belge) sayılmaz; bkz. <see cref="Apfs.Mount.HandleActivity"/>.
+    /// </summary>
+    private static int OpenFiles(TrackedVolume v) => (v.Mount?.FileSystem.ActiveFileCount ?? 0) + (v.WritableMount?.FileSystem.ActiveFileCount ?? 0);
     private static int Opening(TrackedVolume v) => (v.Mount?.FileSystem.OpeningCount ?? 0) + (v.WritableMount?.FileSystem.OpeningCount ?? 0);
 
     /// <summary>Diskin bütün sürücülerinde süren açılışlar bitene dek bekler (en çok <see cref="OpeningWaitMs"/>); bittiyse true.</summary>
@@ -962,11 +1006,12 @@ internal sealed class MountManager : IDisposable
     }
 
     /// <summary>
-    /// Güvenle çıkar'ın meşguliyet denetimi (1.8.2). İlk bakış eskisi gibi (açık dosya ya da son 3 sn'de okuma); meşgul
+    /// Güvenle çıkar'ın meşguliyet denetimi (1.8.2). İlk bakış: etkin açık dosya ya da son 3 sn'de okuma; meşgul
     /// görünürse uyarmadan önce kısa bir ikinci bakış: Gezgin'in önizleme/küçük resmi ya da virüs taraması dosyayı birkaç yüz ms
     /// açık tutup okur ve bırakır, önceden "kopyalama sürüyor gibi" yanlış alarmı veriyordu. En çok <see cref="SecondLookMs"/>
     /// beklenir; açık dosya kalmadıysa ve son <see cref="QuietMs"/>'de okuma/yazma olmadıysa meşgul değil. Kopya sürerse (yeni
-    /// okuma, açık dosya) ve uzun yaşayan tanıtıcıda (oynatıcı) uyarı verilir.
+    /// okuma, açık dosya) ve okumayı sürdüren uzun yaşayan tanıtıcıda uyarı verilir; uzun süredir boşta duran açık dosya (1.9.3)
+    /// hiçbir bakışta meşgul sayılmaz.
     /// </summary>
     /// <param name="container">Yalnız bu APFS bölümünün birimleri ("Salt okunura dön" / "Yazmaya izin ver"; 1.9.1); null = bütün disk.</param>
     private List<string> BusyAfterSecondLook(TrackedDisk disk, int? container = null)
@@ -1081,8 +1126,9 @@ internal sealed class MountManager : IDisposable
             {
                 refusal = string.Join(" ", gate.Reasons);
                 refusalKeys.AddRange(gate.ReasonKeys);
-                // Tutarsızlıkta tam denetimin ilk hatasının anahtarı (1.9.2: sahada Gate.Inconsistent'in kökü görünmüyordu)
-                if (gate.ReasonKeys.Contains("Gate.Inconsistent")) failDetail = gate.Report?.FirstErrorKey;
+                // Tutarsızlıkta tam denetimin ilk hatasının anahtarı (1.9.2: sahada Gate.Inconsistent'in kökü görünmüyordu);
+                // 1.9.3: alt nedeniyle, "güncel tutulamayan özellik"te ilk engelin etiketi
+                failDetail = gate.DetailKey;
             }
         }
         catch (Exception e)
@@ -1938,6 +1984,7 @@ internal sealed class MountManager : IDisposable
         // Önce bayrak (1.9.1): süren tarama bundan sonra diski yayımlamaz (bağladıklarını kendisi ayırır), yenisi başlamaz. Süren
         // tarama en çok StopScanWait beklenir; önceden beklenmiyordu, bu arada bağlanan disk hiç bırakılmadan kalıyordu.
         lock (_gate) _disposed = true;
+        _devStopSignal.Set();
         bool scanHeld = _scanLock.TryEnter(StopScanWait);
         try
         {

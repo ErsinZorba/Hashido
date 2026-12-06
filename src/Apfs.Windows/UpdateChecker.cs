@@ -11,7 +11,13 @@ namespace Apfs.Windows;
 public sealed record UpdateInfo(Version Version, Uri ReleasePage, UpdateSetup? Setup = null);
 
 /// <summary>Denetimin sonucu: sunucu geçerli yanıt verdi mi, verdiyse daha yeni sürüm (yoksa null = güncel).</summary>
-public sealed record UpdateCheckResult(bool Answered, UpdateInfo? Update);
+/// <param name="Failure">Yanıt yoksa nedeni (1.9.3; günlük ve rapor kodu): <c>Http&lt;durum&gt;</c>, <c>Timeout</c>, <c>Network</c>,
+/// <c>ProxyAuth</c>, <c>BadAnswer</c>; yanıt varsa null.</param>
+public sealed record UpdateCheckResult(bool Answered, UpdateInfo? Update, string? Failure = null)
+{
+    /// <summary>Yanıt alınamadı (<paramref name="reason"/> biçimi <see cref="Failure"/>'daki gibi; harf/rakam).</summary>
+    public static UpdateCheckResult Failed(string reason) => new(false, null, reason);
+}
 
 /// <summary>
 /// Release'teki setup dosyası (1.8.0): <see cref="UpdateChecker"/> yalnız açık deponun o sürüm etiketindeki
@@ -76,32 +82,44 @@ public sealed class UpdateChecker : IDisposable
     /// <see cref="CheckAsync"/> gibi, ama "güncel" ile "denetlenemedi"yi ayırır (Ayarlar › Şimdi denetle, 1.8.0): sunucu
     /// geçerli bir Release yanıtı verdiyse <see cref="UpdateCheckResult.Answered"/> true.
     /// </summary>
-    public async Task<UpdateCheckResult> QueryAsync(Version current, CancellationToken ct = default) =>
-        await QueryCoreAsync(current, ct) is { } r ? r : new UpdateCheckResult(false, null);
-
-    private async Task<UpdateCheckResult?> QueryCoreAsync(Version current, CancellationToken ct)
+    public async Task<UpdateCheckResult> QueryAsync(Version current, CancellationToken ct = default)
     {
+        var bad = UpdateCheckResult.Failed("BadAnswer");
         try
         {
             using var resp = await _http.GetAsync(_api, ct);
-            if (ProxyAuth.Required(resp)) _log(WinText.T("Update.ProxyAuth"));
-            if (!resp.IsSuccessStatusCode) return null;
+            if (ProxyAuth.Required(resp))
+            {
+                _log(WinText.T("Update.ProxyAuth"));
+                return UpdateCheckResult.Failed("ProxyAuth");
+            }
+            if (!resp.IsSuccessStatusCode) return UpdateCheckResult.Failed("Http" + (int)resp.StatusCode);
             await using var s = await resp.Content.ReadAsStreamAsync(ct);
             using var doc = await JsonDocument.ParseAsync(s, cancellationToken: ct);
             var r = doc.RootElement;
-            if (r.ValueKind != JsonValueKind.Object) return null;
-            if (r.TryGetProperty("draft", out var d) && d.ValueKind == JsonValueKind.True) return null;
-            if (r.TryGetProperty("prerelease", out var p) && p.ValueKind == JsonValueKind.True) return null;
-            if (!r.TryGetProperty("tag_name", out var tag) || tag.GetString() is not { } t) return null;
-            if (!Version.TryParse(t.TrimStart('v', 'V'), out var version) || version.Build < 0) return null;
+            if (r.ValueKind != JsonValueKind.Object) return bad;
+            if (r.TryGetProperty("draft", out var d) && d.ValueKind == JsonValueKind.True) return bad;
+            if (r.TryGetProperty("prerelease", out var p) && p.ValueKind == JsonValueKind.True) return bad;
+            if (!r.TryGetProperty("tag_name", out var tag) || tag.GetString() is not { } t) return bad;
+            if (!Version.TryParse(t.TrimStart('v', 'V'), out var version) || version.Build < 0) return bad;
             if (!r.TryGetProperty("html_url", out var url) || !Uri.TryCreate(url.GetString(), UriKind.Absolute, out var page)
-                || page.Scheme != Uri.UriSchemeHttps || page.Host != "github.com") return null;
+                || page.Scheme != Uri.UriSchemeHttps || page.Host != "github.com") return bad;
             return new UpdateCheckResult(true, Normalize(version) > Normalize(current) ? new UpdateInfo(version, page, FindSetup(r, version)) : null);
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException or JsonException or InvalidOperationException)
         {
-            if (ProxyAuth.Required(e)) _log(WinText.T("Update.ProxyAuth"));
-            return null;
+            if (ProxyAuth.Required(e))
+            {
+                _log(WinText.T("Update.ProxyAuth"));
+                return UpdateCheckResult.Failed("ProxyAuth");
+            }
+            return UpdateCheckResult.Failed(e switch
+            {
+                TaskCanceledException when !ct.IsCancellationRequested => "Timeout", // HttpClient süresi doldu
+                TaskCanceledException => "Cancelled",
+                HttpRequestException or IOException => "Network",
+                _ => "BadAnswer",
+            });
         }
     }
 

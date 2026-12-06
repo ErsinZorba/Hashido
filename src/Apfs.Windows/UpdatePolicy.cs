@@ -15,6 +15,8 @@ public enum UpdateTrigger
     Timer,
     /// <summary>Kullanıcı istedi (Ayarlar › Şimdi denetle, alt bağlantı): sınırsız, bildirim kapalıyken de.</summary>
     Manual,
+    /// <summary>Yanıtsız kalan otomatik denetimden bir saat sonra (1.9.3): saatte en çok bir kuralıyla.</summary>
+    Retry,
 }
 
 /// <summary>Kendiliğinden kurulumun koşulları (hepsi o anki durum; <see cref="UpdatePolicy.ShouldAutoInstall"/>).</summary>

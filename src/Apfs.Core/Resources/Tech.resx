@@ -366,6 +366,9 @@
   <data name="Check.LabelNode" xml:space="preserve">
     <value>{0} node</value>
   </data>
+  <data name="Check.LabelPurgeable" xml:space="preserve">
+    <value>purgeable file entries</value>
+  </data>
   <data name="Check.LabelRevert" xml:space="preserve">
     <value>pending revert to an earlier state</value>
   </data>

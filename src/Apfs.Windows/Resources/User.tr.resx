@@ -140,7 +140,7 @@
   </data>
   <data name="Consent.SentList" xml:space="preserve">
     <value>• Program ve Windows sürümü, işlemci türü, arayüz dili
-• İşlem (bağlama, kilit açma, yazma, güvenle çıkarma), sonucu ve hata kodu
+• İşlem (bağlama, kilit açma, yazma, güvenle çıkarma, güncelleme), sonucu ve hata kodu
 • Diskin teknik özellikleri: bağlantı türü (USB, NVMe…), kaba boyut aralığı, birim sayısı, şifreleme türü, biçim özellikleri</value>
   </data>
   <data name="Consent.Text" xml:space="preserve">

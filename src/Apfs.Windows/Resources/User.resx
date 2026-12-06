@@ -140,7 +140,7 @@
   </data>
   <data name="Consent.SentList" xml:space="preserve">
     <value>• Program and Windows version, processor type, interface language
-• The operation (connect, unlock, writing, safely eject), its result and error code
+• The operation (connect, unlock, writing, safely eject, update), its result and error code
 • Technical disk details: connection type (USB, NVMe…), rough size range, number of volumes, encryption type, format features</value>
   </data>
   <data name="Consent.Text" xml:space="preserve">

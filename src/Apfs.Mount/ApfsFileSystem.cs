@@ -73,11 +73,23 @@ public sealed class ApfsFileSystem : FileSystemBase
     /// <summary>Şu anda açık dosya tanıtıcısı sayısı (klasörler sayılmaz; Gezgin pencereleri klasör tanıtıcısı tutar).</summary>
     public int OpenFileCount => Volatile.Read(ref _openFiles);
 
+    private readonly HandleActivity _activity = new();
+
+    /// <summary>Okumayan açık dosyanın boşta sayıldığı süre (ms); bkz. <see cref="HandleActivity"/>.</summary>
+    public int HandleIdleMs { get; set; } = HandleActivity.DefaultIdleMs;
+
     /// <summary>
-    /// Birim kullanımda mı: açık bir dosya var veya son 3 saniyede okuma yapıldı (kopyalamada dosyalar arası kısa boşluklar için).
-    /// "Güvenle çıkar" bunu sorar; doluysa kullanıcıya kopyalamanın yarıda kalacağı söylenir.
+    /// Etkin açık dosya sayısı: kopyalama (sıralı okuma) tanıtıcıları ve yakın zamanda açılmış ya da dosyası okunmuş olanlar.
+    /// Uzun süredir boşta duran açık dosya (duraklatılmış oynatıcı) sayılmaz (1.9.3).
     /// </summary>
-    public bool IsBusy => OpenFileCount > 0 || Environment.TickCount64 - Interlocked.Read(ref _lastReadTicks) < 3000;
+    public int ActiveFileCount => _activity.ActiveCount(HandleIdleMs);
+
+    /// <summary>
+    /// Birim kullanımda mı: etkin bir açık dosya var (<see cref="ActiveFileCount"/>) veya son 3 saniyede okuma yapıldı
+    /// (kopyalamada dosyalar arası kısa boşluklar için). "Güvenle çıkar" bunu sorar; doluysa kullanıcıya kopyalamanın yarıda
+    /// kalacağı söylenir.
+    /// </summary>
+    public bool IsBusy => ActiveFileCount > 0 || Environment.TickCount64 - Interlocked.Read(ref _lastReadTicks) < 3000;
 
     private long _lastOpenTicks = long.MinValue / 2;
 
@@ -204,6 +216,7 @@ public sealed class ApfsFileSystem : FileSystemBase
             if (!node.IsDirectory)
             {
                 Interlocked.Increment(ref _openFiles);
+                _activity.Opened(fileDesc, node.Inode.Id, always: (createOptions & HandleActivity.FileSequentialOnly) != 0);
                 // Dosya açılışı da etkinlik (yalnız Güvenle çıkar'ın ikinci bakışı için; IsBusy değişmez): önbellekten okunan dosyanın okuması
                 // buraya hiç gelmez, açılışı gelir
                 Interlocked.Exchange(ref _lastOpenTicks, Environment.TickCount64);
@@ -238,7 +251,10 @@ public sealed class ApfsFileSystem : FileSystemBase
     private void Release(object fileDesc)
     {
         if (fileDesc is OpenHandle h && !h.IsDirectory && Interlocked.Exchange(ref h.Released, 1) == 0)
+        {
             Interlocked.Decrement(ref _openFiles);
+            _activity.Closed(h);
+        }
     }
 
     public override int GetFileInfo(object fileNode, object fileDesc, out FileInfo fileInfo)
@@ -261,6 +277,7 @@ public sealed class ApfsFileSystem : FileSystemBase
         var node = (Node)fileNode;
         bytesTransferred = 0;
         Interlocked.Exchange(ref _lastReadTicks, Environment.TickCount64);
+        _activity.Io(node.Inode.Id);
         try
         {
             return ReadCore(node, buffer, offset, length, out bytesTransferred);
@@ -564,7 +581,7 @@ public sealed class ApfsFileSystem : FileSystemBase
                     fs.Error?.Invoke(CoreText.T("Fs.EntryUnreadable", e.Name, ex.Message));
                     continue;
                 }
-                odd |= WindowsNameMap.IsOdd(e.Name);
+                odd |= WindowsNameMap.IsMapped(e.Name);
                 yield return (WindowsNameMap.Display(dir, e), child.Info);
             }
             if (odd && WindowsPath.SuffixedNotice(dir, ref fs._namesLogged) is { } notice) fs.Log?.Invoke(notice);
