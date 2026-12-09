@@ -149,9 +149,11 @@ public sealed partial class VolumeWriter
             FsDelete(SiblingLinkKey(id, sib));
             FsDelete(Records.Key(sib, JType.SiblingMap));
         }
-        // Dosya veri akışı: paylaşılıyorsa (klon) yalnızca sayı düşer
+        // Dosya veri akışı: paylaşılıyorsa (klon) yalnızca sayı düşer. Veri akışı alanı olmayan dosya akışın sahibi değildir
+        // (private_id'si bir klon kaynağınınki olabilir): akışa ve kaydına dokunulmaz.
         var dsKey = Records.Key(ino.PrivateId, JType.DstreamId);
-        if (_fs.TryGet(dsKey, out var ds))
+        if (MayShareStreamId(id, ino)) { }
+        else if (_fs.TryGet(dsKey, out var ds))
         {
             uint refcnt = Bin.U32(ds, 0);
             if (refcnt > 1) FsPut(dsKey, Records.DstreamIdVal(refcnt - 1));
@@ -301,7 +303,19 @@ public sealed partial class VolumeWriter
         });
     }
 
-    /// <summary>Dosyanın veri akışı paylaşılıyor mu (Mac'te çoğaltılmış/klon dosya).</summary>
+    /// <summary>
+    /// Dosyanın veri akışı paylaşılıyor mu (Mac'te çoğaltılmış/klon dosya). Yalnız veri akışı alanı olan inode akışın sahibidir
+    /// (dstream_id sayısı onları sayar; FullCheck ve apfsck de böyle): alanı olmayan dosya (boş ya da sıkıştırılmış) aynı
+    /// <c>private_id</c>'yi taşısa da klon sayılmaz (1.9.4 P5 incelemesi).
+    /// </summary>
     internal bool IsCloned(InodeRecord ino) =>
-        _fs.TryGet(Records.Key(ino.PrivateId, JType.DstreamId), out var ds) && Bin.U32(ds, 0) > 1;
+        ino.Dstream is not null && _fs.TryGet(Records.Key(ino.PrivateId, JType.DstreamId), out var ds) && Bin.U32(ds, 0) > 1;
+
+    /// <summary>
+    /// Veri akışı alanı olmayan dosyanın <c>private_id</c>'si başka bir dosyanınki olabilir mi: macOS boş ya da sıkıştırılmış dosyanın
+    /// klonunda <c>private_id</c>'yi paylaştırır, dstream_id kaydı açmaz. Böyle dosya o akışa yazmamalı, silinince o akışa
+    /// dokunmamalı (1.9.4 P5 incelemesi).
+    /// </summary>
+    private bool MayShareStreamId(ulong id, InodeRecord ino) =>
+        ino.Dstream is null && (ino.PrivateId != id || _fs.TryGet(Records.Key(ino.PrivateId, JType.DstreamId), out _));
 }

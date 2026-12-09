@@ -7,12 +7,20 @@ namespace Apfs.Mount;
 /// Bağlama noktası verilmediğinde sürücü harfini seçer (açık depo bildirimi #4, 1.8.0). Hizmet LocalSystem olarak çalışır ve
 /// kullanıcının ağ sürücülerini görmez; WinFsp'nin kendi seçimi (Z'den geriye) kullanıcının sonradan bağlanan ağ sürücüleriyle
 /// (genelde Z, Y, X…) çakışıyordu. Sıra: T'den F'ye geriye, hiç boş yoksa son çare U–Z. Biçim düz "X:" (Bağlama Yöneticisi'ne
-/// kaydedilmez → Geri Dönüşüm Kutusu kurulmaz; <c>\\.\X:</c> KULLANMA, kurallar/yazma.md "Sürücü harfi").
+/// kaydedilmez → Geri Dönüşüm Kutusu kurulmaz); yalnız Geri Dönüşüm Kutusu açık YAZILABİLİR bağlamada <c>\\.\X:</c> (1.9.4;
+/// kurallar/yazma.md "Sürücü harfi ve Geri Dönüşüm Kutusu").
 /// </summary>
 public static class DriveLetterAllocator
 {
     /// <summary>Harf arada başka biri tarafından kapılırsa en çok bu kadar harf denenir.</summary>
     internal const int MaxAttempts = 3;
+
+    /// <summary>Bağlama Yöneticisi'ne kayıtlı bağlama noktasının öneki (<c>\\.\X:</c>; 1.9.4).</summary>
+    internal const string RegisteredPrefix = @"\\.\";
+
+    /// <summary>WinFsp'nin döndürdüğü bağlama noktasının sürücü harfi biçimi ("<c>\\.\X:</c>" → "X:").</summary>
+    internal static string Letter(string mountPoint) =>
+        mountPoint.StartsWith(RegisteredPrefix, StringComparison.Ordinal) ? mountPoint[RegisteredPrefix.Length..] : mountPoint;
 
     /// <summary>Denenecek harfler, sırasıyla.</summary>
     public static IReadOnlyList<char> Order { get; } = [.. Enumerable.Range(0, 'T' - 'F' + 1).Select(i => (char)('T' - i)),
@@ -34,7 +42,10 @@ public static class DriveLetterAllocator
     /// <see cref="ApfsException"/> (<c>Fs.MountFailed</c> ya da <c>Fs.NoFreeDriveLetter</c>); WinFsp yüklenemezse onun istisnası
     /// olduğu gibi geçer (çağıran anlaşılır iletiye çevirir).
     /// </summary>
-    internal static FileSystemHost MountHost(FileSystemBase fs, string? mountPoint)
+    /// <param name="registered">1.9.4: seçilen harf Bağlama Yöneticisi'ne kayıtlı bağlanır (<c>\\.\X:</c>; Windows birime
+    /// GUID verir, Geri Dönüşüm Kutusu kurar). Yönetici/SYSTEM ister: kayıt olmazsa (yöneticisiz süreçte erişim reddi ya da başka
+    /// bir hata) aynı harf düz biçimde denenir ve <paramref name="onPlainFallback"/> kayıt denemesinin durum koduyla çağrılır.</param>
+    internal static FileSystemHost MountHost(FileSystemBase fs, string? mountPoint, bool registered = false, Action<int>? onPlainFallback = null)
     {
         if (mountPoint is not null)
         {
@@ -47,7 +58,19 @@ public static class DriveLetterAllocator
         {
             string? letter = Pick(GetLogicalDrives() | tried);
             if (letter is null) break;
-            status = TryMount(fs, letter, out var host);
+            FileSystemHost? host;
+            if (registered)
+            {
+                status = TryMount(fs, RegisteredPrefix + letter, out host);
+                if (host is not null) return host;
+                // Kayıt hangi nedenle olursa olsun olmadı (yöneticisiz süreçte ACCESS_DENIED; Bağlama Yöneticisi hatası…): bu bağlama
+                // kutusuz sürer, AYNI harf düz biçimde denenir (Opus incelemesi: yalnız ACCESS_DENIED'de düşülseydi başka bir kayıt
+                // hatası "Yazmaya izin ver"i 1.9.3'te çalışırken bozardı). Kutu bir daha denenmez.
+                registered = false;
+                onPlainFallback?.Invoke(status);
+                status = TryMount(fs, letter, out host);
+            }
+            else status = TryMount(fs, letter, out host);
             if (host is not null) return host;
             tried |= 1u << (letter[0] - 'A');
         }

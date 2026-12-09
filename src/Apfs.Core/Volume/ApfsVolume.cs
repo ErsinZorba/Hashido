@@ -255,7 +255,7 @@ public sealed class ApfsVolume : IDisposable
     {
         switch (type)
         {
-            case JType.Inode: _inodes.Remove(id); break;
+            case JType.Inode or JType.Xattr: _inodes.Remove(id); break; // xattr: inode'un Windows nitelikleri
             case JType.DirRec:
                 _dirs.Remove(id);
                 if (_largeDir?.Id == id) _largeDir = null;
@@ -270,13 +270,32 @@ public sealed class ApfsVolume : IDisposable
     public Inode? TryGetInode(ulong id)
     {
         if (_inodes.TryGet(id, out var cached)) return cached;
-        foreach (var e in Records(id, JType.Inode))
+        // Inode ve xattr kayıtları anahtar sırasında ardışık (tür 3, 4): tek inişte inode ve Windows nitelik xattr'ı (1.9.4; klasör
+        // listesinde dosya başına ikinci bir arama olmasın)
+        Inode? ino = null;
+        foreach (var e in RecordRange(id, JType.Inode, JType.Xattr))
         {
-            var ino = Inode.Parse(id, e.Value);
-            _inodes.Add(id, ino);
-            return ino;
+            if (JKey.Type(e.Key) == JType.Inode) { ino = Inode.Parse(id, e.Value); continue; }
+            if (ino is null || e.Key.Length < 10 || e.Value.Length < 4) continue;
+            if ((Bin.U16(e.Value, 0) & XattrDataEmbedded) == 0) continue;
+            if (Bin.Utf8Z(Bin.Slice(e.Key, 10, Math.Min(Bin.U16(e.Key, 8), e.Key.Length - 10))) != WindowsStreams.AttributesXattr) continue;
+            ino.WindowsAttributes = WindowsStreams.ParseAttributes(Bin.Slice(e.Value, 4, Math.Min(Bin.U16(e.Value, 2), e.Value.Length - 4)));
         }
-        return null;
+        if (ino is not null) _inodes.Add(id, ino);
+        return ino;
+    }
+
+    /// <summary>Nesnenin <paramref name="first"/>…<paramref name="last"/> türlerindeki kayıtları (anahtar sırasıyla).</summary>
+    private IEnumerable<BTree.BTreeEntry> RecordRange(ulong oid, JType first, JType last)
+    {
+        int Compare(ReadOnlySpan<byte> k)
+        {
+            ulong kOid = JKey.ObjId(k);
+            if (kOid != oid) return kOid < oid ? -1 : 1;
+            var t = JKey.Type(k);
+            return t < first ? -1 : t > last ? 1 : 0;
+        }
+        return _sessionScan is { } scan ? scan(Compare) : _fsTree.Scan(Compare);
     }
 
     public Inode Root => GetInode(Inode.RootDirId);

@@ -8,6 +8,41 @@ internal static class WindowsPath
     public static string[] Split(string fileName) => fileName.Split('\\', StringSplitOptions.RemoveEmptyEntries);
 
     /// <summary>
+    /// Ek veri akışı (1.9.4, WinFsp NamedStreams): <c>\yol\dosya:akış</c> adını ana yola ve akış adına ayırır (akış yoksa null; ana
+    /// akış <c>dosya::$DATA</c> da null). Akış türü (<c>:$DATA</c>) atılır; başka türü WinFsp iletmez. Mac adlarındaki ":" SFM ile
+    /// U+F022 olarak gösterildiği için Windows'tan gelen yolda ":" yalnız akış ayracıdır.
+    /// </summary>
+    public static string SplitStream(string fileName, out string? stream)
+    {
+        int colon = fileName.IndexOf(':', fileName.LastIndexOf('\\') + 1);
+        if (colon < 0) { stream = null; return fileName; }
+        string s = fileName[(colon + 1)..];
+        int type = s.IndexOf(':');
+        if (type >= 0) s = s[..type];
+        stream = s.Length == 0 ? null : s;
+        return fileName[..colon];
+    }
+
+    /// <summary>
+    /// Nesnenin Windows'a akış olarak gösterilen xattr'ları: (xattr adı, boy). <paramref name="shown"/>: hangi adların gösterildiği
+    /// (verilmezse <see cref="WindowsStreams.IsStream"/>; salt okunur sürücü <see cref="WindowsStreams.IsShownReadOnly"/>).
+    /// </summary>
+    public static IEnumerable<(string Name, ulong Size)> Streams(ApfsVolume volume, ulong id, Func<string, bool>? shown = null)
+    {
+        shown ??= WindowsStreams.IsStream;
+        foreach (var (name, flags, data) in volume.ListXattrs(id))
+        {
+            if (!shown(name)) continue;
+            if ((flags & ApfsVolume.XattrDataEmbedded) != 0) yield return (name, (ulong)data.Length);
+            else if ((flags & ApfsVolume.XattrDataStream) != 0 && data.Length >= 16) yield return (name, System.Buffers.Binary.BinaryPrimitives.ReadUInt64LittleEndian(data.AsSpan(8)));
+        }
+    }
+
+    /// <summary>Windows'un istediği akışın xattr adı (<see cref="WindowsStreams.Find"/>) ya da null.</summary>
+    public static string? FindStream(ApfsVolume volume, ulong id, string stream, Func<string, bool>? shown = null) =>
+        WindowsStreams.Find(volume.ListXattrs(id).Select(x => x.Name), stream, shown);
+
+    /// <summary>
     /// Yolu bileşen bileşen çözer (APFS adında "\" geçebileceği için yol bir bütün olarak bölünmez). <paramref name="shown"/>:
     /// bileşenlerin Windows'ta gösterilen adları; <paramref name="name"/>: son bileşenin Mac adı (kökte boş);
     /// <paramref name="canonical"/>: BÜTÜN bileşenler bugünkü yolla bulundu — false ise en az biri haritadan (tuhaf ad ya da tuhaf

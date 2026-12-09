@@ -23,6 +23,9 @@ public enum ApfsErrorCode
     /// <summary>Ad bu sürücüde yazılamaz (1.9.1: geçersiz Mac adlarının kaçış aralığından karakter). Sıradan hata: sürücü
     /// "dosya adı geçersiz" der (STATUS_OBJECT_NAME_INVALID), bildirim yok.</summary>
     InvalidName,
+    /// <summary>Değer bu sürücüde saklanamayacak kadar büyük (1.9.4: Windows'tan yazılan ek veri akışı en çok 3 804 bayt). Sıradan
+    /// hata: sürücü STATUS_FILE_TOO_LARGE der, bildirim yok.</summary>
+    TooLarge,
 }
 
 public sealed class ApfsException : Exception
@@ -65,6 +68,7 @@ public sealed class ApfsException : Exception
         ApfsErrorCode.DirectoryNotEmpty => CoreText.U("Error.DirectoryNotEmpty") + Suffix(detail),
         ApfsErrorCode.NameTooLong => CoreText.U("Error.InvalidArgument") + Suffix(detail),
         ApfsErrorCode.InvalidName => CoreText.U("Error.InvalidArgument") + Suffix(detail),
+        ApfsErrorCode.TooLarge => CoreText.U("Error.InvalidArgument") + Suffix(detail),
         _ => CoreText.U("Error.Unknown") + Suffix(detail),
     };
 

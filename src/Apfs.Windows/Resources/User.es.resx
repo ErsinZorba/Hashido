@@ -93,6 +93,9 @@
   <data name="Card.Failed" xml:space="preserve">
     <value>No se pudo abrir</value>
   </data>
+  <data name="Card.HardwareEncrypted" xml:space="preserve">
+    <value>Cifrado por el chip del propio Mac · no se puede abrir en Windows</value>
+  </data>
   <data name="Card.Free" xml:space="preserve">
     <value>{0} disponibles</value>
   </data>
@@ -368,6 +371,12 @@
   <data name="Settings.PasswordsNote" xml:space="preserve">
     <value>"Olvidar" borra la contraseña de inmediato.</value>
   </data>
+  <data name="Settings.RecycleBin" xml:space="preserve">
+    <value>Enviar los archivos eliminados a la Papelera de reciclaje</value>
+  </data>
+  <data name="Settings.RecycleBinNote" xml:space="preserve">
+    <value>Se aplica la próxima vez que elija "Permitir escritura". Si está desactivado, los archivos se eliminan de forma permanente; lo que ya esté en la Papelera de reciclaje permanece en el disco en una carpeta oculta.</value>
+  </data>
   <data name="Settings.Reports" xml:space="preserve">
     <value>Enviar informes anónimos sobre errores, bloqueos y operaciones realizadas correctamente</value>
   </data>
@@ -400,6 +409,9 @@
   </data>
   <data name="Settings.WhatIsSent" xml:space="preserve">
     <value>¿Qué se envía?</value>
+  </data>
+  <data name="Settings.WritingHeading" xml:space="preserve">
+    <value>Discos con escritura</value>
   </data>
   <data name="Theme.Dark" xml:space="preserve">
     <value>Oscuro</value>
@@ -476,6 +488,9 @@
   <data name="Volume.InternalRole" xml:space="preserve">
     <value>volumen interno de macOS ({0})</value>
   </data>
+  <data name="Volume.HardwareEncrypted" xml:space="preserve">
+    <value>Este volumen está cifrado por el chip de seguridad de su propio Mac (T2 o chip de Apple). La clave no está en el disco sino dentro de ese Mac, por lo que el volumen no se puede abrir en Windows. Su disco no está dañado. No se escribió nada en el disco.</value>
+  </data>
   <data name="Write.AlreadyReadOnly" xml:space="preserve">
     <value>Esta partición ya es de solo lectura.</value>
   </data>
@@ -491,6 +506,12 @@
   <data name="Write.CheckFailed" xml:space="preserve">
     <value>No se pudo comprobar el disco: {0}</value>
   </data>
+  <data name="Write.ConfirmDeleteDirect" xml:space="preserve">
+    <value>• Los archivos eliminados en este disco no van a la Papelera de reciclaje; se eliminan de forma permanente.</value>
+  </data>
+  <data name="Write.ConfirmDeleteRecycle" xml:space="preserve">
+    <value>• Los archivos eliminados en este disco van a la Papelera de reciclaje. Puede desactivarlo en Configuración.</value>
+  </data>
   <data name="Write.ConfirmHeading" xml:space="preserve">
     <value>¿Permitir la escritura en este disco?</value>
   </data>
@@ -501,7 +522,7 @@ La escritura es EXPERIMENTAL. Asegúrese de tener una copia de seguridad de sus 
 
 • Primero se comprueba el disco; si se detecta un problema, no se habilita la escritura.
 • Use siempre "Expulsar con seguridad" antes de retirar el disco o conectarlo a un Mac.
-• Los archivos eliminados en este disco no van a la Papelera de reciclaje; se eliminan de forma permanente.
+{1}
 • Puede elegir "Volver a solo lectura" en cualquier momento; sus cambios se guardan.</value>
   </data>
   <data name="Write.EnableFailed" xml:space="preserve">

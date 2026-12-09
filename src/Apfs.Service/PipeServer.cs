@@ -109,7 +109,7 @@ internal sealed class PipeServer(MountManager manager, ReportRecorder reports) :
                         await manager.UnlockAsync(req.Disk, req.Container, req.Volume, req.Password, CallerOf(server)),
                     "rescan" => await RescanAsync(ct),
                     "eject" when req.Disk is not null => await Task.Run(() => manager.Eject(req.Disk, req.Force), ct),
-                    "set-writable" when req.Disk is not null => await Task.Run(() => manager.SetWritable(req.Disk, req.Container, req.Enable, req.Force), ct),
+                    "set-writable" when req.Disk is not null => await Task.Run(() => manager.SetWritable(req.Disk, req.Container, req.Enable, req.Force, req.RecycleBin), ct),
                     "reports-pull" => PullReports(req.ReportAfter, req.ReportLease),
                     "reports-ack" => Ack(req.ReportAfter, req.ReportLease),
                     "reports-config" => Configure(req.Enable, CallerOf(server)),

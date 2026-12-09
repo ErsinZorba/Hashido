@@ -519,6 +519,9 @@ Encrypted volumes: --password-prompt (asks for the password) or --password-stdin
   <data name="Svc.WaitingForPassword" xml:space="preserve">
     <value>{0}: "{1}" is waiting for a password.</value>
   </data>
+  <data name="Svc.HardwareEncrypted" xml:space="preserve">
+    <value>{0}: "{1}" is encrypted by the Mac's own security chip; no password is asked.</value>
+  </data>
   <data name="Svc.WritableUnmountError" xml:space="preserve">
     <value>{0}: writable unmount error: {1}</value>
   </data>

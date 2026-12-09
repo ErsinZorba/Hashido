@@ -3,7 +3,7 @@
 ; WinFsp yoksa (veya 2.1'den eskiyse) içindeki resmi WinFsp kurulum paketini sessizce kurar.
 
 #ifndef AppVersion
-  #define AppVersion "1.9.3"
+  #define AppVersion "1.9.4"
 #endif
 ; Görünen ad: src/Apfs.Windows/Branding.cs ProductName ile aynı olmalı (BrandingTests). Metinler adı {#AppName} ile alır.
 #define AppName "Hashido"
@@ -17,6 +17,13 @@
 #define LegacyName "APFS for Windows"
 #define SrcDir "..\publish\APFS for Windows"
 #define WinFspMsi "winfsp-2.1.25156.msi"
+; Bildirimlerin (toast) gönderen kimliği (AUMID, 1.9.4; WindowsToast.AppId, WindowsToastTests denetler). YALNIZ bildirimlerde: ad ve
+; simgeyi tepsi kullanıcının HKCU'suna yazar (Classes\AppUserModelId); Başlat kısayolu ve tepsi pencereleri kimlik TAŞIMAZ (taşırsa eski
+; sürümde görev çubuğuna sabitlenmiş Hashido'nun yanında ikinci düğme açılıyordu). Kaldırma, kaldıranın kaydını siler ([Registry]).
+#define ToastAppId "Hashido.Tray"
+; Bildirime tıklayınca açılan adres (1.9.4; WindowsToast.LaunchScheme): bildirim MERKEZİNDEN tıklama da ana pencereyi açar (paketsiz
+; uygulamada COM etkinleştiricisi yokken tek yol). Komut adresin içeriğini almaz, yalnız --show.
+#define ToastScheme "hashido-tray"
 
 [Setup]
 AppId={{8C1B6E2F-4A57-4F0E-9D3B-6A2E5C7F1A90}
@@ -213,6 +220,13 @@ Name: "{autoprograms}\{#AppName}"; Filename: "{app}\apfs-tray.exe"; Parameters: 
 [Registry]
 Root: HKLM; Subkey: "SOFTWARE\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "{#RunValueName}"; \
   ValueData: """{app}\apfs-tray.exe"""; Flags: uninsdeletevalue
+Root: HKLM; Subkey: "SOFTWARE\Classes\{#ToastScheme}"; ValueType: string; ValueName: ""; ValueData: "URL:{#AppName}"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "SOFTWARE\Classes\{#ToastScheme}"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""; Flags: uninsdeletekey
+Root: HKLM; Subkey: "SOFTWARE\Classes\{#ToastScheme}\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\apfs-tray.exe"",0"
+Root: HKLM; Subkey: "SOFTWARE\Classes\{#ToastScheme}\shell\open\command"; ValueType: string; ValueName: ""; \
+  ValueData: """{app}\apfs-tray.exe"" --show"
+; Bildirimlerin adı/simgesi (tepsi yazar; kaldırmada kaldıranınki silinir, kurulum oluşturmaz)
+Root: HKCU; Subkey: "Software\Classes\AppUserModelId\{#ToastAppId}"; Flags: uninsdeletekey dontcreatekey
 
 [Run]
 Filename: "{app}\apfs-tray.exe"; Parameters: "--show"; Description: "{cm:LaunchApp}"; Flags: postinstall nowait skipifsilent runasoriginaluser

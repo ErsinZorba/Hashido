@@ -355,7 +355,8 @@ public sealed partial class VolumeWriter
         if (allocationSize == 0) return;
         RequireWithinMaxSize(allocationSize);
         ulong blocks = (allocationSize + Bs - 1) / Bs;
-        ulong released = replacing is ulong id && GetInode(id) is { } ino ? UnsharedBlocks(LoadExtents(ino.PrivateId)) : 0;
+        // Klonun blokları öbür dosyada kalır: boşa çıkmaz (1.9.4)
+        ulong released = replacing is ulong id && GetInode(id) is { } ino && ino.Dstream is not null && !IsCloned(ino) ? UnsharedBlocks(LoadExtents(ino.PrivateId)) : 0;
         EnsureSpace(Room.Data, CreateCost + WriteCost(1, default), blocks, released);
     }
 
@@ -366,10 +367,12 @@ public sealed partial class VolumeWriter
     /// </summary>
     public void EnsureAllocationRoom(ulong id, ulong allocationSize)
     {
-        var ino = RequireWritableFile(id);
+        // Yalnız denetim: klon/sıkıştırılmış dosya burada dönüştürülmez (ilk yazım dönüştürür); sıkıştırılmışın blokları yok sayılır
+        var ino = RequireRegularFile(id);
+        if (IsContentReadOnly(id)) throw new ApfsException(ApfsErrorCode.Unsupported, CoreText.T("VolWriter.CompressedReadOnly"));
         RequireWithinMaxSize(allocationSize);
         ulong blocks = (allocationSize + Bs - 1) / Bs;
-        var exts = LoadExtents(ino.PrivateId);
+        List<Ext> exts = (ino.BsdFlags & Inode.BsdFlagCompressed) != 0 ? [] : LoadExtents(ino.PrivateId);
         // Dosya sonunun ötesindeki (ön ayrılmış) bloklar sayılmaz: uzatma onları deliğe çevirir
         ulong mapped = 0, within = Math.Min(blocks, (GetSize(id) + Bs - 1) / Bs);
         foreach (var x in exts)

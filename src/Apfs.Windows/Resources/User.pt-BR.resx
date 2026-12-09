@@ -93,6 +93,9 @@
   <data name="Card.Failed" xml:space="preserve">
     <value>Não foi possível abrir</value>
   </data>
+  <data name="Card.HardwareEncrypted" xml:space="preserve">
+    <value>Criptografado pelo chip do próprio Mac · não pode ser aberto no Windows</value>
+  </data>
   <data name="Card.Free" xml:space="preserve">
     <value>{0} livres</value>
   </data>
@@ -368,6 +371,12 @@
   <data name="Settings.PasswordsNote" xml:space="preserve">
     <value>"Esquecer" apaga a senha na hora.</value>
   </data>
+  <data name="Settings.RecycleBin" xml:space="preserve">
+    <value>Mover os arquivos excluídos para a Lixeira</value>
+  </data>
+  <data name="Settings.RecycleBinNote" xml:space="preserve">
+    <value>Vale a partir do próximo "Permitir gravação". Desativado, os arquivos são excluídos permanentemente; o que já estiver na Lixeira fica no disco em uma pasta oculta.</value>
+  </data>
   <data name="Settings.Reports" xml:space="preserve">
     <value>Enviar relatórios anônimos sobre erros, falhas e operações bem-sucedidas</value>
   </data>
@@ -400,6 +409,9 @@
   </data>
   <data name="Settings.WhatIsSent" xml:space="preserve">
     <value>O que é enviado?</value>
+  </data>
+  <data name="Settings.WritingHeading" xml:space="preserve">
+    <value>Discos com gravação</value>
   </data>
   <data name="Theme.Dark" xml:space="preserve">
     <value>Escuro</value>
@@ -476,6 +488,9 @@
   <data name="Volume.InternalRole" xml:space="preserve">
     <value>Volume interno do macOS ({0})</value>
   </data>
+  <data name="Volume.HardwareEncrypted" xml:space="preserve">
+    <value>Este volume é criptografado pelo chip de segurança do próprio Mac (T2 ou chip da Apple). A chave não está no disco, e sim dentro desse Mac; por isso o volume não pode ser aberto no Windows. Seu disco não está danificado. Nada foi gravado no seu disco.</value>
+  </data>
   <data name="Write.AlreadyReadOnly" xml:space="preserve">
     <value>Esta partição já está como somente leitura.</value>
   </data>
@@ -491,6 +506,12 @@
   <data name="Write.CheckFailed" xml:space="preserve">
     <value>Não foi possível verificar o disco: {0}</value>
   </data>
+  <data name="Write.ConfirmDeleteDirect" xml:space="preserve">
+    <value>• Os arquivos excluídos neste disco não vão para a Lixeira; eles são excluídos permanentemente.</value>
+  </data>
+  <data name="Write.ConfirmDeleteRecycle" xml:space="preserve">
+    <value>• Os arquivos excluídos neste disco vão para a Lixeira. Você pode desativar isso nas Configurações.</value>
+  </data>
   <data name="Write.ConfirmHeading" xml:space="preserve">
     <value>Permitir gravação neste disco?</value>
   </data>
@@ -501,7 +522,7 @@ A gravação é EXPERIMENTAL. Verifique se você tem um backup dos seus arquivos
 
 • Primeiro o disco é verificado; se for encontrado algum problema, a gravação não é ativada.
 • Sempre use "Ejetar com segurança" antes de remover o disco ou conectá-lo a um Mac.
-• Os arquivos excluídos neste disco não vão para a Lixeira; eles são excluídos permanentemente.
+{1}
 • Você pode escolher "Voltar a somente leitura" a qualquer momento; suas alterações são salvas.</value>
   </data>
   <data name="Write.EnableFailed" xml:space="preserve">

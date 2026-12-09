@@ -16,7 +16,7 @@ public sealed record TrayMenuItem(TrayMenuKind Kind, string Text = "", bool Enab
 /// <param name="Notifications">Ayarlar › Bildirimler. Varsayılanı YOK (bilerek): her çağıran seçimi açıkça versin, yoksa Tamam
 /// kullanıcının seçimini sessizce "hepsi"ne çevirirdi (WinUI kıyas kopyası kayıtlı değeri geçirir).</param>
 public sealed record SettingsChoices(bool Reports, bool ReportsAtOpen, bool UpdateNotify, bool UpdateAutoInstall, AppDesign Design,
-    ThemeMode ThemeMode, CultureInfo? Language, NotificationMode Notifications);
+    ThemeMode ThemeMode, CultureInfo? Language, NotificationMode Notifications, bool RecycleBin);
 
 /// <summary>Ayarlar › Tamam'ın sonucu (1.9.1).</summary>
 /// <param name="Restart">Program yeniden başlamalı (tasarım ya da dil değişti ve kaydedildi).</param>
@@ -28,6 +28,13 @@ public sealed record SettingsResult(bool Restart, bool SaveFailed);
 /// </summary>
 public static class TrayModel
 {
+    /// <summary>
+    /// "Yazmaya izin ver" onayının metni: silme maddesi Geri Dönüşüm Kutusu ayarına göre (1.9.4; ayar isteğe de o anki değerle
+    /// gider → metin ile davranış aynı).
+    /// </summary>
+    public static string WriteConfirmText(string label, bool recycleBin) =>
+        WinText.U("Write.ConfirmText", label, recycleBin ? WinText.U("Write.ConfirmDeleteRecycle") : WinText.U("Write.ConfirmDeleteDirect"));
+
     /// <summary>Simgenin ipucu: hizmet kapalı / bağlı birim yok / N birim bağlı; Windows'un sınırı yüzünden en çok 63 karakter.</summary>
     public static string Tooltip(bool serviceDown, int mountedVolumes)
     {
@@ -106,6 +113,7 @@ public static class TrayModel
         saved &= UserSettings.SetUpdateNotify(c.UpdateNotify);
         saved &= UserSettings.SetUpdateAutoInstall(c.UpdateAutoInstall);
         saved &= UserSettings.SetNotifications(c.Notifications);
+        saved &= UserSettings.SetRecycleBin(c.RecycleBin);
         bool restart = false;
         if (c.ThemeMode != UserSettings.ThemeMode) saved &= UserSettings.SetThemeMode(c.ThemeMode);
         if (c.Design != UserSettings.Design)

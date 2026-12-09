@@ -132,7 +132,9 @@ public static partial class FullCheck
         /// <summary>
         /// xf_blob düzeni (apfsck parse_inode_xfields): en az bir alan; kullanılan veri boyu kalanla aynı; ayrılmış bayrak yok, hem
         /// kullanıcı hem çekirdek bayrağı yok; tür tanınıyor (ayrılmış 6, 9, 12 değil), her tür bir kez; boy türünden (ad NUL'a dek),
-        /// bilinen türlerde bayraklar sabit; dolgu sıfır ve alanlar değeri tam doldurur. Sorun yoksa null.
+        /// bilinen türlerde bayraklar sabit; alanlar (dolgularıyla) değeri tam doldurur. Sorun yoksa null. Dolgunun SIFIR olması
+        /// denetlenmez (1.9.4): macOS sıfır olmayan dolgu yazabiliyor (saha), kural Apple'ın belgesinde yok ve yazıcıyı etkilemez
+        /// (dokunduğu inode'u sıfır dolguyla yeniden kodlar).
         /// </summary>
         private static string? XFieldProblem(byte[] v, out HashSet<byte> types, out ulong cryptoId)
         {
@@ -181,9 +183,7 @@ public static partial class FullCheck
                 int pad = ((size + 7) & ~7) - size;
                 len -= size + pad;
                 if (len < 0) return "overflow";
-                val += size;
-                for (int k = 0; k < pad; k++) if (v[val + k] != 0) return "padding";
-                val += pad;
+                val += size + pad;
             }
             return len != 0 ? "length" : null;
         }

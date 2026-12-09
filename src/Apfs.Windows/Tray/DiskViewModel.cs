@@ -100,6 +100,9 @@ public static class DiskViewModel
             VolumeAction.Open, WinText.U("Action.Open"), !ejectingDisk && !switchingDisk, dotted),
         VolumeStatus.NeedsPassword => new(v, VolumeGlyph.Locked, null, WinText.U("Card.NeedsPassword"), TextRole.Soft,
             VolumeAction.Unlock, WinText.U("Action.Unlock"), true, dotted),
+        // 1.9.4: Mac'in çipiyle şifrelenmiş birim: kilit işareti, sorun rengi değil; parola sorulmaz, Ayrıntı nedeni anlatır
+        VolumeStatus.HardwareEncrypted => new(v, VolumeGlyph.Locked, null, WinText.U("Card.HardwareEncrypted"), TextRole.Soft,
+            VolumeAction.Details, WinText.U("Action.Details"), true, dotted),
         _ => new(v, VolumeGlyph.Problem, null, WinText.U("Card.Failed"), TextRole.Alert, VolumeAction.Details, WinText.U("Action.Details"), true, dotted),
     };
 

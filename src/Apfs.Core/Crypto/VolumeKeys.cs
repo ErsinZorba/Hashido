@@ -38,6 +38,26 @@ public static class VolumeKeys
         }
     }
 
+    /// <summary>
+    /// Birim Mac'in kendi güvenlik çipiyle (T2 / Apple çipi) şifrelenmiş mi (1.9.4): kapsayıcıda yazılım şifrelemesi bayrağı
+    /// (NX_CRYPTO_SW) yok VE anahtar depoları (kapsayıcınınki + birimin) okunamıyor. Böyle birimin anahtarı diskte değil, çipte;
+    /// parola sormak boşuna, "blok hasarlı" demek yanlış. Bayrak yok ama depolar sağlamsa bugünkü parola akışı aynen kalır.
+    /// Okuma hatası (disk çekildi) çipli sayılmaz.
+    /// </summary>
+    public static bool IsHardwareEncrypted(ApfsContainer container, Guid volumeUuid)
+    {
+        if ((container.Superblock.Flags & ApfsConstants.NxCryptoSw) != 0) return false;
+        try
+        {
+            LoadVolumeKeybag(container, volumeUuid);
+            return false;
+        }
+        catch (ApfsException e)
+        {
+            return e.Code is not ApfsErrorCode.IoError;
+        }
+    }
+
     /// <summary>Bir birimin anahtar deposunda kabul edilen en çok kilit açma (KEK) kaydı. Gerçekte 1–2 (kullanıcı + kurtarma
     /// anahtarı; tamDuzeltmePlan P0 Mac ölçümü: FileVault veri birimi 2, harici disk birimleri 1); 16 = ×8 pay.</summary>
     internal const int MaxUnlockRecords = 16;
@@ -55,12 +75,22 @@ public static class VolumeKeys
     /// </summary>
     public static byte[] Unlock(ApfsContainer container, Guid volumeUuid, string password, CancellationToken cancel = default)
     {
-        var bag = LoadContainerKeybag(container);
+        var bag = Keybag(() => LoadContainerKeybag(container));
         var vekEntry = bag.FirstOrDefault(e => e.Tag == TagVolumeKey && e.Uuid == volumeUuid);
         if (vekEntry.Data is null)
             throw new ApfsException(ApfsErrorCode.Unsupported, CoreText.T("Crypto.VolumeKeyNotInContainer"));
-        var recs = LoadVolumeKeybag(container, volumeUuid);
+        var recs = Keybag(() => LoadVolumeKeybag(container, volumeUuid));
         return UnlockRecords(recs, vekEntry.Data, volumeUuid, password, cancel);
+
+        // Çipli şifre (koşul IsHardwareEncrypted ile aynı): depo okunamıyor ve bayrak yok → parola denenmez, "hasarlı" denmez
+        List<KeybagEntry> Keybag(Func<List<KeybagEntry>> load)
+        {
+            try { return load(); }
+            catch (ApfsException e) when (e.Code is not ApfsErrorCode.IoError && (container.Superblock.Flags & ApfsConstants.NxCryptoSw) == 0)
+            {
+                throw new ApfsException(ApfsErrorCode.Unsupported, CoreText.T("Crypto.HardwareEncrypted"));
+            }
+        }
     }
 
     /// <summary>Birim anahtar deposunun kayıtlarından VEK'i açar (sınırlar: <see cref="MaxUnlockRecords"/>, <see cref="MaxTotalIterations"/>).</summary>

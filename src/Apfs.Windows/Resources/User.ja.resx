@@ -93,6 +93,9 @@
   <data name="Card.Failed" xml:space="preserve">
     <value>開けませんでした</value>
   </data>
+  <data name="Card.HardwareEncrypted" xml:space="preserve">
+    <value>Mac 本体のチップで暗号化 · Windows では開けません</value>
+  </data>
   <data name="Card.Free" xml:space="preserve">
     <value>空き領域 {0}</value>
   </data>
@@ -368,6 +371,12 @@
   <data name="Settings.PasswordsNote" xml:space="preserve">
     <value>"削除" を選ぶと、パスワードはすぐに削除されます。</value>
   </data>
+  <data name="Settings.RecycleBin" xml:space="preserve">
+    <value>削除したファイルをごみ箱に移動する</value>
+  </data>
+  <data name="Settings.RecycleBinNote" xml:space="preserve">
+    <value>次に "書き込みを許可" を選んだときから有効になります。オフにすると、ファイルは完全に削除されます。ごみ箱にあるファイルは、ディスク上の隠しフォルダーに残ります。</value>
+  </data>
   <data name="Settings.Reports" xml:space="preserve">
     <value>エラー、クラッシュ、成功した操作について匿名のレポートを送信する</value>
   </data>
@@ -400,6 +409,9 @@
   </data>
   <data name="Settings.WhatIsSent" xml:space="preserve">
     <value>何が送信されますか？</value>
+  </data>
+  <data name="Settings.WritingHeading" xml:space="preserve">
+    <value>書き込み可能なディスク</value>
   </data>
   <data name="Theme.Dark" xml:space="preserve">
     <value>ダーク</value>
@@ -476,6 +488,9 @@
   <data name="Volume.InternalRole" xml:space="preserve">
     <value>macOS 内部ボリューム（{0}）</value>
   </data>
+  <data name="Volume.HardwareEncrypted" xml:space="preserve">
+    <value>このボリュームは、Mac 本体のセキュリティチップ（T2 または Apple シリコン）で暗号化されています。鍵はディスクではなくその Mac の中にあるため、Windows では開けません。ディスクは破損していません。ディスクには何も書き込まれていません。</value>
+  </data>
   <data name="Write.AlreadyReadOnly" xml:space="preserve">
     <value>このパーティションは既に読み取り専用です。</value>
   </data>
@@ -491,6 +506,12 @@
   <data name="Write.CheckFailed" xml:space="preserve">
     <value>ディスクを確認できませんでした：{0}</value>
   </data>
+  <data name="Write.ConfirmDeleteDirect" xml:space="preserve">
+    <value>• このディスクで削除したファイルはごみ箱に移動されず、完全に削除されます。</value>
+  </data>
+  <data name="Write.ConfirmDeleteRecycle" xml:space="preserve">
+    <value>• このディスクで削除したファイルはごみ箱に移動されます。設定でオフにできます。</value>
+  </data>
   <data name="Write.ConfirmHeading" xml:space="preserve">
     <value>このディスクへの書き込みを許可しますか？</value>
   </data>
@@ -501,7 +522,7 @@
 
 • 最初にディスクが確認され、問題が見つかった場合は書き込みは有効になりません。
 • ディスクを取り外す前や Mac に接続する前には、必ず "安全に取り出す" を使用してください。
-• このディスクで削除したファイルはごみ箱に移動されず、完全に削除されます。
+{1}
 • いつでも "読み取り専用に戻す" を選択できます。変更は保存されます。</value>
   </data>
   <data name="Write.EnableFailed" xml:space="preserve">

@@ -93,6 +93,9 @@
   <data name="Card.Failed" xml:space="preserve">
     <value>无法打开</value>
   </data>
+  <data name="Card.HardwareEncrypted" xml:space="preserve">
+    <value>由 Mac 自身的芯片加密 · 无法在 Windows 中打开</value>
+  </data>
   <data name="Card.Free" xml:space="preserve">
     <value>{0} 可用</value>
   </data>
@@ -368,6 +371,12 @@
   <data name="Settings.PasswordsNote" xml:space="preserve">
     <value>"忘记" 会立即删除密码。</value>
   </data>
+  <data name="Settings.RecycleBin" xml:space="preserve">
+    <value>将删除的文件移到回收站</value>
+  </data>
+  <data name="Settings.RecycleBinNote" xml:space="preserve">
+    <value>下次选择 "允许写入" 时生效。关闭后，文件将被永久删除；回收站中已有的文件会保留在磁盘上的隐藏文件夹中。</value>
+  </data>
   <data name="Settings.Reports" xml:space="preserve">
     <value>发送有关错误、崩溃和成功操作的匿名报告</value>
   </data>
@@ -400,6 +409,9 @@
   </data>
   <data name="Settings.WhatIsSent" xml:space="preserve">
     <value>会发送哪些内容？</value>
+  </data>
+  <data name="Settings.WritingHeading" xml:space="preserve">
+    <value>可写入的磁盘</value>
   </data>
   <data name="Theme.Dark" xml:space="preserve">
     <value>深色</value>
@@ -476,6 +488,9 @@
   <data name="Volume.InternalRole" xml:space="preserve">
     <value>macOS 内部卷（{0}）</value>
   </data>
+  <data name="Volume.HardwareEncrypted" xml:space="preserve">
+    <value>此卷由其 Mac 自身的安全芯片（T2 或 Apple 芯片）加密。密钥不在磁盘上，而在那台 Mac 内部，因此无法在 Windows 中打开。你的磁盘没有损坏。没有向你的磁盘写入任何内容。</value>
+  </data>
   <data name="Write.AlreadyReadOnly" xml:space="preserve">
     <value>此分区已是只读。</value>
   </data>
@@ -491,6 +506,12 @@
   <data name="Write.CheckFailed" xml:space="preserve">
     <value>无法检查磁盘：{0}</value>
   </data>
+  <data name="Write.ConfirmDeleteDirect" xml:space="preserve">
+    <value>• 在此磁盘上删除的文件不会进入回收站，而是被永久删除。</value>
+  </data>
+  <data name="Write.ConfirmDeleteRecycle" xml:space="preserve">
+    <value>• 在此磁盘上删除的文件会进入回收站。可以在设置中关闭此功能。</value>
+  </data>
   <data name="Write.ConfirmHeading" xml:space="preserve">
     <value>允许写入此磁盘吗？</value>
   </data>
@@ -501,7 +522,7 @@
 
 • 会先检查磁盘；如果发现问题，将不会启用写入。
 • 在移除磁盘或将其插入 Mac 之前，请务必使用 "安全弹出"。
-• 在此磁盘上删除的文件不会进入回收站，而是被永久删除。
+{1}
 • 你可以随时选择 "恢复只读"；你所做的更改会被保存。</value>
   </data>
   <data name="Write.EnableFailed" xml:space="preserve">

@@ -149,6 +149,44 @@ public sealed class DirectoryIndex
         return _exact!.TryGetValue(name, out var e) ? e : null;
     }
 
+    /// <summary>
+    /// Katlanmış anahtarı adınkiyle aynı olan bütün girdiler, birimin harf kuralından bağımsız (1.9.4: Windows adları harf büyüklüğüne
+    /// duyarsız karşılaştırır; liste sırasıyla).
+    /// </summary>
+    public List<DirEntry> FoldCandidates(string name)
+    {
+        string key = ApfsNames.FoldKey(name);
+        if (!IsCompact) return _folded!.TryGetValue(key, out var f) ? [.. f] : [];
+        var list = new List<DirEntry>();
+        foreach (int i in _foldedChain!.Positions(_entries, key)) list.Add(_entries[i]);
+        return list;
+    }
+
+    /// <summary>Katlanmış anahtarı aynı iki ya da daha çok girdinin grupları (1.9.4; duyarlı birimde ad haritası kurulurken).</summary>
+    internal IEnumerable<IReadOnlyList<DirEntry>> FoldGroups()
+    {
+        if (!IsCompact)
+        {
+            foreach (var list in _folded!.Values)
+                if (list.Count > 1) yield return list;
+            yield break;
+        }
+        // Sıkı dizin anahtar metni saklamaz: harita kurulurken bir kez katlanarak gruplanır
+        var groups = new Dictionary<string, List<DirEntry>>(StringComparer.Ordinal);
+        foreach (var e in _entries)
+            if (e is not null) AddCandidate(groups, ApfsNames.FoldKey(e.Name), e);
+        foreach (var list in groups.Values)
+            if (list.Count > 1) yield return list;
+    }
+
+    /// <summary>Adla aynı katlanmış anahtarı taşıyan başka bir girdi de var mı (ad dizinde olmalı).</summary>
+    private bool HasFoldTwin(string name)
+    {
+        string key = ApfsNames.FoldKey(name);
+        if (!IsCompact) return _folded!.TryGetValue(key, out var f) && f.Count > 1;
+        return !_foldedChain!.Single(_entries, key, out _); // en az bir tane var: Single false ise iki ya da daha çok
+    }
+
     private static void AddCandidate(Dictionary<string, List<DirEntry>> map, string key, DirEntry e)
     {
         if (map.TryGetValue(key, out var list)) list.Add(e); else map[key] = [e];
@@ -171,9 +209,11 @@ public sealed class DirectoryIndex
         // klasör yeniden taranmasın (bağımsız inceleme)
         if (WindowsMap is { HasOdd: true } || WindowsNameMap.IsMapped(e.Name)) WindowsMap = null;
         _entries.Add(e);
-        if (!IsCompact) { Index(e, _entries.Count - 1); return; }
+        if (!IsCompact) Index(e, _entries.Count - 1);
         // Sona eklenen girdi zincirlerin de sonuna gider (sıra = listedeki sıra, sözlüklü dizindeki aday sırasıyla aynı)
-        if (!(_exactChain!.Append(_entries) && _normalizedChain!.Append(_entries) && _foldedChain!.Append(_entries))) Rebuild();
+        else if (!(_exactChain!.Append(_entries) && _normalizedChain!.Append(_entries) && _foldedChain!.Append(_entries))) Rebuild();
+        // 1.9.4: duyarlı birimde sıradan ad da bir girdiyle yalnız harf büyüklüğünde ayrılabilir (Windows'ta aynı ad) → harita yeniden
+        if (WindowsMap is not null && !_caseInsensitive && HasFoldTwin(e.Name)) WindowsMap = null;
     }
 
     /// <summary>

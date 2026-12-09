@@ -135,6 +135,7 @@ public sealed class ApfsFileSystem : FileSystemBase
         host.CasePreservedNames = true;
         host.UnicodeOnDisk = true;
         host.PersistentAcls = true;
+        host.NamedStreams = true; // 1.9.4: Mac'in xattr'ları ek veri akışı olarak okunur (WindowsStreams.IsShownReadOnly)
         // Her tanıtıcı kapanışında Cleanup gelsin: açık dosya sayacı (IsBusy) buna dayanır. Salt okunur birimde "yalnızca
         // değişince" seçeneği Cleanup'ı hiç göndermez.
         host.PostCleanupWhenModifiedOnly = false;
@@ -269,6 +270,34 @@ public sealed class ApfsFileSystem : FileSystemBase
     {
         securityDescriptor = _securityDescriptor;
         return StatusSuccess;
+    }
+
+    /// <summary>
+    /// Ek veri akışlarının listesi (1.9.4): dosyada önce ana akış (adsız), sonra Windows'a gösterilen xattr'lar
+    /// (<see cref="WindowsStreams.IsShownReadOnly"/>: ters alan adlı üçüncü taraf Mac xattr'ları salt okunurda gizli). Akışın
+    /// tanıtıcısından ana dosyanınkiler.
+    /// </summary>
+    public override bool GetStreamEntry(object fileNode, object fileDesc, ref object context, out string streamName,
+        out ulong streamSize, out ulong streamAllocationSize)
+    {
+        if (context is not IEnumerator<(string Name, ulong Size)> en)
+        {
+            var node = (Node)fileNode;
+            var list = new List<(string Name, ulong Size)>();
+            if (!node.Inode.IsDirectory) list.Add(("", node.Stream is null ? node.Size : MakeNode(node.Inode, node.Name).Size));
+            list.AddRange(WindowsPath.Streams(_volume, node.Inode.Id, WindowsStreams.IsShownReadOnly));
+            en = list.GetEnumerator();
+            context = en;
+        }
+        if (en.MoveNext())
+        {
+            (streamName, streamSize) = en.Current;
+            streamAllocationSize = (streamSize + 4095) / 4096 * 4096;
+            return true;
+        }
+        streamName = null!;
+        streamSize = streamAllocationSize = 0;
+        return false;
     }
 
     public override unsafe int Read(object fileNode, object fileDesc, IntPtr buffer, ulong offset, uint length, out uint bytesTransferred)
@@ -440,9 +469,19 @@ public sealed class ApfsFileSystem : FileSystemBase
     /// </summary>
     private Node Resolve(string fileName, out string normalizedPath)
     {
-        var inode = WindowsPath.Resolve(_volume, WindowsPath.Split(fileName), out var shown, out string name, out _);
+        string main = WindowsPath.SplitStream(fileName, out string? stream);
+        var inode = WindowsPath.Resolve(_volume, WindowsPath.Split(main), out var shown, out string name, out _);
         normalizedPath = "\\" + string.Join('\\', shown);
-        return MakeNode(inode, name);
+        if (stream is null) return MakeNode(inode, name);
+        // Ek veri akışı (1.9.4): Mac'in gösterilen xattr'ı (sembolik bağın akışı yok)
+        if (inode.IsSymlink) throw new ApfsException(ApfsErrorCode.NotFound, fileName);
+        string xattr = WindowsPath.FindStream(_volume, inode.Id, stream, WindowsStreams.IsShownReadOnly) ?? throw new ApfsException(ApfsErrorCode.NotFound, fileName);
+        normalizedPath += ":" + xattr;
+        // Bozuk kayıt (depolama bayrağı yok ya da kısa değer) listede yok: bulunamadı
+        var found = WindowsPath.Streams(_volume, inode.Id, WindowsStreams.IsShownReadOnly).Where(x => x.Name == xattr).ToList();
+        if (found.Count == 0) throw new ApfsException(ApfsErrorCode.NotFound, fileName);
+        ulong size = found[0].Size;
+        return new Node(inode, name, null, size, xattr);
     }
 
     private Node MakeNode(Inode inode, string name)
@@ -514,8 +553,11 @@ public sealed class ApfsFileSystem : FileSystemBase
         public int Released;
     }
 
-    private sealed class Node(Inode inode, string name, byte[]? inline, ulong size)
+    private sealed class Node(Inode inode, string name, byte[]? inline, ulong size, string? stream = null)
     {
+        /// <summary>Ek veri akışı düğümüyse xattr adı (1.9.4), ana akışta null.</summary>
+        public string? Stream { get; } = stream;
+
         private IDataReader? _reader;
 
         /// <summary>Sıralı klasör içeriği (yalnızca klasörlerde, ilk ReadDirectory'de kurulur).</summary>
@@ -524,7 +566,7 @@ public sealed class ApfsFileSystem : FileSystemBase
         public Inode Inode { get; } = inode;
         public string Name { get; } = name;
         public byte[]? InlineData { get; } = inline;
-        public bool IsDirectory => Inode.IsDirectory;
+        public bool IsDirectory => Inode.IsDirectory && Stream is null; // akış klasör değildir
         /// <summary>Görünen boyut (sıkıştırılmış dosyalarda açılmış boyut).</summary>
         public ulong Size { get; } = size;
 
@@ -532,7 +574,7 @@ public sealed class ApfsFileSystem : FileSystemBase
         {
             get
             {
-                uint a = IsDirectory ? FileAttributeDirectory : 0;
+                uint a = (IsDirectory ? FileAttributeDirectory : 0) | Inode.WindowsAttributes; // salt okunur, sistem (1.9.4; arşiv saklanmaz)
                 if (Inode.IsHidden || (Name.StartsWith('.') && Name is not "." and not "..")) a |= FileAttributeHidden;
                 return a == 0 ? FileAttributeNormal : a;
             }
@@ -556,7 +598,8 @@ public sealed class ApfsFileSystem : FileSystemBase
             }
         }
 
-        public IDataReader GetReader(ApfsVolume v) => _reader ??= v.OpenFile(Inode);
+        public IDataReader GetReader(ApfsVolume v) =>
+            _reader ??= Stream is null ? v.OpenFile(Inode) : v.OpenXattrStream(Inode.Id, Stream) ?? throw new ApfsException(ApfsErrorCode.NotFound, Stream);
 
         public IEnumerable<(string Name, FileInfo Info)> GetChildren(ApfsFileSystem fs)
         {
@@ -581,7 +624,7 @@ public sealed class ApfsFileSystem : FileSystemBase
                     fs.Error?.Invoke(CoreText.T("Fs.EntryUnreadable", e.Name, ex.Message));
                     continue;
                 }
-                odd |= WindowsNameMap.IsMapped(e.Name);
+                odd |= WindowsNameMap.IsMapped(dir, e);
                 yield return (WindowsNameMap.Display(dir, e), child.Info);
             }
             if (odd && WindowsPath.SuffixedNotice(dir, ref fs._namesLogged) is { } notice) fs.Log?.Invoke(notice);

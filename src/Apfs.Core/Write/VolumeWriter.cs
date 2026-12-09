@@ -307,22 +307,28 @@ public sealed partial class VolumeWriter
         return dir;
     }
 
-    /// <summary>Yeni klasör oluşturur; kimliğini döndürür. <paramref name="hidden"/>: UF_HIDDEN ile (tek işlemde).</summary>
-    public ulong CreateDirectory(ulong parentId, string name, bool hidden = false) => CreateNode(parentId, name, isDirectory: true, hidden);
+    /// <summary>
+    /// Yeni klasör oluşturur; kimliğini döndürür. <paramref name="hidden"/>: UF_HIDDEN ile; <paramref name="windowsAttributes"/>:
+    /// Windows nitelikleri (<see cref="SetWindowsAttributes"/>) — ikisi de oluşturmayla tek işlemde.
+    /// </summary>
+    public ulong CreateDirectory(ulong parentId, string name, bool hidden = false, uint windowsAttributes = 0) =>
+        CreateNode(parentId, name, isDirectory: true, hidden, windowsAttributes);
 
-    /// <summary>Yeni boş dosya oluşturur; kimliğini döndürür. <paramref name="hidden"/>: UF_HIDDEN ile (tek işlemde).</summary>
-    public ulong CreateFile(ulong parentId, string name, bool hidden = false) => CreateNode(parentId, name, isDirectory: false, hidden);
+    /// <summary>Yeni boş dosya oluşturur; kimliğini döndürür. Parametreler: bkz. <see cref="CreateDirectory"/>.</summary>
+    public ulong CreateFile(ulong parentId, string name, bool hidden = false, uint windowsAttributes = 0) =>
+        CreateNode(parentId, name, isDirectory: false, hidden, windowsAttributes);
 
-    private ulong CreateNode(ulong parentId, string name, bool isDirectory, bool hidden)
+    private ulong CreateNode(ulong parentId, string name, bool isDirectory, bool hidden, uint windowsAttributes)
     {
         ValidateName(name);
         var parent = RequireDirectory(parentId);
         if (FindCollision(parentId, name) is not null) throw new ApfsException(ApfsErrorCode.AlreadyExists, name);
-        EnsureSpace(Room.Metadata, CreateCost);
-        return Mutate(() => CreateNodeCore(parentId, parent, name, isDirectory, hidden));
+        windowsAttributes &= WindowsStreams.StoredMask;
+        EnsureSpace(Room.Metadata, windowsAttributes == 0 ? CreateCost : CreateCost + XattrPutCost(WindowsStreams.AttributesXattr, 4));
+        return Mutate(() => CreateNodeCore(parentId, parent, name, isDirectory, hidden, windowsAttributes));
     }
 
-    private ulong CreateNodeCore(ulong parentId, InodeRecord parent, string name, bool isDirectory, bool hidden)
+    private ulong CreateNodeCore(ulong parentId, InodeRecord parent, string name, bool isDirectory, bool hidden, uint windowsAttributes)
     {
         long now = NowNs();
         ulong id = NextObjId();
@@ -342,6 +348,8 @@ public sealed partial class VolumeWriter
         };
         ino.Set(Records.XtName, Records.XfDoNotCopy, Records.NameXField(name));
         PutInode(id, ino);
+        if (windowsAttributes != 0)
+            FsPut(Records.XattrKey(id, WindowsStreams.AttributesXattr), Records.XattrEmbeddedVal(WindowsStreams.EncodeAttributes(windowsAttributes)));
         FsPut(Records.DrecKey(parentId, name, Hashed, CaseInsensitive),
             Records.DrecVal(id, now, isDirectory ? DirEntryType.Directory : DirEntryType.Regular));
 

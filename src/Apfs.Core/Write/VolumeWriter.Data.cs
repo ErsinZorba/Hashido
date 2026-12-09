@@ -332,30 +332,39 @@ public sealed partial class VolumeWriter
         }
     }
 
-    private InodeRecord RequireWritableFile(ulong id)
+    private InodeRecord RequireRegularFile(ulong id)
     {
         var ino = GetInode(id) ?? throw new ApfsException(ApfsErrorCode.NotFound, $"inode {id}");
         if ((ino.Mode & Inode.ModeTypeMask) != Inode.ModeRegular) throw new ApfsException(ApfsErrorCode.InvalidArgument, CoreText.T("VolWriter.NotAFile"));
-        if ((ino.BsdFlags & Inode.BsdFlagCompressed) != 0)
-            throw new ApfsException(ApfsErrorCode.Unsupported, CoreText.T("VolWriter.CompressedReadOnly"));
-        if (IsCloned(ino))
-            throw new ApfsException(ApfsErrorCode.Unsupported, CoreText.T("VolWriter.ClonedReadOnly"));
         return ino;
     }
+
+    /// <summary>
+    /// İçeriği değişecek dosya: klon ya da macOS'un sıkıştırdığı dosya önce kendi düz akışına çevrilir (<see cref="OwnContent"/>,
+    /// 1.9.4; eski içeriğin ilk <paramref name="keep"/> baytı korunur). Açılamayan sıkıştırma türü <see cref="ApfsErrorCode.Unsupported"/>.
+    /// </summary>
+    private InodeRecord RequireWritableFile(ulong id, ulong keep = ulong.MaxValue) => OwnContent(id, RequireRegularFile(id), keep);
 
     // ---------------------------------------------------------------------------------------------------------------
     // Dışa açık işlemler
 
     /// <summary>
-    /// İçeriği bu sürümde değiştirilemeyen dosya mı (macOS'un sıkıştırdığı ya da klon; <see cref="RequireWritableFile"/> ile aynı
-    /// kural, salt sorgu). Ad değiştirme, silme, zaman ve gizli bayrağı bu dosyalarda da serbesttir.
+    /// İçeriği değiştirilemeyen dosya mı: macOS'un bu sürümün açamadığı türde (LZBITMAP, tekilleştirme) ya da bozuk biçimde sıkıştırdığı
+    /// dosya. Klon ve açılabilen sıkıştırılmış dosya 1.9.4'ten beri yazılabilir (ilk yazımda düz akışa çevrilir). Ad değiştirme,
+    /// silme, zaman ve gizli bayrağı bu dosyalarda da serbesttir.
     /// </summary>
     public bool IsContentReadOnly(ulong id) =>
         GetInode(id) is { } ino && (ino.Mode & Inode.ModeTypeMask) == Inode.ModeRegular &&
-        ((ino.BsdFlags & Inode.BsdFlagCompressed) != 0 || IsCloned(ino));
+        (ino.BsdFlags & Inode.BsdFlagCompressed) != 0 && !CanUnpack(id);
 
-    /// <summary>Dosyanın görünen boyutu (oturumun güncel görüntüsü).</summary>
-    public ulong GetSize(ulong id) => GetInode(id)?.Dstream?.Size ?? 0;
+    /// <summary>Dosyanın görünen boyutu (oturumun güncel görüntüsü; sıkıştırılmış dosyada açılmış boy).</summary>
+    public ulong GetSize(ulong id)
+    {
+        var ino = GetInode(id);
+        if (ino is null) return 0;
+        if ((ino.BsdFlags & Inode.BsdFlagCompressed) == 0) return ino.Dstream?.Size ?? 0;
+        return _view!.GetFileSize(_view.GetInode(id));
+    }
 
     /// <summary>
     /// Testler: macOS'un ön ayırmasını (F_PREALLOCATE) taklit eder — dosyanın boyu <paramref name="size"/> olur, blokları ve
@@ -373,7 +382,7 @@ public sealed partial class VolumeWriter
     /// <summary>
     /// Testler: macOS'un satır içi (gömülü) xattr'ını taklit eder — <paramref name="id"/>'ye <paramref name="length"/> baytlık
     /// XATTR_DATA_EMBEDDED değerli <paramref name="name"/> kaydı (macOS 3 804 bayta dek gömer; büyük kayıt B-ağacı bölünmesini
-    /// sınar). Ürün kodu xattr yazmaz.
+    /// sınar). Ürün kodu yalnız <see cref="SetXattr"/> ile (ad ve boy denetimli) yazar; bu kanca denetimsiz.
     /// </summary>
     internal void SetEmbeddedXattrForTest(ulong id, string name, int length)
     {
@@ -387,10 +396,14 @@ public sealed partial class VolumeWriter
         Mutate(() => { FsPut(key, val); Touch(); });
     }
 
-    /// <summary>Dosyadan okur (delikler ve dosya sonu ötesi sıfır); okunan bayt sayısını döndürür.</summary>
+    /// <summary>
+    /// Dosyadan okur (delikler ve dosya sonu ötesi sıfır); okunan bayt sayısını döndürür. Sıkıştırılmış dosya oturumun görüntüsünün
+    /// çözücüsüyle (görünen içerik; <see cref="GetSize"/> ile aynı).
+    /// </summary>
     public int Read(ulong id, ulong offset, Span<byte> buffer)
     {
         var ino = GetInode(id) ?? throw new ApfsException(ApfsErrorCode.NotFound, $"inode {id}");
+        if ((ino.BsdFlags & Inode.BsdFlagCompressed) != 0) return _view!.OpenFile(_view.GetInode(id)).Read(offset, buffer);
         ulong size = ino.Dstream?.Size ?? 0;
         if (offset >= size) return 0;
         int n = (int)Math.Min((ulong)buffer.Length, size - offset);
@@ -426,8 +439,9 @@ public sealed partial class VolumeWriter
     {
         if (data.IsEmpty) return;
         // Denetim (hiçbir şey değişmez; bkz. Mutate)
-        var ino = RequireWritableFile(id);
+        RequireRegularFile(id);
         if (offset > MaxFileSize || (ulong)data.Length > MaxFileSize - offset) RequireWithinMaxSize(ulong.MaxValue);
+        var ino = RequireWritableFile(id); // klon/sıkıştırılmışsa önce kendi akışına (geçersiz ofsette dönüştürmeden reddedilir)
         ulong size = ino.Dstream?.Size ?? 0;
         ulong end = offset + (ulong)data.Length;
         ulong first = offset / Bs, last = (end + Bs - 1) / Bs;
@@ -491,11 +505,15 @@ public sealed partial class VolumeWriter
     /// </summary>
     public void SetSize(ulong id, ulong newSize, bool keepModTime = false)
     {
-        // Denetim (hiçbir şey değişmez; bkz. Mutate)
-        var ino = RequireWritableFile(id);
+        // Denetim (hiçbir şey değişmez; bkz. Mutate). Klon/sıkıştırılmış dosyada boy değişmiyorsa dönüştürülmez; değişiyorsa yalnız
+        // korunacak kısım dönüştürülür — boy o zaman zaten yeni boy olabilir, ama içerik değişti: zamanlar yine güncellenir
         RequireWithinMaxSize(newSize);
+        var cur = RequireRegularFile(id);
+        bool shared = (cur.BsdFlags & Inode.BsdFlagCompressed) != 0 || IsCloned(cur);
+        if (shared && newSize == GetSize(id) && !IsContentReadOnly(id)) return;
+        var ino = RequireWritableFile(id, keep: newSize);
         ulong size = ino.Dstream?.Size ?? 0;
-        if (newSize == size && ino.Dstream is not null) return;
+        if (newSize == size && ino.Dstream is not null && !shared) return;
         var exts = LoadExtents(ino.PrivateId);
         ulong allocEnd = exts.Count == 0 ? 0 : exts[^1].End;
         ulong newBlocks = (newSize + Bs - 1) / Bs;

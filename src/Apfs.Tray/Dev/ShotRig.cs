@@ -251,12 +251,14 @@ internal static class ShotRig
     /// <summary>Kutuyu açar (sonucu beklenmez: görüntü alınınca program çıkar).</summary>
     private static Task Dialog(string view, AppController app, WpfUiHost host, DiskStatus? disk, VolumeStatus? locked) => view switch
     {
-        "write" => host.ConfirmAsync(null, WinText.U("Write.ConfirmHeading"), WinText.U("Write.ConfirmText", disk?.Description ?? "Disk 2 (931 GB)"), WinText.U("Action.AllowWriting"), ConfirmTone.Caution),
-        "write-many" => host.ConfirmAsync(null, WinText.U("Write.ConfirmHeading"), WinText.U("Write.ConfirmText", "Disk 3 (465 GB) · \"Projects\", \"Music\""), WinText.U("Action.AllowWriting"), ConfirmTone.Caution),
+        "write" => host.ConfirmAsync(null, WinText.U("Write.ConfirmHeading"), TrayModel.WriteConfirmText(disk?.Description ?? "Disk 2 (931 GB)", UserSettings.RecycleBin), WinText.U("Action.AllowWriting"), ConfirmTone.Caution),
+        "write-many" => host.ConfirmAsync(null, WinText.U("Write.ConfirmHeading"), TrayModel.WriteConfirmText("Disk 3 (465 GB) · \"Projects\", \"Music\"", UserSettings.RecycleBin), WinText.U("Action.AllowWriting"), ConfirmTone.Caution),
         "eject-busy" => host.ConfirmAsync(null, WinText.U("Eject.BusyHeading"), FakeChannel.BusyText, WinText.U("Action.EjectAnyway"), ConfirmTone.Alert),
         "update" => host.ConfirmAsync(null, WinText.U("Update.ConfirmHeading", Branding.ProductName, "1.8.1"), WinText.U("Update.ConfirmText"), WinText.U("Action.Install"), ConfirmTone.Caution),
         "inform" => host.InformAsync(null, null, WinText.U("Unlock.ReadOnlyFirst"), InformIcon.Info),
         "details" => app.ShowDetailsAsync(null, new VolumeStatus(1, "System data", VolumeStatus.Failed, null, null, FakeChannel.FailedText)),
+        // 1.9.4: Mac'in çipiyle şifrelenmiş birimin Ayrıntı'sı
+        "details-chip" => app.ShowDetailsAsync(null, FakeChannel.ChipVolume()),
         "about" => MessageWindow.AboutAsync(null, "1.8.0"),
         "unlock" => host.AskPasswordAsync(new PasswordRequest(locked?.Name ?? "Archive", locked?.Hint ?? "first holiday", null, false, true)),
         // 1.9.0: Mac'te yazılmış çok uzun ipucu: kutu ekrana sığar, üst alan kaydırılır, düğmeler görünür
@@ -354,6 +356,9 @@ internal sealed class FakeChannel(string scenario) : ITrayChannel
     public const string BusyText = "A file on this disk is open or being copied. If you eject now, the copy stops; your Mac disk is not harmed.";
     public const string FailedText = "A block checksum on the disk does not match; this part may be damaged. Nothing was written to your disk.";
 
+    public static VolumeStatus ChipVolume() =>
+        new(1, "Macintosh HD - Data", VolumeStatus.HardwareEncrypted, null, null, WinText.U("Volume.HardwareEncrypted"), Uuid: Guid.Empty.ToString());
+
     public Task<T?> SendAsync<T>(Request request, TimeSpan timeout)
     {
         if (scenario == "down") throw new TimeoutException();
@@ -376,6 +381,16 @@ internal sealed class FakeChannel(string scenario) : ITrayChannel
             ], WriteBlockReason: null),
         ],
         "readme" => Readme(),
+        // 1.9.4: Mac'in iç diski: sistem birimi gizli, veri birimi çipli şifreli; yanında sıradan bir disk
+        "chip" =>
+        [
+            new("2", @"\\.\PhysicalDrive2", "Disk 2 (931 GB)", [new(0, "Photos", VolumeStatus.Mounted, "E:", null, null)]),
+            new("5", @"\\.\PhysicalDrive5", "Disk 5 (500 GB)",
+            [
+                new(0, "Macintosh HD", VolumeStatus.Hidden, null, null, null),
+                ChipVolume(),
+            ]),
+        ],
         "busy" =>
         [
             new("2", @"\\.\PhysicalDrive2", "Disk 2 (931 GB)", [new(0, "Photos", VolumeStatus.Mounted, "E:", null, null)]),

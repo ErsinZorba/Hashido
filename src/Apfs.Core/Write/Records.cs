@@ -157,6 +157,16 @@ internal static class Records
 
     // ---- öznitelik ----
 
+    /// <summary>Kayda gömülü xattr değeri (j_xattr_val_t): bayrak XATTR_DATA_EMBEDDED, uzunluk, veri.</summary>
+    public static byte[] XattrEmbeddedVal(ReadOnlySpan<byte> data)
+    {
+        var v = new byte[4 + data.Length];
+        BinaryPrimitives.WriteUInt16LittleEndian(v, XattrDataEmbedded);
+        BinaryPrimitives.WriteUInt16LittleEndian(v.AsSpan(2), (ushort)data.Length);
+        data.CopyTo(v.AsSpan(4));
+        return v;
+    }
+
     public static byte[] XattrKey(ulong id, string name)
     {
         var nb = Encoding.UTF8.GetBytes(name + "\0");

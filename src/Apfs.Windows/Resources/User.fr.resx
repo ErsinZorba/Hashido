@@ -93,6 +93,9 @@
   <data name="Card.Failed" xml:space="preserve">
     <value>Ouverture impossible</value>
   </data>
+  <data name="Card.HardwareEncrypted" xml:space="preserve">
+    <value>Chiffré par la puce du Mac · ne peut pas être ouvert sous Windows</value>
+  </data>
   <data name="Card.Free" xml:space="preserve">
     <value>{0} libres</value>
   </data>
@@ -368,6 +371,12 @@
   <data name="Settings.PasswordsNote" xml:space="preserve">
     <value>"Oublier" supprime le mot de passe immédiatement.</value>
   </data>
+  <data name="Settings.RecycleBin" xml:space="preserve">
+    <value>Placer les fichiers supprimés dans la Corbeille</value>
+  </data>
+  <data name="Settings.RecycleBinNote" xml:space="preserve">
+    <value>S'applique au prochain "Autoriser l'écriture". Désactivé, les fichiers sont supprimés définitivement ; ce qui est déjà dans la Corbeille reste sur le disque dans un dossier masqué.</value>
+  </data>
   <data name="Settings.Reports" xml:space="preserve">
     <value>Envoyer des rapports anonymes sur les erreurs, les plantages et les opérations réussies</value>
   </data>
@@ -400,6 +409,9 @@
   </data>
   <data name="Settings.WhatIsSent" xml:space="preserve">
     <value>Qu'est-ce qui est envoyé ?</value>
+  </data>
+  <data name="Settings.WritingHeading" xml:space="preserve">
+    <value>Disques en écriture</value>
   </data>
   <data name="Theme.Dark" xml:space="preserve">
     <value>Sombre</value>
@@ -476,6 +488,9 @@
   <data name="Volume.InternalRole" xml:space="preserve">
     <value>volume interne de macOS ({0})</value>
   </data>
+  <data name="Volume.HardwareEncrypted" xml:space="preserve">
+    <value>Ce volume est chiffré par la puce de sécurité de son Mac (T2 ou puce Apple). La clé ne se trouve pas sur le disque mais dans ce Mac : le volume ne peut donc pas être ouvert sous Windows. Votre disque n'est pas endommagé. Rien n'a été écrit sur votre disque.</value>
+  </data>
   <data name="Write.AlreadyReadOnly" xml:space="preserve">
     <value>Cette partition est déjà en lecture seule.</value>
   </data>
@@ -491,6 +506,12 @@
   <data name="Write.CheckFailed" xml:space="preserve">
     <value>Impossible de vérifier le disque : {0}</value>
   </data>
+  <data name="Write.ConfirmDeleteDirect" xml:space="preserve">
+    <value>• Les fichiers supprimés sur ce disque ne vont pas dans la Corbeille ; ils sont supprimés définitivement.</value>
+  </data>
+  <data name="Write.ConfirmDeleteRecycle" xml:space="preserve">
+    <value>• Les fichiers supprimés sur ce disque vont dans la Corbeille. Vous pouvez désactiver cela dans les Paramètres.</value>
+  </data>
   <data name="Write.ConfirmHeading" xml:space="preserve">
     <value>Autoriser l'écriture sur ce disque ?</value>
   </data>
@@ -501,7 +522,7 @@ L'écriture est EXPÉRIMENTALE. Assurez-vous d'avoir une sauvegarde de vos fichi
 
 • Le disque est d'abord vérifié ; si un problème est détecté, l'écriture n'est pas activée.
 • Utilisez toujours "Éjecter sans risque" avant de retirer le disque ou de le brancher sur un Mac.
-• Les fichiers supprimés sur ce disque ne vont pas dans la Corbeille ; ils sont supprimés définitivement.
+{1}
 • Vous pouvez choisir "Revenir en lecture seule" à tout moment ; vos modifications sont enregistrées.</value>
   </data>
   <data name="Write.EnableFailed" xml:space="preserve">

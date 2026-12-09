@@ -294,9 +294,6 @@
   <data name="Check.LabelBlock0" xml:space="preserve">
     <value>block 0</value>
   </data>
-  <data name="Check.LabelCab" xml:space="preserve">
-    <value>chunk-info address blocks of a disk over ~7 TB</value>
-  </data>
   <data name="Check.LabelCheckpointMap" xml:space="preserve">
     <value>checkpoint map</value>
   </data>
@@ -555,6 +552,18 @@
   <data name="Check.SmChunksPerCib" xml:space="preserve">
     <value>space manager: {0} chunks per chunk-info block, expected {1}</value>
   </data>
+  <data name="Check.SmCabSubtype" xml:space="preserve">
+    <value>space manager: CIB address block {0} has subtype {1}</value>
+  </data>
+  <data name="Check.SmCabXidFuture" xml:space="preserve">
+    <value>space manager: CIB address block {0} has xid {1}, newer than the space manager ({2})</value>
+  </data>
+  <data name="Check.SmCabXid" xml:space="preserve">
+    <value>space manager: CIB address block {0} has xid {1}, expected {2}</value>
+  </data>
+  <data name="Check.SmCabCibs" xml:space="preserve">
+    <value>space manager: CIB address block {0} has {1} chunk-info blocks</value>
+  </data>
   <data name="Check.SmCibChunks" xml:space="preserve">
     <value>space manager: chunk-info block {0} has {1} chunks</value>
   </data>
@@ -812,6 +821,9 @@
   </data>
   <data name="Crypto.KeybagCorrupt" xml:space="preserve">
     <value>keybag corrupt or could not be decrypted</value>
+  </data>
+  <data name="Crypto.HardwareEncrypted" xml:space="preserve">
+    <value>the volume is encrypted with the Mac's own security chip (T2 / Apple silicon); its key is not on the disk, so it cannot be unlocked on Windows</value>
   </data>
   <data name="Crypto.KeybagLocationInvalid" xml:space="preserve">
     <value>keybag location invalid</value>
@@ -1137,6 +1149,12 @@
   <data name="Fs.MountFailed" xml:space="preserve">
     <value>drive could not be mounted (NTSTATUS 0x{0:X8}); the letter may be in use</value>
   </data>
+  <data name="Fs.StreamNotKept" xml:space="preserve">
+    <value>Alternate data stream not kept: "{0}" ({1} bytes; at most {2} bytes are kept per stream). The file itself was written; Windows was told the stream was written so the copy does not stop.</value>
+  </data>
+  <data name="Fs.RecycleBinUnavailable" xml:space="preserve">
+    <value>Recycle Bin unavailable: registering the drive with the Mount Manager failed (NTSTATUS 0x{0:X8}; 0xC0000022 = administrator needed); deletions are permanent on this drive</value>
+  </data>
   <data name="Fs.RootDirectory" xml:space="preserve">
     <value>root directory</value>
   </data>
@@ -1425,9 +1443,6 @@
   <data name="SmWriter.BlockOutsideIp" xml:space="preserve">
     <value>block {0} is outside the internal pool</value>
   </data>
-  <data name="SmWriter.CibUnsupported" xml:space="preserve">
-    <value>CIB address blocks (very large disk) not supported yet</value>
-  </data>
   <data name="SmWriter.FreeQueueFutureTx" xml:space="preserve">
     <value>free queue holds a record from a future transaction</value>
   </data>
@@ -1467,11 +1482,8 @@
   <data name="Stats.Line" xml:space="preserve">
     <value>{0,-22} {1,9:N0} calls  {2,10:N1} ms total  {3,8:N1} µs/call{4}</value>
   </data>
-  <data name="VolWriter.ClonedReadOnly" xml:space="preserve">
-    <value>A file cloned on the Mac cannot be modified in this version; copy the file and edit the copy</value>
-  </data>
   <data name="VolWriter.CompressedReadOnly" xml:space="preserve">
-    <value>Files compressed by macOS cannot be modified in this version; copy the file and edit the copy</value>
+    <value>This file was compressed by macOS with a method this version cannot unpack (LZBITMAP, deduplication), is larger than 4 GiB unpacked, or its compression is damaged; copy the file and edit the copy</value>
   </data>
   <data name="VolWriter.DirectoryId" xml:space="preserve">
     <value>directory {0}</value>
@@ -1532,6 +1544,9 @@
   </data>
   <data name="VolWriter.PerFileKeys" xml:space="preserve">
     <value>cannot write to an encrypted volume with per-file keys</value>
+  </data>
+  <data name="VolWriter.UnpackShort" xml:space="preserve">
+    <value>compressed content ended early at byte {0} while unpacking</value>
   </data>
   <data name="VolWriter.PhysExtentMissing" xml:space="preserve">
     <value>physical extent record missing for block {0}+{1}</value>
@@ -1694,5 +1709,14 @@
   </data>
   <data name="Er.Unreadable" xml:space="preserve">
     <value>encryption rolling state object {0} cannot be read</value>
+  </data>
+  <data name="VolWriter.XattrNameInvalid" xml:space="preserve">
+    <value>extended attribute name cannot be written from Windows: "{0}"</value>
+  </data>
+  <data name="VolWriter.XattrTooLarge" xml:space="preserve">
+    <value>extended attribute "{0}" is too large (at most {1} bytes)</value>
+  </data>
+  <data name="VolWriter.XattrStreamReadOnly" xml:space="preserve">
+    <value>extended attribute "{0}" is stored in a data stream and cannot be changed in this version</value>
   </data>
 </root>

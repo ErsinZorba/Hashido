@@ -17,12 +17,18 @@ namespace Apfs.Windows.Ipc;
 /// <param name="Uuid">Şifreli birimin APFS UUID'si (kilitliyken de bilinir; tepsi kayıtlı parolayı buna bağlar). Şifresiz birimde ve
 /// eski hizmette null.</param>
 public sealed record VolumeStatus(int Index, string Name, string State, string? MountPoint, string? Hint, string? Message, bool Writable = false,
-    int Container = 0, string? WriteBlockReason = null, string? Uuid = null)
+    int Container = 0, string? WriteBlockReason = null, string? Uuid = null, string? VolumeGuid = null)
 {
     public const string Mounted = "bağlı";
     public const string NeedsPassword = "parola-gerekli";
     public const string Failed = "hata";
     public const string Hidden = "gizli";
+
+    /// <summary>
+    /// 1.9.4: Mac'in kendi güvenlik çipiyle şifrelenmiş birim (anahtarı diskte değil); parola sorulmaz, kilidi açılamaz.
+    /// <see cref="Message"/> kullanıcı metnini taşır: bu durumu tanımayan eski tepsi onu sorunlu satır + Ayrıntı olarak gösterir.
+    /// </summary>
+    public const string HardwareEncrypted = "cipli-sifreli";
 }
 
 /// <param name="Writable">Diskin en az bir bölümü yazmaya açık.</param>
@@ -33,7 +39,10 @@ public sealed record DiskStatus(string Id, string Device, string Description, Li
 /// <summary>Kullanıcıya gösterilecek bildirim. Parola veya dosya içeriği asla içermez.</summary>
 /// <param name="Requested">Kullanıcının istediği işin sonucu (Güvenle çıkar, yazmaya aç/kapat; 1.8.0): tepsi "yalnız önemli
 /// bildirimler"de de gösterir. Eski hizmette yok → false.</param>
-public sealed record Notice(long Id, string Level, string Text, DateTime Time, bool Requested = false);
+/// <param name="InPlace">Sonuç isteyen pencerede de görünür (yazmaya aç/kapat: birim satırı değişir; 1.9.4): tepsi penceresi öndeyken
+/// bildirim gösterilmez (kullanıcı 2026-12-09). Güvenle çıkar'da VERİLMEZ ("Kabloyu şimdi çekebilirsiniz" her zaman). Eski hizmette
+/// yok → false (bildirim her zaman).</param>
+public sealed record Notice(long Id, string Level, string Text, DateTime Time, bool Requested = false, bool InPlace = false);
 
 /// <param name="Instance">Hizmet sürecinin bu çalışmaya özgü kimliği (1.8.2): hizmet yeniden başlayınca bildirim kimlikleri
 /// 1'den başlar; değiştiğini gören tepsi bildirim imlecini sıfırlar (yoksa yeni hizmetin ilk "bağlandı" balonları kayboluyordu).
@@ -55,7 +64,7 @@ public sealed record ReportsResponse(List<QueuedReport>? Reports, bool More = fa
 /// <summary>
 /// Tepsiden hizmete istek. "status" (since: son görülen bildirim), "unlock" (disk, birim, parola), "rescan",
 /// "eject" (disk; force: açık dosya olsa da çıkar), "set-writable" (disk, container; enable: yazmayı aç/kapat; force: açık dosya
-/// olsa da). Container: APFS bölüm sırası ("unlock" ve "set-writable"; eski istemcide 0 = ilk bölüm).
+/// olsa da; recycleBin: açarken silinenler Windows'un Geri Dönüşüm Kutusu'na — 1.9.4, eski tepside yok = doğrudan silme). Container: APFS bölüm sırası ("unlock" ve "set-writable"; eski istemcide 0 = ilk bölüm).
 /// Lang: tepsinin arayüz dili (ör. "de"); hizmet bu isteğin yanıtını (ve o sırada ürettiği metinleri) bu dilde üretir; istek etkin
 /// konsol oturumundan geliyorsa hizmetin varsayılan dili de olur (1.8.2). Yoksa varsayılan dil.
 /// Raporlama (1.4.0): "reports-pull" (ReportAfter: bu kimlikten sonrakiler), "reports-ack" (ReportAfter: bu kimlik dahil
@@ -66,7 +75,7 @@ public sealed record ReportsResponse(List<QueuedReport>? Reports, bool More = fa
 /// tek tepsi çeker. Eski tepside yok → kiraya bakılmaz (önceki davranış).
 /// </summary>
 public sealed record Request(string Op, long Since = 0, string? Disk = null, int Volume = 0, string? Password = null, bool Force = false, bool Enable = false,
-    int Container = 0, string? Lang = null, long ReportAfter = 0, string? Culture = null, string? ReportLease = null);
+    int Container = 0, string? Lang = null, long ReportAfter = 0, string? Culture = null, string? ReportLease = null, bool RecycleBin = false);
 
 /// <summary>
 /// Adlandırılmış kanal: her bağlantıda tek satır JSON istek, tek satır JSON yanıt. Erişim listesi yalnızca SYSTEM, Yöneticiler ve

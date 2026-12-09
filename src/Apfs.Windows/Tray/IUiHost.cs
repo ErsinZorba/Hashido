@@ -52,4 +52,10 @@ public interface IUiHost
 
     /// <summary>Balon (gönderen "Hashido"; tıklayınca ana pencere). Hizmet bildirimleri 5 sn.</summary>
     void Notify(string text, NoticeLevel level);
+
+    /// <summary>
+    /// Önde (etkin) pencere bu tepsinin mi (ana pencere, panel, kutu, parola penceresi; 1.9.4). Öndeyken kullanıcının işinin pencerede
+    /// zaten görünen sonucu bildirim olarak yinelenmez (Teams/Outlook gibi; kullanıcı 2026-12-09). Bilinmiyorsa false (bildirim gösterilir).
+    /// </summary>
+    bool IsForeground => false;
 }

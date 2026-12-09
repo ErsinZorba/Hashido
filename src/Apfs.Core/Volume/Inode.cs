@@ -50,6 +50,13 @@ public sealed class Inode
     public bool IsCompressed => (BsdFlags & BsdFlagCompressed) != 0;
     public bool IsHidden => (BsdFlags & BsdFlagHidden) != 0;
 
+    /// <summary>
+    /// Windows'tan konmuş DOS nitelikleri (<see cref="WindowsStreams.StoredMask"/> bitleri; 1.9.4): okuyucu inode'la aynı inişte
+    /// <see cref="WindowsStreams.AttributesXattr"/> xattr'ından okur (<see cref="ApfsVolume.TryGetInode"/>). Başka yoldan
+    /// ayrıştırılan inode'da 0.
+    /// </summary>
+    public uint WindowsAttributes { get; internal set; }
+
     internal static Inode Parse(ulong id, byte[] v)
     {
         if (v.Length < 92) throw ApfsException.Corrupt(CoreText.T("Volume.InodeRecordShort", id));

@@ -135,6 +135,7 @@ public static partial class FullCheck
         if (sm.Tier2.BlockCount != 0) r.Error(CoreText.T("Check.SpacemanTier2"));
         CheckChunkGeometry(sm, chunks, r);
         CheckSpacemanLayout(sm, r);
+        CheckCibAddressBlocks(reader, sm, r);
 
         var used = new BlockSet(sb.BlockCount);
         var ipUsed = new BlockSet(sm.IpBlockCount);
@@ -292,6 +293,32 @@ public static partial class FullCheck
             blocks += ch.BlockCount;
         }
         if (!bad && blocks != dev.BlockCount) r.Error(CoreText.T("Check.SmChunkBlocks", blocks, dev.BlockCount));
+    }
+
+    /// <summary>
+    /// CIB adres blokları (1.9.4, surum194Plan P6; apfsck spaceman.c parse_cib_addr_block): alt tür yok, xid alan yöneticisininkini
+    /// aşmaz ve içindeki CIB'lerin en yenisine EŞİT (CAB ancak bir CIB'i değişince değişir), sonuncusu dışında her CAB dolu. Yazıcı
+    /// CAB'ı kopyala-yaz ile yeniden yazar; bu kurallar onun çıktısını commit başına denetler. Yalnız CAB'lı (~7,8 TiB üstü)
+    /// kapsayıcıda koşar; dizin ve CIB sırası <see cref="Spaceman.MainCibAddresses"/>'ta denetlendi.
+    /// </summary>
+    private static void CheckCibAddressBlocks(ObjectReader reader, Spaceman sm, CheckReport r)
+    {
+        var dev = sm.Main;
+        for (uint k = 0; k < dev.CabCount; k++)
+        {
+            ulong addr = sm.ArrayU64(dev.AddrOffset, k);
+            var cab = reader.ReadObject(addr, ApfsConstants.TypeSpacemanCab);
+            ulong xid = Bin.U64(cab, 16);
+            uint subtype = Bin.U32(cab, 28), n = Bin.U32(cab, 36);
+            if (subtype != 0) r.Error(CoreText.T("Check.SmCabSubtype", k, subtype));
+            if (xid > sm.Xid) r.Error(CoreText.T("Check.SmCabXidFuture", k, xid, sm.Xid));
+            if (n == 0 || n > sm.CibsPerCab || (k < dev.CabCount - 1 && n != sm.CibsPerCab))
+            { r.Error(CoreText.T("Check.SmCabCibs", k, n)); continue; }
+            ulong maxCib = 0;
+            for (uint i = 0; i < n; i++)
+                maxCib = Math.Max(maxCib, Bin.U64(reader.ReadObject(Bin.U64(cab, (int)(40 + i * 8)), ApfsConstants.TypeSpacemanCib), 16));
+            if (xid != maxCib) r.Error(CoreText.T("Check.SmCabXid", k, xid, maxCib));
+        }
     }
 
     /// <summary>

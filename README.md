@@ -27,7 +27,7 @@ Plug the disk in and within a few seconds it shows up in File Explorer with a dr
 | 10 interface languages | English, Türkçe, Deutsch, Français, Español, Português (Brasil), Italiano, 日本語, 简体中文, 한국어 |
 
 ## Installation
-Run `Hashido-Setup-1.9.3.exe` and follow the wizard (Next › Install › Finish). Windows 10/11 (64-bit) is all you need;
+Run `Hashido-Setup-1.9.4.exe` and follow the wizard (Next › Install › Finish). Windows 10/11 (64-bit) is all you need;
 nothing else has to be installed: .NET comes with the program, and if the [WinFsp](https://winfsp.dev) driver is missing the wizard
 installs it too. After installation, **Hashido** is in the Start menu and the tray icon starts automatically at every sign-in.
 
@@ -64,6 +64,8 @@ are deleted too; your language, appearance, notification and update settings are
   the Mac), it is not deleted and not tried again while the disk stays connected; you are asked for the password, and ticking
   **Remember on this computer** with the new one replaces it. A saved password never allows writing.
   **Settings › Remembered passwords › Forget** deletes it. Without it, the password is asked again after a restart.
+  A volume encrypted by its Mac's own security chip (the internal disk of a Mac with T2 or Apple silicon) cannot be opened, because
+  its key is not on the disk: no password is asked, and its row says why (1.9.4).
 - **Updates:** when a new version is released, the program downloads it and installs it while no Mac disk is attached; Windows
   asks for your permission once. If a disk is attached, you are told once per version that it is ready. The link at the bottom
   of the main window and Settings › Updates ("Check now", then "Install") also offer it: the update is downloaded first, then
@@ -118,12 +120,19 @@ read-only again.
   by hardware (T2/Apple Silicon) or with per-file keys, disks with snapshots (e.g. Time Machine), macOS system/backup volumes, Fusion
   Drive, volumes with a quota (and, in a partition with several volumes, a reserved size), and disks whose internal structure shows
   an inconsistency. One such volume keeps its whole partition read-only.
-- Files whose content cannot be changed in this version: files created with "Duplicate" on the Mac (clones) and files macOS stores
-  compressed (mostly application and system files; not documents and photos copied with Finder). They can be opened, copied,
-  deleted and moved; when you try to save over them, Windows says "access denied" (edit a copy).
-- Files deleted in File Explorer do not go to the Recycle Bin; Windows asks "permanently delete?" (as on a USB stick).
+- Files created with "Duplicate" on the Mac (clones) and files macOS stores compressed (mostly application and system files) can
+  be edited since 1.9.4: on the first change a clone gets its own copy (the other copy stays as it was), and a compressed file is
+  stored uncompressed from then on. A file compressed with an unsupported method, or larger than 4 GiB uncompressed, stays
+  read-only: when you try to save over it, Windows says "access denied" (edit a copy).
+- Files deleted in File Explorer go to the Windows Recycle Bin (1.9.4), which keeps them in a hidden folder on the disk. You can
+  turn this off in **Settings › Writable disks**; then deleting is permanent and Windows asks "permanently delete?" (as on a USB
+  stick). A file larger than the Recycle Bin's size is deleted permanently, as on any drive.
 - Files created from Windows have an "unknown" owner on the Mac (every user can open them); files are 0644, folders 0755.
-  Windows access lists (ACLs) and alternate data streams are not stored.
+  Small alternate data streams (up to 3,804 bytes, such as the "downloaded from the internet" mark `Zone.Identifier`) and the
+  read-only and system attributes are stored as extended attributes (1.9.4); on the Mac they are ordinary extended attributes.
+  Windows access lists (ACLs), the archive attribute and larger streams are not stored: a file with a larger stream is still
+  copied, without that stream. On a read-only drive, extended attributes of Mac apps (such as `com.dropbox.attrs`) are not shown
+  as streams.
 
 ## Ejecting a disk
 Click **Safely eject** next to the disk's name in the main window (in the tray panel: the eject icon). The volumes are unmounted, Windows ejects the disk and
@@ -173,6 +182,9 @@ After installation the tool is not added to PATH; run it with its full path: `& 
 ## File names
 - All Unicode names are supported. The Mac storing names in a different Unicode form (NFD) is not a problem.
 - On case-insensitive Mac volumes (the default) behaviour is the same as on Windows. Turkish "ı" and "i" are different letters, as on the Mac.
+- On a case-sensitive Mac volume two names that differ only in case (`Report.txt`, `report.txt`) cannot both exist on Windows:
+  one keeps its name, the other is shown with `~2` added (`report~2.txt`) and is read-only on a writable drive; the names on the
+  Mac do not change. On a writable drive, creating `report.txt` next to `Report.txt` is refused, as on Windows.
 - Characters valid on the Mac but forbidden on Windows (`: * ? " < > | \`, trailing dot and space) are mapped to special characters
   with the standard mapping (SFM) used by Windows and macOS file sharing. They appear in File Explorer, open and can be copied.
 - Names reserved by Windows are ordinary file names on the Mac: `NUL` on every Windows, and on older versions also `CON`, `AUX`,

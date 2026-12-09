@@ -19,6 +19,9 @@ namespace Apfs.Write;
 /// yazılır (önce bütün yeni yuvalar alınır, sonra eskiler listenin sonuna eklenir; değişen bloğun xid'i güncellenir). Eski yuva
 /// ancak liste ~14 commit boyunca dönünce yeniden kullanılır → bir önceki checkpoint'in bitmap'i bu commit'te ezilmez (1.9.2;
 /// 1.9.1'e dek n &gt; 1 reddediliyordu).</item>
+/// <item>CIB adres bloklu (CAB, ~7,8 TiB üstü) kapsayıcıda CIB adresleri alan yöneticisinde değil CAB'larda durur: değişen CIB'in
+/// CAB'ı da iç havuzda yeni kopyaya yazılır (xid = commit, içindeki en yeni CIB'inki), alan yöneticisi dizisine CAB'ın adresi girer
+/// (1.9.4, surum194Plan P6; 1.9.3'e dek CAB'lı kapsayıcı reddediliyordu).</item>
 /// </list>
 /// </summary>
 internal sealed class SpacemanWriter
@@ -34,6 +37,8 @@ internal sealed class SpacemanWriter
     private readonly Dictionary<int, byte[]> _bitmaps = [];       // parça indeksi → bitmap (yüklenmiş)
     private readonly HashSet<int> _dirtyChunks = [];
     private readonly List<ulong> _cibAddrs;
+    private readonly List<ulong> _cabAddrs = [];   // CAB yoksa boş: CIB adresleri doğrudan alan yöneticisi dizisinde
+    private readonly uint _cibsPerCab;
     private readonly byte[] _ipBitmap;
     private readonly ulong _ipBase, _ipBlockCount;
 
@@ -57,7 +62,6 @@ internal sealed class SpacemanWriter
         _bs = reader.BlockSize;
         var sm = Spaceman.Read(reader, sb, cp);
         if (sm.Tier2.BlockCount != 0) throw new ApfsException(ApfsErrorCode.Unsupported, CoreText.T("SmWriter.FusionSpaceman"));
-        if (sm.Main.CabCount != 0) throw new ApfsException(ApfsErrorCode.Unsupported, CoreText.T("SmWriter.CibUnsupported"));
         Mapping = sm.Mapping;
         _raw = (byte[])sm.Raw.Clone();
         _blockCount = sm.Main.BlockCount;
@@ -65,6 +69,11 @@ internal sealed class SpacemanWriter
         _chunksPerCib = sm.ChunksPerCib;
         _chunks = [.. sm.MainChunks()];
         _cibAddrs = [.. sm.MainCibAddresses()];
+        _cibsPerCab = sm.CibsPerCab;
+        for (uint k = 0; k < sm.Main.CabCount; k++) _cabAddrs.Add(sm.ArrayU64(sm.Main.AddrOffset, k));
+        // CIB'den CAB'ı bölerek bulur (FullCheck geometriyi denetler; bozuk disk burada bölme hatası vermesin)
+        if (_cabAddrs.Count > 0 && (_cibsPerCab == 0 || (ulong)_cibAddrs.Count > (ulong)_cabAddrs.Count * _cibsPerCab))
+            throw ApfsException.Corrupt(CoreText.T("Check.SmDeviceCount", "CAB", sm.Main.CabCount));
         _ipBitmap = sm.ReadIpBitmap();
         _ipBase = sm.IpBase;
         _ipBlockCount = sm.IpBlockCount;
@@ -399,6 +408,12 @@ internal sealed class SpacemanWriter
     /// </summary>
     internal uint IpSearchStartForTest { get; set; }
 
+    /// <summary>
+    /// Testler: ana aygıt ayırmasının aramaya başlayacağı parça (sonraki ayırma onu ipucu yapar). CAB'lı kapsayıcıda son CAB'ın
+    /// parçalarına yöneltilince o CAB da değişir (doğal iş yükü en küçük adresten doldurur).
+    /// </summary>
+    internal int ChunkSearchStartForTest { set => _searchHint = value; }
+
     /// <summary>İç havuz bitmap'inin blok sayısı (n) ve bir bloğun kapsadığı bit sayısı (testler).</summary>
     internal (int Blocks, uint BitsPerBlock) IpBitmapShapeForTest => (_ipBitmap.Length / (int)_bs, _bs * 8);
 
@@ -437,15 +452,27 @@ internal sealed class SpacemanWriter
         }
         _dirtyChunks.Clear();
 
-        // 2) CIB'ler: yeni iç havuz bloğuna
+        // 2) CIB'ler: yeni iç havuz bloğuna; adresleri alan yöneticisi dizisine ya da (CAB'lı kapsayıcıda) CAB'larına
         uint addrOffset = Bin.U32(_raw, 48 + 32);
+        var dirtyCabs = new SortedSet<int>();
         foreach (int ci in dirtyCibs)
         {
             ulong newCib = AllocateIp();
             FreeIp(_cibAddrs[ci]);
             _cibAddrs[ci] = newCib;
             writes.Add((newCib, BuildCib(ci, newCib, xid)));
-            BinaryPrimitives.WriteUInt64LittleEndian(_raw.AsSpan((int)(addrOffset + ci * 8)), newCib);
+            if (_cabAddrs.Count == 0) BinaryPrimitives.WriteUInt64LittleEndian(_raw.AsSpan((int)(addrOffset + ci * 8)), newCib);
+            else dirtyCabs.Add((int)(ci / _cibsPerCab));
+        }
+
+        // 2b) CAB'lar: değişen CIB'i olan her CAB yeni iç havuz bloğuna (eskisi karantinaya); adresi alan yöneticisi dizisine
+        foreach (int k in dirtyCabs)
+        {
+            ulong newCab = AllocateIp();
+            FreeIp(_cabAddrs[k]);
+            _cabAddrs[k] = newCab;
+            writes.Add((newCab, BuildCab(k, newCab, xid)));
+            BinaryPrimitives.WriteUInt64LittleEndian(_raw.AsSpan((int)(addrOffset + k * 8)), newCab);
         }
 
         // 3) İç havuz karantinası (eski bitmap/CIB kopyaları) boşa çıkar; ayırmalardan SONRA (aynı commit'te yeniden verilmesin)
@@ -502,6 +529,22 @@ internal sealed class SpacemanWriter
             BinaryPrimitives.WriteUInt32LittleEndian(b.AsSpan(o + 20), ch.FreeCount);
             BinaryPrimitives.WriteUInt64LittleEndian(b.AsSpan(o + 24), ch.BitmapAddr);
         }
+        BinaryPrimitives.WriteUInt64LittleEndian(b, Fletcher64.Compute(b));
+        return b;
+    }
+
+    /// <summary>CIB adres bloğu: dizini, CIB sayısı (sonuncusu dışında <c>sm_cibs_per_cab</c>) ve CIB adresleri sırayla.</summary>
+    private byte[] BuildCab(int cabIndex, ulong paddr, ulong xid)
+    {
+        int first = (int)(cabIndex * _cibsPerCab);
+        int count = Math.Min((int)_cibsPerCab, _cibAddrs.Count - first);
+        var b = new byte[_bs];
+        BinaryPrimitives.WriteUInt64LittleEndian(b.AsSpan(8), paddr);
+        BinaryPrimitives.WriteUInt64LittleEndian(b.AsSpan(16), xid);
+        BinaryPrimitives.WriteUInt32LittleEndian(b.AsSpan(24), ApfsConstants.ObjPhysical | ApfsConstants.TypeSpacemanCab);
+        BinaryPrimitives.WriteUInt32LittleEndian(b.AsSpan(32), (uint)cabIndex);
+        BinaryPrimitives.WriteUInt32LittleEndian(b.AsSpan(36), (uint)count);
+        for (int i = 0; i < count; i++) BinaryPrimitives.WriteUInt64LittleEndian(b.AsSpan(40 + i * 8), _cibAddrs[first + i]);
         BinaryPrimitives.WriteUInt64LittleEndian(b, Fletcher64.Compute(b));
         return b;
     }

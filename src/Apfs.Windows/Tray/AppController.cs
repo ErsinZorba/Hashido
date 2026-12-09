@@ -129,8 +129,19 @@ public sealed class AppController : IDisposable
             _serviceInstance = s.Instance;
             ServiceDown = false;
             Status = s;
-            if (_lastNotice >= 0) ShowNotices(s.Notices); // ilk açılışta eski bildirimleri gösterme
+            // Kutulu sürücü gidince Gezgin'in o birim için bıraktığı kayıtlar (1.9.4); beklenmedik hata yoklamayı (ve zamanlayıcının
+            // async void'i üzerinden tepsiyi) düşürmesin
+            try { _recycleKeys.Sweep(s); }
+            catch (Exception e) when (e is not OutOfMemoryException) { }
+            // İlk yanıtta hizmetin bütün kuyruğu gelir: yalnız tepsi kapalıyken kaçırılanlar gösterilir (1.9.4; önceden hiçbiri —
+            // hızlı başlatma/hazırda bekletmeden dönüşte oturum açılmadan gelen "salt okunur bağlandı" uyarısı kayboluyordu)
+            ShowNotices(_lastNotice >= 0 ? s.Notices : MissedNotices(s, _services.LoadNoticeCursor(), _time.GetUtcNow()));
             _lastNotice = s.LastNoticeId;
+            if (s.Instance is { } instance && _savedCursor != (instance, s.LastNoticeId))
+            {
+                _services.SaveNoticeCursor(new NoticeCursor(instance, s.LastNoticeId));
+                _savedCursor = (instance, s.LastNoticeId);
+            }
             RaiseIfChanged();
             asked = s;
         }
@@ -148,6 +159,34 @@ public sealed class AppController : IDisposable
         // Parola/Hello penceresi açıkken yoklama sürer (1.9.0): durum tazelenir, yeni bildirimler balona çıkar. Aynı birime ikinci
         // pencere açılmaz (_asked, _unlocking).
         if (asked is not null) await AskPasswordsAsync(asked, switchingAtStart);
+    }
+
+    private readonly RecycleVolumeKeys _recycleKeys = new();
+
+    /// <summary>Son saklanan imleç (her yoklamada kayda yazılmasın diye).</summary>
+    private (string, long)? _savedCursor;
+
+    /// <summary>Tepsi kapalıyken gelen bildirimlerden açılışta gösterilenlerin yaşı en çok bu (oturum açmayı bekleyen uyanış bildirimi gibi).</summary>
+    public static readonly TimeSpan MissedNoticeWindow = TimeSpan.FromMinutes(30);
+
+    /// <summary>
+    /// Açılıştaki ilk yanıtta gösterilecek bildirimler (1.9.4): aynı hizmet çalışmasında tepsinin son gördüğünden sonrakiler, başka
+    /// çalışmada (ya da kayıt yoksa) hepsi — ikisinde de yalnız son <see cref="MissedNoticeWindow"/> içindekiler (günler sonra açılan
+    /// tepsi eski haberleri yığmasın). Gösterilen bir daha gösterilmez (imleç saklanır). Çalışma kimliği olmayan eski hizmette hiçbiri.
+    /// Kullanıcının istediği işin sonucu (<see cref="Notice.Requested"/>: "Kabloyu şimdi çekebilirsiniz"…) yinelenmez: isteyen tepsi
+    /// onu o anda gösterdi; dakikalar sonra başka oturumda ya da yeniden açılan tepside, disk yeniden takılmışken yanıltırdı.
+    /// Yalnız uyarı ve hatalar (kullanıcı 2026-12-09): "E: bağlandı" gibi bilgi bildirimleri açılışta gösterilmez — disk takılıyken
+    /// bilgisayar her açıldığında oturum açılınca "bağlandı" geliyordu (Windows da açılışta takılı diske bildirim göstermez).
+    /// </summary>
+    public static List<Notice> MissedNotices(StatusResponse s, NoticeCursor? cursor, DateTimeOffset now)
+    {
+        if (s.Instance is null) return [];
+        long after = cursor is { } c && c.Instance == s.Instance ? c.LastId : 0;
+        var since = now - MissedNoticeWindow;
+        return [.. s.Notices.Where(n => n.Id > after && !n.Requested && (n.Level is "uyarı" or "hata") && At(n.Time) >= since)];
+
+        // hizmetin saati: JSON'dan yerel ya da UTC gelir; türsüz değer yerel sayılır
+        static DateTimeOffset At(DateTime t) => new(t.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(t, DateTimeKind.Local) : t);
     }
 
     /// <summary>Son başarılı yoklamadaki hizmet çalışmasının kimliği (eski hizmette null).</summary>
@@ -243,14 +282,20 @@ public sealed class AppController : IDisposable
     {
         if (QuietNotices) return; // açılıştaki güncelleme diskleri çıkarıyor (1.9.2): "kabloyu çekebilirsiniz" balonları çıkmasın
         var mode = _services.NotificationMode;
-        var shown = notices.Where(n => TrayModel.ShowsNotice(mode, NoticeLevelOf([n]), n.Requested)).ToList();
+        // Yazmaya aç/kapat sonucu birim satırında görünüyor: tepsi penceresi öndeyse bildirim yinelemez (1.9.4, kullanıcı 2026-12-09)
+        bool foreground = notices.Any(n => n.InPlace) && _ui.IsForeground;
+        var shown = notices.Where(n => !(n.InPlace && foreground) && TrayModel.ShowsNotice(mode, NoticeLevelOf([n]), n.Requested)).ToList();
         if (shown.Count == 0) return;
         _ui.Notify(NoticeText(shown), NoticeLevelOf(shown));
     }
 
-    /// <summary>Tepsinin kendi balonu (kilit açma sonucu), Ayarlar › Bildirimler'e göre.</summary>
-    private void Notify(string text, NoticeLevel level, bool requested)
+    /// <summary>
+    /// Tepsinin kendi balonu (kilit açma sonucu), Ayarlar › Bildirimler'e göre. <paramref name="inPlace"/>: sonuç birim satırında
+    /// görünüyor → tepsi penceresi öndeyse gösterilmez (yalnız bilgi; uyarı her zaman; 1.9.4, kullanıcı 2026-12-09).
+    /// </summary>
+    private void Notify(string text, NoticeLevel level, bool requested, bool inPlace = false)
     {
+        if (inPlace && level == NoticeLevel.Info && _ui.IsForeground) return;
         if (TrayModel.ShowsNotice(_services.NotificationMode, level, requested)) _ui.Notify(text, level);
     }
 
@@ -377,7 +422,7 @@ public sealed class AppController : IDisposable
                         case SavedAttemptOutcome.Unlocked:
                             _services.Log(WinText.T("Password.SavedUnlocked", v.Name));
                             RenameIfNeeded(v, password); // Mac'te yeniden adlandırılmışsa Ayarlar listesi yeni adı göstersin
-                            Notify(r!.Message, NoticeLevel.Info, requested: approved); // Hello'suz kendiliğinden açılış "önemli" değil
+                            Notify(r!.Message, NoticeLevel.Info, requested: approved, inPlace: approved); // Hello'suz kendiliğinden açılış "önemli" değil; takınca "bağlandı" gibi pencere öndeyken de
                             await PollAsync();
                             continue;
                         case SavedAttemptOutcome.WrongAndAsk:
@@ -424,7 +469,7 @@ public sealed class AppController : IDisposable
                     case RememberStore.Delete: ForgetSaved(v); break;
                 }
                 // parola penceresi: kullanıcının işi; "hatırla" kasaya yazılamadıysa aynı balonda tek satırla söylenir (1.9.0)
-                if (remembered) Notify(r.Message, NoticeLevel.Info, requested: true);
+                if (remembered) Notify(r.Message, NoticeLevel.Info, requested: true, inPlace: true);
                 else Notify(r.Message + "\n" + WinText.U("Password.NotRemembered"), NoticeLevel.Warning, requested: true);
                 await PollAsync();
                 return;
@@ -640,7 +685,7 @@ public sealed class AppController : IDisposable
     /// <param name="owner">Kutuların sahibi (düğmenin penceresi); null = sahipsiz.</param>
     public async Task SetWritableAsync(DiskStatus d, int container, string label, bool enable, object? owner)
     {
-        if (enable && !await ConfirmAsync(owner, WinText.U("Write.ConfirmHeading"), WinText.U("Write.ConfirmText", label), WinText.U("Action.AllowWriting"), ConfirmTone.Caution)) return;
+        if (enable && !await ConfirmAsync(owner, WinText.U("Write.ConfirmHeading"), TrayModel.WriteConfirmText(label, UserSettings.RecycleBin), WinText.U("Action.AllowWriting"), ConfirmTone.Caution)) return;
         string key = $"{d.Id}#{container}";
         if (!_switching.Add(key)) return;
         RaiseIfChanged();
@@ -666,7 +711,7 @@ public sealed class AppController : IDisposable
     private async Task<UnlockResponse?> SendSetWritableAsync(string disk, int container, bool enable, bool force)
     {
         // Kapı tam denetim yapar; büyük diskte birkaç saniye sürebilir
-        var (reached, r) = await RequestAsync<UnlockResponse>(new Request("set-writable", Disk: disk, Enable: enable, Force: force, Container: container), TimeSpan.FromMinutes(5));
+        var (reached, r) = await RequestAsync<UnlockResponse>(new Request("set-writable", Disk: disk, Enable: enable, Force: force, Container: container, RecycleBin: UserSettings.RecycleBin), TimeSpan.FromMinutes(5));
         return reached ? r : new UnlockResponse(false, WinText.U("Error.ServiceUnreachable"));
     }
 
@@ -759,7 +804,10 @@ public sealed class AppController : IDisposable
 
     /// <summary>"Ayrıntı": başlık birim adı, metin birimin iletisi (yoksa "bilinmeyen hata"), uyarı ikonu.</summary>
     public Task ShowDetailsAsync(object? owner, VolumeStatus v) =>
-        InformAsync(owner, v.Name, v.Message ?? WinText.U("Error.Unknown"), InformIcon.Warning);
+        // Çipli şifre sorun değil (bilgi simgesi); metin tepsinin dilinde (hizmetin Message'ı takış anının dilinde, eski tepsi için)
+        v.State == VolumeStatus.HardwareEncrypted
+            ? InformAsync(owner, v.Name, WinText.U("Volume.HardwareEncrypted"), InformIcon.Info)
+            : InformAsync(owner, v.Name, v.Message ?? WinText.U("Error.Unknown"), InformIcon.Warning);
 
     private bool _disposed;
 

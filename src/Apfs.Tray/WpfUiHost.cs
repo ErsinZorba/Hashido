@@ -29,4 +29,13 @@ internal sealed class WpfUiHost(Action<string, NoticeLevel>? notify = null) : IU
     }
 
     public void Notify(string text, NoticeLevel level) => notify?.Invoke(text, level);
+
+    public bool IsForeground
+    {
+        get
+        {
+            IntPtr fg = Native.GetForegroundWindow(); // kilit ekranında ya da masaüstü değişirken sıfır: bildirim gösterilir
+            return fg != IntPtr.Zero && Native.GetWindowThreadProcessId(fg, out uint pid) != 0 && pid == (uint)Environment.ProcessId;
+        }
+    }
 }

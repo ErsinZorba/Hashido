@@ -52,6 +52,10 @@ internal static class Program
             return;
         }
 
+        // Bildirimlerin adı ve simgesi (1.9.4): yalnız kurulu tepsi kaydeder (geliştirme örneği kurulu simgenin yolunu bozmasın).
+        // Pencerelere kimlik koyulmaz: eski sürümde görev çubuğuna sabitlenmiş Hashido aynı düğmede kalsın.
+        if (!dev) WindowsToast.RegisterIdentity(AppContext.BaseDirectory);
+
         // Oturum başına tek örnek
         using var mutex = new Mutex(initiallyOwned: true, @"Local\APFSforWindows.Tray" + suffix, out bool first);
         using var showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\APFSforWindows.Tray.Show" + suffix);

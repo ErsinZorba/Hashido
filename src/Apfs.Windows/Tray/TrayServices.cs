@@ -27,6 +27,8 @@ public sealed class PipeChannel : ITrayChannel
 /// <param name="Notifications">Hangi balonlar gösterilir (Ayarlar › Bildirimler); null = kayıtlı seçim (<see cref="UserSettings.Notifications"/>).</param>
 /// <param name="SessionActive">Tepsinin Windows oturumu etkin mi; null = gerçek sorgu (<see cref="SessionState.IsActive"/>).</param>
 /// <param name="DriveShadowed">Harf bu oturumda başka bir aygıta (ağ, subst) bağlı mı; null = gerçek sorgu (<see cref="DriveMapping.IsShadowed"/>).</param>
+/// <param name="ReadNoticeCursor">Tepsinin gördüğü son bildirim (1.9.4); null = kayıtlı değer (<see cref="UserSettings.NoticeCursor"/>).</param>
+/// <param name="WriteNoticeCursor">Onu saklar; null = kayda (HKCU).</param>
 public sealed record TrayServices(
     ITrayChannel Channel,
     CredentialStore Credentials,
@@ -36,8 +38,20 @@ public sealed record TrayServices(
     Func<string, DriveSpace?> ReadSpace,
     Func<NotificationMode>? Notifications = null,
     Func<bool>? SessionActive = null,
-    Func<string, bool>? DriveShadowed = null)
+    Func<string, bool>? DriveShadowed = null,
+    Func<NoticeCursor?>? ReadNoticeCursor = null,
+    Action<NoticeCursor>? WriteNoticeCursor = null)
 {
+    /// <summary>Tepsinin gördüğü son bildirim (açılışta bir kez okunur).</summary>
+    public NoticeCursor? LoadNoticeCursor() => ReadNoticeCursor is { } read ? read() : UserSettings.NoticeCursor;
+
+    /// <summary>Yazılamazsa sessizce geçer: sonraki açılışta yalnız son dakikaların bildirimleri gösterilir.</summary>
+    public void SaveNoticeCursor(NoticeCursor cursor)
+    {
+        if (WriteNoticeCursor is { } write) write(cursor);
+        else UserSettings.NoticeCursor = cursor;
+    }
+
     /// <summary>Harf bu oturumda başka bir aygıta bağlı mı (her "Aç"ta yeniden sorulur); null = <see cref="DriveMapping.IsShadowed"/>.</summary>
     public bool IsDriveShadowed(string mountPoint) => DriveShadowed?.Invoke(mountPoint) ?? DriveMapping.IsShadowed(mountPoint);
 

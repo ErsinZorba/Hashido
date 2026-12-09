@@ -294,9 +294,6 @@
   <data name="Check.LabelBlock0" xml:space="preserve">
     <value>blok 0</value>
   </data>
-  <data name="Check.LabelCab" xml:space="preserve">
-    <value>~7 TB üstü diskin parça bilgisi adres blokları</value>
-  </data>
   <data name="Check.LabelCheckpointMap" xml:space="preserve">
     <value>checkpoint haritası</value>
   </data>
@@ -555,6 +552,18 @@
   <data name="Check.SmChunksPerCib" xml:space="preserve">
     <value>alan yöneticisi: parça bilgisi bloğu başına {0} parça, beklenen {1}</value>
   </data>
+  <data name="Check.SmCabSubtype" xml:space="preserve">
+    <value>alan yöneticisi: CIB adres bloğu {0}: alt tür {1}</value>
+  </data>
+  <data name="Check.SmCabXidFuture" xml:space="preserve">
+    <value>alan yöneticisi: CIB adres bloğu {0}: xid {1}, alan yöneticisinden ({2}) yeni</value>
+  </data>
+  <data name="Check.SmCabXid" xml:space="preserve">
+    <value>alan yöneticisi: CIB adres bloğu {0}: xid {1}, beklenen {2}</value>
+  </data>
+  <data name="Check.SmCabCibs" xml:space="preserve">
+    <value>alan yöneticisi: CIB adres bloğu {0}: {1} parça bilgisi bloğu</value>
+  </data>
   <data name="Check.SmCibChunks" xml:space="preserve">
     <value>alan yöneticisi: parça bilgisi bloğu {0}: {1} parça</value>
   </data>
@@ -812,6 +821,9 @@
   </data>
   <data name="Crypto.KeybagCorrupt" xml:space="preserve">
     <value>anahtar deposu bozuk veya çözülemedi</value>
+  </data>
+  <data name="Crypto.HardwareEncrypted" xml:space="preserve">
+    <value>birim Mac'in kendi güvenlik çipiyle (T2 / Apple çipi) şifrelenmiş; anahtarı diskte değil, bu yüzden Windows'ta kilidi açılamaz</value>
   </data>
   <data name="Crypto.KeybagLocationInvalid" xml:space="preserve">
     <value>anahtar deposunun konumu geçersiz</value>
@@ -1137,6 +1149,12 @@
   <data name="Fs.MountFailed" xml:space="preserve">
     <value>sürücü bağlanamadı (NTSTATUS 0x{0:X8}); harf kullanımda olabilir</value>
   </data>
+  <data name="Fs.StreamNotKept" xml:space="preserve">
+    <value>Ek veri akışı saklanmadı: "{0}" ({1} bayt; akış başına en çok {2} bayt saklanır). Dosyanın kendisi yazıldı; kopyalama durmasın diye Windows'a akış yazıldı denildi.</value>
+  </data>
+  <data name="Fs.RecycleBinUnavailable" xml:space="preserve">
+    <value>Geri Dönüşüm Kutusu kullanılamıyor: sürücünün Bağlama Yöneticisi kaydı olmadı (NTSTATUS 0x{0:X8}; 0xC0000022 = yönetici gerekir); bu sürücüde silme doğrudan</value>
+  </data>
   <data name="Fs.RootDirectory" xml:space="preserve">
     <value>kök klasör</value>
   </data>
@@ -1425,9 +1443,6 @@
   <data name="SmWriter.BlockOutsideIp" xml:space="preserve">
     <value>blok {0} iç havuzun dışında</value>
   </data>
-  <data name="SmWriter.CibUnsupported" xml:space="preserve">
-    <value>CIB adres blokları (çok büyük disk) henüz desteklenmiyor</value>
-  </data>
   <data name="SmWriter.FreeQueueFutureTx" xml:space="preserve">
     <value>boş kuyrukta gelecekteki bir işlemin kaydı</value>
   </data>
@@ -1467,11 +1482,8 @@
   <data name="Stats.Line" xml:space="preserve">
     <value>{0,-22} {1,9:N0} çağrı  {2,10:N1} ms toplam  {3,8:N1} µs/çağrı{4}</value>
   </data>
-  <data name="VolWriter.ClonedReadOnly" xml:space="preserve">
-    <value>Mac'te çoğaltılmış (klon) bir dosya bu sürümde değiştirilemiyor; dosyayı kopyalayıp kopyasını düzenleyin</value>
-  </data>
   <data name="VolWriter.CompressedReadOnly" xml:space="preserve">
-    <value>macOS'un sıkıştırdığı dosyalar bu sürümde değiştirilemiyor; dosyayı kopyalayıp kopyasını düzenleyin</value>
+    <value>Bu dosyayı macOS bu sürümün açamadığı bir yöntemle (LZBITMAP, tekilleştirme) sıkıştırmış, açılmış boyu 4 GiB'tan büyük ya da sıkıştırması bozuk; dosyayı kopyalayıp kopyasını düzenleyin</value>
   </data>
   <data name="VolWriter.DirectoryId" xml:space="preserve">
     <value>klasör {0}</value>
@@ -1532,6 +1544,9 @@
   </data>
   <data name="VolWriter.PerFileKeys" xml:space="preserve">
     <value>dosya başına anahtarlı şifreli birime yazılmaz</value>
+  </data>
+  <data name="VolWriter.UnpackShort" xml:space="preserve">
+    <value>sıkıştırılmış içerik açılırken {0}. baytta erken bitti</value>
   </data>
   <data name="VolWriter.PhysExtentMissing" xml:space="preserve">
     <value>blok {0}+{1} için fiziksel extent kaydı eksik</value>
@@ -1694,5 +1709,14 @@
   </data>
   <data name="Er.Unreadable" xml:space="preserve">
     <value>şifreleme dönüşüm durumu nesnesi {0} okunamıyor</value>
+  </data>
+  <data name="VolWriter.XattrNameInvalid" xml:space="preserve">
+    <value>genişletilmiş öznitelik adı Windows'tan yazılamaz: "{0}"</value>
+  </data>
+  <data name="VolWriter.XattrTooLarge" xml:space="preserve">
+    <value>"{0}" genişletilmiş özniteliği çok büyük (en fazla {1} bayt)</value>
+  </data>
+  <data name="VolWriter.XattrStreamReadOnly" xml:space="preserve">
+    <value>"{0}" genişletilmiş özniteliği bir veri akışında saklanıyor; bu sürümde değiştirilemez</value>
   </data>
 </root>

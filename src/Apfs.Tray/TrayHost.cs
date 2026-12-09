@@ -27,6 +27,9 @@ internal sealed class TrayHost
     private readonly RegisteredWaitHandle? _showWait;
     private readonly DeferredRestart _restart;
     private MainWindow? _main;
+    private readonly Lock _toastGate = new();
+    private Task _toasts = Task.CompletedTask;
+    private readonly ResumeQuiet _resumeQuiet = new();
     private bool _exiting;
 
     /// <summary>
@@ -43,7 +46,8 @@ internal sealed class TrayHost
         var ui = SynchronizationContext.Current!;
         _icon = new TrayIcon(Branding.ProductName);
         // Arayüzden bağımsız mantık (winuiPlan P1): kutular, parola penceresi, Hello sahibi ve balonlar WPF kapısından
-        var host = new WpfUiHost((text, level) => _icon.ShowBalloon(5000, text, level));
+        // Bildirimler Windows toast'u (merkezde kalır; 1.9.4); gönderilemezse eski balon (1.9.3'e dek tek yol)
+        var host = new WpfUiHost((text, level) => Notify(5000, text, level, lasting: false));
         _app = new AppController(host, ui);
         _flyout = new FlyoutWindow(_app, ShowMain);
         _app.Changed += UpdateTooltip;
@@ -71,15 +75,18 @@ internal sealed class TrayHost
         _icon.RightClick += ShowMenu;
         // Her balon tıklanınca ana pencere (1.8.0: "yeni sürüm" balonu da; güncelleme alt bağlantıdan yapılır)
         _icon.BalloonClicked += ShowMain;
+        WindowsToast.Activated += () => _dispatcher.BeginInvoke(ShowMain);
         // Windows teması değişince açık/koyu yeniden başlamadan uygulanır (Ek A R2 ⟳)
         _icon.SettingChanged += () => _dispatcher.BeginInvoke(Look.Refresh);
+        // Uyanıştan hemen sonraki bildirim kilit ekranında görünsün diye bekletilir (1.9.4, ResumeQuiet)
+        _icon.PowerChanged += suspending => { if (suspending) _resumeQuiet.Suspended(); else _resumeQuiet.Resumed(); };
 
         if (options.ShowEvent is { } showEvent)
             _showWait = ThreadPool.RegisterWaitForSingleObject(showEvent, (_, _) => _dispatcher.BeginInvoke(ShowMain), null, Timeout.Infinite, executeOnlyOnce: false);
         // Kendiliğinden kurulum koşulu: hizmete taze sorulan disk sayısı (yanıt yoksa null = kurma); yoklamanın yan etkisi yok,
         // açık parola penceresini beklemez (1.9.1). Oturum açılışında salt okunur ve boş diskler çıkarılıp kurulur (1.9.2).
         _features = new TrayFeatures(ui, host, options.Reports, _app.FreshDiskCountAsync, disks: _app.UpdateDiskAccess);
-        _features.Balloon += text => _icon.ShowBalloon(8000, text, NoticeLevel.Info);
+        _features.Balloon += text => Notify(8000, text, NoticeLevel.Info, lasting: true); // güncelleme haberleri merkezde kalır
         // Dil/tasarım yeniden başlaması süren işi (Kur, setup, kutu, çıkarma…) kesmez: bitince bir kez (1.9.1)
         _restart = new DeferredRestart(ui, () => TrayModel.RestartMustWait(_features.Updating, _features.SetupRunning, _app.Idle), () => Restart());
         _features.UpdateChanged += _restart.Recheck;
@@ -93,6 +100,26 @@ internal sealed class TrayHost
             Post(async () => await _features.AskConsentAsync(() => ConsentWindow.AskAsync(_main is { IsShown: true } m ? m : null)));
     }
 
+    /// <summary>
+    /// Bildirim: Windows toast'u sıralı bir arka plan işinde (arayüzü bekletmez, sıra korunur); Windows kabul etmezse (eski Windows,
+    /// beklenmeyen hata) aynı metin eski balonla. Uyanıştan hemen sonra gelen bildirim kilit ekranında görünsün diye bekletilir (<see cref="ResumeQuiet"/>). <paramref name="balloonMs"/> yalnız balonun süresi. Süzme (<c>ShowsNotice</c>) çağıranda.
+    /// </summary>
+    private void Notify(int balloonMs, string text, NoticeLevel level, bool lasting)
+    {
+        var lifetime = WindowsToast.Lifetime(level, lasting);
+        // Bildirim merkezinden tıklama kurulumun kaydettiği adresle (1.9.4); geliştirme tepsisi adresi kullanmaz (kurulu tepsiyi açardı)
+        string? launch = PipeProtocol.PipeName == PipeProtocol.DefaultPipeName ? WindowsToast.LaunchUri : null;
+        lock (_toastGate)
+            _toasts = _toasts.ContinueWith(async previous =>
+            {
+                await _resumeQuiet.WaitAsync().ConfigureAwait(false);
+                int hr = WindowsToast.Show(text, lifetime, launch);
+                if (hr == 0) return;
+                Trace.WriteLine($"Toast 0x{hr:X8}; balon");
+                _ = _dispatcher.BeginInvoke(() => { if (!_exiting) _icon.ShowBalloon(balloonMs, text, level); });
+            }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default).Unwrap();
+    }
+
     /// <summary>İşi arayüz kuyruğuna koyar. Async iş "async void" olarak çalışır: istisnası yutulmaz, süreci düşürür (A9).</summary>
     private void Post(Action work) => _dispatcher.BeginInvoke(work);
 
@@ -102,7 +129,7 @@ internal sealed class TrayHost
         if (_main is null)
         {
             _main = new MainWindow(_app, _features);
-            _main.HiddenToTray += () => _icon.ShowBalloon(4000, WinText.U("Tray.StillRunning"), NoticeLevel.Info);
+            _main.HiddenToTray += () => Notify(4000, WinText.U("Tray.StillRunning"), NoticeLevel.Info, lasting: false);
             _main.RestartRequested += _restart.Request;
             _main.ClosedToTray += _features.MainWindowClosed;
         }

@@ -519,6 +519,9 @@ Seçenekler: --volume N (birim sırası, varsayılan 0), --partition N (APFS bö
   <data name="Svc.WaitingForPassword" xml:space="preserve">
     <value>{0}: "{1}" parola bekliyor.</value>
   </data>
+  <data name="Svc.HardwareEncrypted" xml:space="preserve">
+    <value>{0}: "{1}" Mac'in kendi güvenlik çipiyle şifrelenmiş; parola sorulmuyor.</value>
+  </data>
   <data name="Svc.WritableUnmountError" xml:space="preserve">
     <value>{0}: yazılabilir ayırma hatası: {1}</value>
   </data>

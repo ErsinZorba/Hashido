@@ -93,6 +93,9 @@
   <data name="Card.Failed" xml:space="preserve">
     <value>Açılamadı</value>
   </data>
+  <data name="Card.HardwareEncrypted" xml:space="preserve">
+    <value>Bu Mac'in kendi çipiyle şifrelenmiş; Windows'ta açılamaz</value>
+  </data>
   <data name="Card.Free" xml:space="preserve">
     <value>{0} boş</value>
   </data>
@@ -368,6 +371,12 @@
   <data name="Settings.PasswordsNote" xml:space="preserve">
     <value>"Unut" parolayı hemen siler.</value>
   </data>
+  <data name="Settings.RecycleBin" xml:space="preserve">
+    <value>Silinen dosyalar Geri Dönüşüm Kutusu'na gitsin</value>
+  </data>
+  <data name="Settings.RecycleBinNote" xml:space="preserve">
+    <value>Bir sonraki "Yazmaya izin ver"de geçerli olur. Kapalıyken silme doğrudan olur; kutuda kalanlar diskte gizli bir klasörde durur.</value>
+  </data>
   <data name="Settings.Reports" xml:space="preserve">
     <value>Hatalar, çökmeler ve başarılı işlemler hakkında anonim rapor gönder</value>
   </data>
@@ -400,6 +409,9 @@
   </data>
   <data name="Settings.WhatIsSent" xml:space="preserve">
     <value>Ne gönderiliyor?</value>
+  </data>
+  <data name="Settings.WritingHeading" xml:space="preserve">
+    <value>Yazılabilir diskler</value>
   </data>
   <data name="Theme.Dark" xml:space="preserve">
     <value>Koyu</value>
@@ -476,6 +488,9 @@
   <data name="Volume.InternalRole" xml:space="preserve">
     <value>macOS iç birimi ({0})</value>
   </data>
+  <data name="Volume.HardwareEncrypted" xml:space="preserve">
+    <value>Bu birim, onu kullanan Mac'in kendi güvenlik çipiyle (T2 ya da Apple çipi) şifrelenmiş. Anahtarı diskte değil, o Mac'in içinde; bu yüzden birim Windows'ta açılamaz. Diskiniz hasarlı değil. Diskinize hiçbir şey yazılmadı.</value>
+  </data>
   <data name="Write.AlreadyReadOnly" xml:space="preserve">
     <value>Bu bölüm zaten salt okunur.</value>
   </data>
@@ -491,6 +506,12 @@
   <data name="Write.CheckFailed" xml:space="preserve">
     <value>Disk denetlenemedi: {0}</value>
   </data>
+  <data name="Write.ConfirmDeleteDirect" xml:space="preserve">
+    <value>• Bu diskte silinen dosyalar Geri Dönüşüm Kutusu'na gitmez, kalıcı olarak silinir.</value>
+  </data>
+  <data name="Write.ConfirmDeleteRecycle" xml:space="preserve">
+    <value>• Bu diskte silinen dosyalar Geri Dönüşüm Kutusu'na gider. Bunu Ayarlar'dan kapatabilirsiniz.</value>
+  </data>
   <data name="Write.ConfirmHeading" xml:space="preserve">
     <value>Bu diske yazmaya izin verilsin mi?</value>
   </data>
@@ -501,7 +522,7 @@ Yazma özelliği DENEYSELDİR. Önemli dosyalarınızın bir yedeği olsun.
 
 • Önce disk denetlenir; bir sorun görülürse yazmaya açılmaz.
 • Diski çıkarmadan ya da Mac'e takmadan önce mutlaka "Güvenle çıkar"ı kullanın.
-• Bu diskte silinen dosyalar Geri Dönüşüm Kutusu'na gitmez, kalıcı olarak silinir.
+{1}
 • İstediğiniz an "Salt okunura dön" diyebilirsiniz; yaptığınız değişiklikler kaydedilir.</value>
   </data>
   <data name="Write.EnableFailed" xml:space="preserve">

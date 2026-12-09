@@ -53,6 +53,8 @@ internal sealed class TrayIcon : IDisposable
     public event Action? BalloonClicked;
     /// <summary>Windows ayar yayını (tema değişimi "ImmersiveColorSet" ile gelir).</summary>
     public event Action? SettingChanged;
+    /// <summary>Uyku/hazırda bekletmeye giriş (true) ya da uyanış (false); WM_POWERBROADCAST üst düzey pencerelere gelir (1.9.4).</summary>
+    public event Action<bool>? PowerChanged;
 
     /// <summary>Gizli pencerenin tutamacı (menünün sahibi).</summary>
     public IntPtr Handle => _hwnd;
@@ -174,6 +176,15 @@ internal sealed class TrayIcon : IDisposable
                 return IntPtr.Zero;
             }
             if (msg == WM_SETTINGCHANGE) self.SettingChanged?.Invoke();
+            if (msg == WM_POWERBROADCAST)
+            {
+                // PBT_APMSUSPEND 4; PBT_APMRESUMEAUTOMATIC 0x12 her uyanışta, PBT_APMRESUMESUSPEND 7 kullanıcı girdisiyle
+                switch (wParam.ToInt64())
+                {
+                    case 4: self.PowerChanged?.Invoke(true); break;
+                    case 0x12 or 7: self.PowerChanged?.Invoke(false); break;
+                }
+            }
         }
         return DefWindowProc(hwnd, msg, wParam, lParam);
     }

@@ -93,6 +93,9 @@
   <data name="Card.Failed" xml:space="preserve">
     <value>Impossibile aprire</value>
   </data>
+  <data name="Card.HardwareEncrypted" xml:space="preserve">
+    <value>Crittografato dal chip del Mac · non può essere aperto su Windows</value>
+  </data>
   <data name="Card.Free" xml:space="preserve">
     <value>{0} disponibili</value>
   </data>
@@ -368,6 +371,12 @@
   <data name="Settings.PasswordsNote" xml:space="preserve">
     <value>"Dimentica" elimina subito la password.</value>
   </data>
+  <data name="Settings.RecycleBin" xml:space="preserve">
+    <value>Sposta i file eliminati nel Cestino</value>
+  </data>
+  <data name="Settings.RecycleBinNote" xml:space="preserve">
+    <value>Vale dal prossimo "Consenti scrittura". Se disattivato, i file vengono eliminati definitivamente; ciò che è già nel Cestino resta sul disco in una cartella nascosta.</value>
+  </data>
   <data name="Settings.Reports" xml:space="preserve">
     <value>Invia segnalazioni anonime su errori, arresti anomali e operazioni riuscite</value>
   </data>
@@ -400,6 +409,9 @@
   </data>
   <data name="Settings.WhatIsSent" xml:space="preserve">
     <value>Che cosa viene inviato?</value>
+  </data>
+  <data name="Settings.WritingHeading" xml:space="preserve">
+    <value>Dischi scrivibili</value>
   </data>
   <data name="Theme.Dark" xml:space="preserve">
     <value>Scuro</value>
@@ -476,6 +488,9 @@
   <data name="Volume.InternalRole" xml:space="preserve">
     <value>volume interno di macOS ({0})</value>
   </data>
+  <data name="Volume.HardwareEncrypted" xml:space="preserve">
+    <value>Questo volume è crittografato dal chip di sicurezza del suo Mac (T2 o chip Apple). La chiave non si trova sul disco ma all'interno di quel Mac, quindi il volume non può essere aperto su Windows. Il disco non è danneggiato. Non è stato scritto nulla sul disco.</value>
+  </data>
   <data name="Write.AlreadyReadOnly" xml:space="preserve">
     <value>Questa partizione è già in sola lettura.</value>
   </data>
@@ -491,6 +506,12 @@
   <data name="Write.CheckFailed" xml:space="preserve">
     <value>Impossibile verificare il disco: {0}</value>
   </data>
+  <data name="Write.ConfirmDeleteDirect" xml:space="preserve">
+    <value>• I file eliminati su questo disco non vanno nel Cestino: vengono eliminati definitivamente.</value>
+  </data>
+  <data name="Write.ConfirmDeleteRecycle" xml:space="preserve">
+    <value>• I file eliminati su questo disco vanno nel Cestino. Puoi disattivarlo nelle Impostazioni.</value>
+  </data>
   <data name="Write.ConfirmHeading" xml:space="preserve">
     <value>Consentire la scrittura su questo disco?</value>
   </data>
@@ -501,7 +522,7 @@ La scrittura è SPERIMENTALE. Assicurati di avere un backup dei tuoi file import
 
 • Il disco viene prima verificato; se viene rilevato un problema, la scrittura non viene abilitata.
 • Usa sempre "Espelli in sicurezza" prima di rimuovere il disco o di collegarlo a un Mac.
-• I file eliminati su questo disco non vanno nel Cestino: vengono eliminati definitivamente.
+{1}
 • Puoi scegliere "Torna a sola lettura" in qualsiasi momento; le modifiche vengono salvate.</value>
   </data>
   <data name="Write.EnableFailed" xml:space="preserve">

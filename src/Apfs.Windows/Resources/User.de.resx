@@ -93,6 +93,9 @@
   <data name="Card.Failed" xml:space="preserve">
     <value>Konnte nicht geöffnet werden</value>
   </data>
+  <data name="Card.HardwareEncrypted" xml:space="preserve">
+    <value>Mit dem eigenen Chip des Mac verschlüsselt · unter Windows nicht zu öffnen</value>
+  </data>
   <data name="Card.Free" xml:space="preserve">
     <value>{0} frei</value>
   </data>
@@ -368,6 +371,12 @@
   <data name="Settings.PasswordsNote" xml:space="preserve">
     <value>"Vergessen" löscht das Passwort sofort.</value>
   </data>
+  <data name="Settings.RecycleBin" xml:space="preserve">
+    <value>Gelöschte Dateien in den Papierkorb verschieben</value>
+  </data>
+  <data name="Settings.RecycleBinNote" xml:space="preserve">
+    <value>Gilt ab dem nächsten "Schreiben erlauben". Wenn ausgeschaltet, werden Dateien endgültig gelöscht; was schon im Papierkorb liegt, bleibt in einem versteckten Ordner auf dem Datenträger.</value>
+  </data>
   <data name="Settings.Reports" xml:space="preserve">
     <value>Anonyme Berichte über Fehler, Abstürze und erfolgreiche Vorgänge senden</value>
   </data>
@@ -400,6 +409,9 @@
   </data>
   <data name="Settings.WhatIsSent" xml:space="preserve">
     <value>Was wird gesendet?</value>
+  </data>
+  <data name="Settings.WritingHeading" xml:space="preserve">
+    <value>Beschreibbare Datenträger</value>
   </data>
   <data name="Theme.Dark" xml:space="preserve">
     <value>Dunkel</value>
@@ -476,6 +488,9 @@
   <data name="Volume.InternalRole" xml:space="preserve">
     <value>macOS-internes Volume ({0})</value>
   </data>
+  <data name="Volume.HardwareEncrypted" xml:space="preserve">
+    <value>Dieses Volume ist mit dem eigenen Sicherheitschip seines Mac (T2 oder Apple Silicon) verschlüsselt. Der Schlüssel liegt nicht auf dem Datenträger, sondern in diesem Mac, daher kann das Volume unter Windows nicht geöffnet werden. Ihr Datenträger ist nicht beschädigt. Es wurde nichts auf Ihren Datenträger geschrieben.</value>
+  </data>
   <data name="Write.AlreadyReadOnly" xml:space="preserve">
     <value>Diese Partition ist bereits schreibgeschützt.</value>
   </data>
@@ -491,6 +506,12 @@
   <data name="Write.CheckFailed" xml:space="preserve">
     <value>Der Datenträger konnte nicht geprüft werden: {0}</value>
   </data>
+  <data name="Write.ConfirmDeleteDirect" xml:space="preserve">
+    <value>• Auf diesem Datenträger gelöschte Dateien werden nicht in den Papierkorb verschoben, sondern endgültig gelöscht.</value>
+  </data>
+  <data name="Write.ConfirmDeleteRecycle" xml:space="preserve">
+    <value>• Auf diesem Datenträger gelöschte Dateien werden in den Papierkorb verschoben. Sie können das in den Einstellungen ausschalten.</value>
+  </data>
   <data name="Write.ConfirmHeading" xml:space="preserve">
     <value>Schreiben auf diesen Datenträger erlauben?</value>
   </data>
@@ -501,7 +522,7 @@ Das Schreiben ist EXPERIMENTELL. Stellen Sie sicher, dass Sie eine Sicherung Ihr
 
 • Der Datenträger wird zuerst geprüft; wird ein Problem gefunden, wird das Schreiben nicht aktiviert.
 • Verwenden Sie immer "Sicher auswerfen", bevor Sie den Datenträger entfernen oder an einen Mac anschließen.
-• Auf diesem Datenträger gelöschte Dateien werden nicht in den Papierkorb verschoben, sondern endgültig gelöscht.
+{1}
 • Sie können jederzeit "Schreibschutz aktivieren" wählen; Ihre Änderungen werden gespeichert.</value>
   </data>
   <data name="Write.EnableFailed" xml:space="preserve">

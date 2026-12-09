@@ -93,6 +93,9 @@
   <data name="Card.Failed" xml:space="preserve">
     <value>Could not be opened</value>
   </data>
+  <data name="Card.HardwareEncrypted" xml:space="preserve">
+    <value>Encrypted by its Mac's own chip · can't be opened on Windows</value>
+  </data>
   <data name="Card.Free" xml:space="preserve">
     <value>{0} free</value>
   </data>
@@ -368,6 +371,12 @@
   <data name="Settings.PasswordsNote" xml:space="preserve">
     <value>"Forget" deletes the password right away.</value>
   </data>
+  <data name="Settings.RecycleBin" xml:space="preserve">
+    <value>Move deleted files to the Recycle Bin</value>
+  </data>
+  <data name="Settings.RecycleBinNote" xml:space="preserve">
+    <value>Applies the next time you choose "Allow writing". When off, files are deleted permanently; anything already in the Recycle Bin stays on the disk in a hidden folder.</value>
+  </data>
   <data name="Settings.Reports" xml:space="preserve">
     <value>Send anonymous reports about errors, crashes and successful operations</value>
   </data>
@@ -400,6 +409,9 @@
   </data>
   <data name="Settings.WhatIsSent" xml:space="preserve">
     <value>What is sent?</value>
+  </data>
+  <data name="Settings.WritingHeading" xml:space="preserve">
+    <value>Writable disks</value>
   </data>
   <data name="Theme.Dark" xml:space="preserve">
     <value>Dark</value>
@@ -476,6 +488,9 @@
   <data name="Volume.InternalRole" xml:space="preserve">
     <value>macOS internal volume ({0})</value>
   </data>
+  <data name="Volume.HardwareEncrypted" xml:space="preserve">
+    <value>This volume is encrypted by its Mac's own security chip (T2 or Apple silicon). The key is not on the disk but inside that Mac, so the volume can't be opened on Windows. Your disk is not damaged. Nothing was written to your disk.</value>
+  </data>
   <data name="Write.AlreadyReadOnly" xml:space="preserve">
     <value>This partition is already read-only.</value>
   </data>
@@ -491,6 +506,12 @@
   <data name="Write.CheckFailed" xml:space="preserve">
     <value>The disk could not be checked: {0}</value>
   </data>
+  <data name="Write.ConfirmDeleteDirect" xml:space="preserve">
+    <value>• Files deleted on this disk do not go to the Recycle Bin; they are deleted permanently.</value>
+  </data>
+  <data name="Write.ConfirmDeleteRecycle" xml:space="preserve">
+    <value>• Files deleted on this disk go to the Recycle Bin. You can turn this off in Settings.</value>
+  </data>
   <data name="Write.ConfirmHeading" xml:space="preserve">
     <value>Allow writing to this disk?</value>
   </data>
@@ -501,7 +522,7 @@ Writing is EXPERIMENTAL. Make sure you have a backup of your important files.
 
 • The disk is checked first; if a problem is found, writing is not enabled.
 • Always use "Safely eject" before removing the disk or plugging it into a Mac.
-• Files deleted on this disk do not go to the Recycle Bin; they are deleted permanently.
+{1}
 • You can choose "Back to read-only" at any time; your changes are saved.</value>
   </data>
   <data name="Write.EnableFailed" xml:space="preserve">

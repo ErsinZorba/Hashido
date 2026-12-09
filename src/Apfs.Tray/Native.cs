@@ -35,7 +35,7 @@ internal static class Native
     [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hwnd, uint msg, IntPtr w, IntPtr l);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr GetModuleHandle(string? name);
 
-    public const uint WM_NULL = 0, WM_SETTINGCHANGE = 0x1A, WM_APP = 0x8000;
+    public const uint WM_NULL = 0, WM_SETTINGCHANGE = 0x1A, WM_POWERBROADCAST = 0x218, WM_APP = 0x8000;
     public const uint WM_LBUTTONUP = 0x202, WM_LBUTTONDBLCLK = 0x203, WM_RBUTTONUP = 0x205;
     public const uint NIN_BALLOONUSERCLICK = 0x405;
 

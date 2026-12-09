@@ -523,10 +523,14 @@ internal sealed class MountManager : IDisposable
                 {
                     int failed = volumes.Count(v => v.State == VolumeStatus.Failed);
                     var firstFailed = volumes.FirstOrDefault(v => v.State == VolumeStatus.Failed);
+                    // Çipli şifreli birim (1.9.4) "kilitli" sayılır (şema değişmez); hata yoksa nedeni detail'de
+                    bool chip = volumes.Any(v => v.State == VolumeStatus.HardwareEncrypted);
                     return Event("mount", failed > 0 ? "fail" : "ok", disk, p, facts)
-                        .WithVolumeCounts(volumes.Count(v => v.State == VolumeStatus.Mounted), volumes.Count(v => v.State == VolumeStatus.NeedsPassword),
+                        .WithVolumeCounts(volumes.Count(v => v.State == VolumeStatus.Mounted),
+                            volumes.Count(v => v.State is VolumeStatus.NeedsPassword or VolumeStatus.HardwareEncrypted),
                             volumes.Count(v => v.State == VolumeStatus.Hidden), failed)
-                        .WithCode(firstFailed?.FailureCode).WithDetail(firstFailed?.FailureDetail)
+                        .WithCode(firstFailed?.FailureCode)
+                        .WithDetail(firstFailed?.FailureDetail ?? (chip ? "Crypto.HardwareEncrypted" : null))
                         .WithDuration(watch.Elapsed);
                 });
             if (kept) return;
@@ -570,6 +574,12 @@ internal sealed class MountManager : IDisposable
     private void MarkNeedsPassword(TrackedDisk disk, TrackedVolume tv)
     {
         MarkLocked(tv);
+        if (tv.State == VolumeStatus.HardwareEncrypted)
+        {
+            // Bildirim yok, parola penceresi açılmaz: satır nedeni söyler
+            ServiceLog.Write(WinText.T("Svc.HardwareEncrypted", disk.Key, tv.Name));
+            return;
+        }
         tv.Message = null;
         // Bildirim yok: tepsi parola penceresini kendiliğinden açar
         ServiceLog.Write(WinText.T("Svc.WaitingForPassword", disk.Key, tv.Name));
@@ -577,7 +587,8 @@ internal sealed class MountManager : IDisposable
 
     /// <summary>
     /// Birimi kilitli (parola bekliyor) işaretler: ad, ipucu ve UUID kilit bilgisinden (tek okuma). İki yol da bunu kullanır: takışta
-    /// <see cref="MarkNeedsPassword"/> ve yazma oturumundaki kilitli komşu.
+    /// <see cref="MarkNeedsPassword"/> ve yazma oturumundaki kilitli komşu. Mac'in çipiyle şifrelenmiş birim (1.9.4) parola
+    /// beklemez: <see cref="VolumeStatus.HardwareEncrypted"/> + kullanıcı metni (tepsi parola penceresini yalnız NeedsPassword'e açar).
     /// </summary>
     private static void MarkLocked(TrackedVolume tv)
     {
@@ -585,6 +596,15 @@ internal sealed class MountManager : IDisposable
         tv.Name = info?.Name ?? tv.Name;
         tv.Hint = info?.Hint;
         tv.Uuid = info?.Uuid;
+        Guid? uuid = info?.Uuid;
+        if (uuid is null)
+            try { uuid = tv.Container.VolumeUuid(tv.Oid); } catch (ApfsException) { }
+        if (uuid is { } u && VolumeKeys.IsHardwareEncrypted(tv.Container, u))
+        {
+            tv.State = VolumeStatus.HardwareEncrypted;
+            tv.Message = WinText.U("Volume.HardwareEncrypted");
+            return;
+        }
         tv.State = VolumeStatus.NeedsPassword;
     }
 
@@ -747,6 +767,9 @@ internal sealed class MountManager : IDisposable
             // Kilit açma da bölümün durumunu değiştirir: yazma geçişiyle (aynı bölümün birimleri ayrılıp yeniden kurulurken) yarışmasın
             if (disk.Switching.Contains(container)) return new UnlockResponse(false, WinText.U("Write.PreviousRequestPending"));
             tv = disk.Volumes.FirstOrDefault(x => x.ContainerIndex == container && x.Index == volumeIndex && x.State == VolumeStatus.NeedsPassword);
+            // Çipli şifre (1.9.4): parola denenmez (anahtar diskte değil)
+            if (tv is null && disk.Volumes.Any(x => x.ContainerIndex == container && x.Index == volumeIndex && x.State == VolumeStatus.HardwareEncrypted))
+                return new UnlockResponse(false, WinText.U("Volume.HardwareEncrypted"), Code: nameof(ApfsErrorCode.Unsupported));
             if (tv is null) return new UnlockResponse(false, WinText.U("Unlock.NotWaiting"));
             // Yazma açıkken kilitli birim dokunulmadan kalır (1.7.0): kapsayıcısı oturumdan önceki hâlidir, açılırsa bayat okurdu
             if (disk.Writes.ContainsKey(container)) return new UnlockResponse(false, WinText.U("Unlock.ReadOnlyFirst"));
@@ -1053,7 +1076,9 @@ internal sealed class MountManager : IDisposable
     /// Geçiş (<c>Switching</c>) denetimi bölüm denetiminden ÖNCE (Unlock'taki sıra): geçiş sürerken bölüm ne salt okunur ne
     /// yazılabilir listededir; ikinci istek "böyle bir bölüm yok" değil "önceki istek henüz bitmedi" almalı (1.7.1).
     /// </summary>
-    public UnlockResponse SetWritable(string diskKey, int container, bool enable, bool force)
+    /// <param name="recycleBin">1.9.4: yazmayı AÇAN kullanıcının ayarı — silinenler Windows'un Geri Dönüşüm Kutusu'na (sürücü
+    /// Bağlama Yöneticisi'ne kayıtlı). Eski tepsi göndermez → false = bugünkü doğrudan silme.</param>
+    public UnlockResponse SetWritable(string diskKey, int container, bool enable, bool force, bool recycleBin = false)
     {
         TrackedDisk? disk;
         long epoch;
@@ -1088,7 +1113,7 @@ internal sealed class MountManager : IDisposable
         }
         try
         {
-            return enable ? EnableWrite(disk, container, epoch) : DisableWrite(disk, container);
+            return enable ? EnableWrite(disk, container, epoch, recycleBin) : DisableWrite(disk, container);
         }
         finally
         {
@@ -1104,7 +1129,7 @@ internal sealed class MountManager : IDisposable
     }
 
     /// <param name="epoch">İsteğin başındaki güç dönemi (<see cref="_powerEpoch"/>).</param>
-    private UnlockResponse EnableWrite(TrackedDisk disk, int container, long epoch)
+    private UnlockResponse EnableWrite(TrackedDisk disk, int container, long epoch, bool recycleBin)
     {
         string key = disk.Key;
         var watch = Stopwatch.StartNew();
@@ -1226,7 +1251,7 @@ internal sealed class MountManager : IDisposable
                         thisWrite.FaultMessage = msg;
                         QueueFault(key, container, thisWrite);
                     },
-                    onLog: msg => ServiceLog.Write($"{disk.Description} \"{name}\": {msg}"));
+                    onLog: msg => ServiceLog.Write($"{disk.Description} \"{name}\": {msg}"), recycleBin: recycleBin);
                 tv.State = VolumeStatus.Mounted;
             }
             if (raw is RawDiskWriter rw) write.RemovalWatch = DeviceNotifications.WatchHandle(rw.Handle, a => OnHandleEvent(key, a));
@@ -1246,19 +1271,19 @@ internal sealed class MountManager : IDisposable
             if (!attached) throw new ApfsException(ApfsErrorCode.NotFound, WinText.T("Svc.DiskRemovedMeanwhile"));
             if (slept) throw new ApfsException(ApfsErrorCode.IoError, WinText.T("Svc.SleptDuringEnable"));
             foreach (var tv in writers) ServiceLog.Write(WinText.T("Svc.MountedWritable", key, tv.Name, tv.WritableMount!.MountPoint));
-            foreach (var tv in tracked.Where(t => t.State == VolumeStatus.NeedsPassword))
+            foreach (var tv in tracked.Where(t => t.State is VolumeStatus.NeedsPassword or VolumeStatus.HardwareEncrypted))
                 ServiceLog.Write(WinText.T("Svc.LockedVolumeUntouched", key, tv.Name));
             // Tek balon; çok birimde yanıt da aynı cümle
             string text;
             if (!many)
             {
-                AddNotice("bilgi", WinText.U("Notice.MountedWritable", writers[0].Name, writers[0].WritableMount!.MountPoint), requested: true);
+                AddNotice("bilgi", WinText.U("Notice.MountedWritable", writers[0].Name, writers[0].WritableMount!.MountPoint), requested: true, inPlace: true);
                 text = WinText.U("Write.Enabled", writers[0].Name, writers[0].WritableMount!.MountPoint);
             }
             else
             {
                 text = WinText.U("Notice.MountedWritableMany", disk.Description, string.Join(", ", writers.Select(t => t.WritableMount!.MountPoint)));
-                AddNotice("bilgi", text, requested: true);
+                AddNotice("bilgi", text, requested: true, inPlace: true);
             }
             _reports?.Record(() => Event("write-enable", "ok", disk, container).WithDuration(watch.Elapsed));
             return new UnlockResponse(true, text);
@@ -1299,7 +1324,7 @@ internal sealed class MountManager : IDisposable
         if (sleep != SleepNone) AddSleepNotice(disk, sleep); // uyku işaretli oturum yazmadan bırakıldı: karar bildirimi
         // "Kaydedildi" yalnız bu çağrı kaydettiyse: Close başarısızsa "kaydedilemedi" (Notice.CloseWriteFailed) zaten eklendi,
         // oturumu bu arada başka bir yol kapattıysa onun bildirimi var; ikisinde de "kaydedildi" çelişirdi (1.6.5)
-        if (saved) AddNotice("bilgi", WinText.U("Notice.RemountedReadOnly", disk.Description), requested: true);
+        if (saved) AddNotice("bilgi", WinText.U("Notice.RemountedReadOnly", disk.Description), requested: true, inPlace: true);
         return new UnlockResponse(true, WinText.U("Write.RemountedReadOnly"));
     }
 
@@ -1917,7 +1942,7 @@ internal sealed class MountManager : IDisposable
                         PipeProtocol.ClampHint(v.Hint), PipeProtocol.ClampVolumeMessage(v.Message),
                         Writable: v.WritableMount is not null, Container: v.ContainerIndex,
                         WriteBlockReason: d.WriteBlockReasons.GetValueOrDefault(v.ContainerIndex),
-                        Uuid: v.Uuid?.ToString())).ToList(),
+                        Uuid: v.Uuid?.ToString(), VolumeGuid: v.WritableMount?.VolumeGuid)).ToList(),
                 Writable: d.Writes.Count > 0,
                 WriteBlockReason: d.WriteBlockReasons.OrderBy(r => r.Key).Select(r => r.Value).FirstOrDefault())).ToList();
             notices = _notices.Where(n => n.Id > since).ToList();
@@ -1938,8 +1963,10 @@ internal sealed class MountManager : IDisposable
     /// <paramref name="throttleKey"/>'e bağlıdır; ayrıntı kaybolmaz.</param>
     /// <param name="requested">Kullanıcının istediği işin sonucu (<see cref="Notice.Requested"/>; tepsi "yalnız önemli bildirimler"de
     /// de gösterir). Yalnız Güvenle çıkar ve yazmaya aç/kapat yanıtlarında true.</param>
+    /// <param name="inPlace">Sonuç isteyen pencerede de görünür (<see cref="Notice.InPlace"/>; tepsi penceresi öndeyse bildirim
+    /// gösterilmez). Yalnız yazmaya aç/kapat yanıtlarında true; Güvenle çıkar'da değil.</param>
     private void AddNotice(string level, string text, string? throttleKey = null, string? queueKey = null, TimeSpan queueWindow = default,
-        bool requested = false)
+        bool requested = false, bool inPlace = false)
     {
         lock (_gate)
         {
@@ -1949,7 +1976,7 @@ internal sealed class MountManager : IDisposable
             {
                 // Kuyruktaki metin kısaltılır (tek bildirim yanıt bütçesine sığsın); günlüğe tamamı
                 // Diskten gelen ad ve iletideki denetim/yön karakterleri gösterilmez (1.9.1; günlükte kaçışlı)
-                _notices.Add(new Notice(++_noticeId, level, PipeProtocol.ClampNoticeText(Apfs.Util.TextSafety.ForDisplay(text)), DateTime.Now, requested));
+                _notices.Add(new Notice(++_noticeId, level, PipeProtocol.ClampNoticeText(Apfs.Util.TextSafety.ForDisplay(text)), DateTime.Now, requested, inPlace));
                 if (_notices.Count > 200) _notices.RemoveAt(0);
             }
         }

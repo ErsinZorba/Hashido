@@ -19,6 +19,8 @@
   <ItemGroup>
     <!-- Simge çalışma anında dosyadan okunur (tepsi simgesi, pencere simgesi, mühür) -->
     <Content Include="app.ico" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Bildirimlerin simgesi (1.9.4; WindowsToast.IconFileName, kayıt defterindeki IconUri bunu gösterir) -->
+    <Content Include="toast-icon.png" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Apfs.Windows\Apfs.Windows.csproj" />

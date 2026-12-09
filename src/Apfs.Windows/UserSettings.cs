@@ -1,4 +1,5 @@
 using System.Globalization;
+using Apfs.Windows.Ipc;
 using Apfs.Windows.Localization;
 using Microsoft.Win32;
 
@@ -239,6 +240,47 @@ public static class UserSettings
         "dark" => ThemeMode.Dark,
         _ => ThemeMode.System,
     };
+
+    private const string RecycleBinValue = "RecycleBin";         // DWORD 1/0; yok = açık (1.9.4)
+    private const string RecycleVolumesValue = "RecycleVolumes"; // metin, ";" ile ayrılmış "{GUID}" (1.9.4)
+
+    /// <summary>
+    /// Yazmaya açılan diskte silinen dosyalar Windows'un Geri Dönüşüm Kutusu'na gitsin (1.9.4; varsayılan AÇIK, kullanıcı kararı
+    /// 2026-12-07). Yazmayı AÇAN kullanıcının ayarı; "Yazmaya izin ver" isteğiyle hizmete gider, sonraki yazmaya açışta geçerli olur.
+    /// </summary>
+    public static bool RecycleBin
+    {
+        get => ReadInt(RecycleBinValue) is not 0;
+        set => SetRecycleBin(value);
+    }
+
+    /// <returns>Kayda yazıldı.</returns>
+    public static bool SetRecycleBin(bool value) => Write(RecycleBinValue, value ? 1 : 0);
+
+    /// <summary>
+    /// Bu kullanıcının gördüğü kutulu (Bağlama Yöneticisi'ne kayıtlı) birimlerin GUID'leri (<see cref="Tray.RecycleVolumeKeys"/>):
+    /// birim gidince Gezgin'in o GUID için bıraktığı kayıtlar silinir (tepsi kapalıyken gidenler sonraki açılışta).
+    /// </summary>
+    public static string? RecycleVolumes
+    {
+        get => ReadString(RecycleVolumesValue);
+        set => Write(RecycleVolumesValue, value);
+    }
+
+    private const string NoticeCursorValue = "NoticeCursor"; // metin "<hizmet çalışması>|<son bildirim kimliği>" (1.9.4)
+
+    /// <summary>
+    /// Tepsinin gördüğü son hizmet bildirimi (1.9.4): tepsi yeniden açılınca kapalıyken gelenleri gösterir, gösterdiğini yinelemez
+    /// (<see cref="Tray.AppController.MissedNotices"/>). Geliştirme kanalında kanal adına göre ayrı değer (kurulu tepsininkine karışmasın).
+    /// </summary>
+    public static Tray.NoticeCursor? NoticeCursor
+    {
+        get => Tray.NoticeCursor.Parse(ReadString(NoticeCursorName));
+        set => Write(NoticeCursorName, value?.ToString());
+    }
+
+    private static string NoticeCursorName => PipeProtocol.PipeName == PipeProtocol.DefaultPipeName
+        ? NoticeCursorValue : NoticeCursorValue + "." + PipeProtocol.PipeName;
 
     private static object? Read(string name) => TryRead(name, out var v) ? v : null;
 

@@ -28,7 +28,7 @@ internal sealed class SettingsView
     private readonly TaskCompletionSource _open = new();
     private readonly List<CultureInfo?> _cultures = [];
     private readonly ComboBox _language, _design, _theme;
-    private readonly CheckBox _reports, _updates, _autoInstall;
+    private readonly CheckBox _reports, _updates, _autoInstall, _recycleBin;
     private readonly RadioButton[] _notify;
     private readonly bool _reportsAtOpen;
     private readonly ActionButton _back;
@@ -120,6 +120,12 @@ internal sealed class SettingsView
         var notifications = new Expander { Header = summary, Content = options, IsExpanded = false };
         System.Windows.Automation.AutomationProperties.SetName(notifications, WinText.U("Settings.NotificationsHeading"));
         body.Children.Add(notifications); // Fluent Expander kendi kartını çizer (bizim Card içinde iç içe çerçeve oluyordu)
+
+        // Yazılabilir diskler (1.9.4): silinenler Windows'un Geri Dönüşüm Kutusu'na; sonraki "Yazmaya izin ver"de geçerli
+        body.Children.Add(Section(WinText.U("Settings.WritingHeading")));
+        _recycleBin = Check(WinText.U("Settings.RecycleBin"), UserSettings.RecycleBin);
+        body.Children.Add(Card(_recycleBin));
+        body.Children.Add(Note(WinText.U("Settings.RecycleBinNote")));
 
         // Raporlar (onay "evet" ise işaretli; Tamam yalnız açılıştaki hâlinden farklıysa yazar: N11)
         body.Children.Add(Section(WinText.U("Settings.ReportsHeading")));
@@ -355,7 +361,7 @@ internal sealed class SettingsView
         _reports.IsChecked == true, _reportsAtOpen, _updates.IsChecked == true, _autoInstall.IsChecked == true,
         _design.SelectedIndex == 1 ? AppDesign.Windows : AppDesign.Brand,
         (AppThemeMode)Math.Clamp(_theme.SelectedIndex, 0, 2), _cultures[Math.Max(0, _language.SelectedIndex)],
-        (NotificationMode)Math.Max(0, Array.FindIndex(_notify, r => r.IsChecked == true)));
+        (NotificationMode)Math.Max(0, Array.FindIndex(_notify, r => r.IsChecked == true)), _recycleBin.IsChecked == true);
 
     /// <summary>
     /// Tamam: seçimler kaydedilir; tema hemen uygulanır (R2 ⟳); tasarım ya da dil değiştiyse program TEK kez yeniden açılır (A18;

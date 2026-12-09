@@ -27,7 +27,7 @@ Diski takarsınız, birkaç saniye içinde Dosya Gezgini'nde sürücü harfi ola
 | 10 arayüz dili | Türkçe, English, Deutsch, Français, Español, Português (Brasil), Italiano, 日本語, 简体中文, 한국어 |
 
 ## Kurulum
-`Hashido-Setup-1.9.3.exe` dosyasını çalıştırın ve sihirbazı izleyin (İleri › Kur › Son). Windows 10/11 (64 bit) yeter;
+`Hashido-Setup-1.9.4.exe` dosyasını çalıştırın ve sihirbazı izleyin (İleri › Kur › Son). Windows 10/11 (64 bit) yeter;
 başka bir şey kurmanız gerekmez: .NET programla birlikte gelir, [WinFsp](https://winfsp.dev) sürücüsü yoksa sihirbaz onu da kurar.
 Kurulumdan sonra Başlat menüsünde **Hashido** bulunur ve tepsi simgesi her oturumda kendiliğinden açılır.
 
@@ -64,6 +64,8 @@ de silinir; dil, görünüm, bildirim ve güncelleme ayarlarınız kalır.
   denenmez; parola sorulur, yenisiyle **Bu bilgisayarda hatırla** işaretlenirse kaydın yerini alır. Kayıtlı parola yazma
   iznini hiçbir zaman açmaz. **Ayarlar › Hatırlanan parolalar › Unut** kaydı siler.
   Kaydedilmeyen parola yeniden başlatmadan sonra yeniden sorulur.
+  Mac'in kendi güvenlik çipiyle şifrelenmiş birim (T2'li ya da Apple çipli Mac'in iç diski) açılamaz, çünkü anahtarı diskte değil:
+  parola sorulmaz, satırı nedenini söyler (1.9.4).
 - **Güncellemeler:** yeni sürüm çıkınca program onu indirir ve takılı Mac diski yokken kurar; Windows bir kez izninizi ister.
   Disk takılıysa yeni sürümün hazır olduğu sürüm başına bir kez haber verilir. Ana pencerenin altındaki bağlantı ve Ayarlar › Güncellemeler
   ("Şimdi denetle", sonra "Kur") da yeni sürümü sunar: önce güncelleme indirilir, sonra diskler güvenle çıkarılır; kurulmazsa
@@ -115,12 +117,18 @@ diski yeniden salt okunur bağlar.
   birimler, donanımla (T2/Apple Silicon) veya dosya başına anahtarla şifrelenmiş birimler, anlık görüntüsü olan (ör. Time Machine)
   diskler, macOS sistem/yedek birimleri, Fusion Drive, kotası olan birimler (birden çok birimli bölümde ayrılmış boyutu olanlar da)
   ve iç yapısında tutarsızlık görülen diskler. Böyle bir birim bulunduğu bölümün tamamını salt okunur bırakır.
-- Bu sürümde içeriği değiştirilemeyenler: Mac'te "Çoğalt" ile oluşturulmuş (klon) dosyalar ve macOS'un sıkıştırarak sakladığı
-  dosyalar (çoğunlukla uygulama ve sistem dosyaları; Finder ile kopyalanan belgeler ve fotoğraflar değil). Bunlar açılabilir,
-  kopyalanabilir, silinip taşınabilir; üzerine kaydedilmek istendiğinde Windows "erişim engellendi" der (kopyasını düzenleyin).
-- Gezgin'de silinen dosyalar Geri Dönüşüm Kutusu'na gitmez; Windows "kalıcı olarak silinsin mi?" diye sorar (USB bellekteki gibi).
+- Mac'te "Çoğalt" ile oluşturulmuş (klon) dosyalar ve macOS'un sıkıştırarak sakladığı dosyalar (çoğunlukla uygulama ve sistem
+  dosyaları) 1.9.4'ten beri düzenlenebilir: ilk değişiklikte klon kendi kopyasını alır (öbür kopya olduğu gibi kalır), sıkıştırılmış
+  dosya o andan sonra sıkıştırmasız saklanır. Desteklenmeyen bir yöntemle sıkıştırılmış ya da açılmış hâli 4 GiB'tan büyük dosya
+  salt okunur kalır: üzerine kaydedilmek istendiğinde Windows "erişim engellendi" der (kopyasını düzenleyin).
+- Gezgin'de silinen dosyalar Windows'un Geri Dönüşüm Kutusu'na gider (1.9.4); kutu onları diskte gizli bir klasörde tutar. Bunu
+  **Ayarlar › Yazılabilir diskler**'den kapatabilirsiniz; o zaman silme kalıcıdır ve Windows "kalıcı olarak silinsin mi?" diye
+  sorar (USB bellekteki gibi). Kutunun boyutundan büyük dosya, her sürücüde olduğu gibi kalıcı olarak silinir.
 - Windows'tan oluşturulan dosyalar Mac'te "bilinmeyen" sahipli (her kullanıcı açabilir), dosyalar 0644, klasörler 0755 izinlidir.
-  Windows erişim listeleri (ACL) ve ek veri akışları saklanmaz.
+  Küçük ek veri akışları (3 804 bayta kadar; ör. "internetten indirildi" işareti `Zone.Identifier`) ile salt okunur ve sistem
+  nitelikleri genişletilmiş öznitelik olarak saklanır (1.9.4); Mac'te sıradan genişletilmiş özniteliktirler. Windows erişim
+  listeleri (ACL), arşiv niteliği ve daha büyük akışlar saklanmaz: daha büyük akışı olan dosya yine kopyalanır, o akış olmadan.
+  Salt okunur sürücüde Mac uygulamalarının genişletilmiş öznitelikleri (`com.dropbox.attrs` gibi) akış olarak gösterilmez.
 
 ## Diski çıkarma
 Ana pencerede diskin adının yanındaki **Güvenle çıkar**'a tıklayın (tepsi panelinde: çıkarma simgesi). Birimler ayrılır, Windows diski çıkarır ve
@@ -169,6 +177,9 @@ Kurulumdan sonra araç PATH'e eklenmez; tam yoluyla çalıştırın: `& "C:\Prog
 ## Dosya adları
 - Türkçe karakterler dahil tüm Unicode adlar desteklenir. Mac'in adları farklı Unicode biçiminde (NFD) saklaması sorun değildir.
 - Mac'te büyük/küçük harf duyarsız birimlerde (varsayılan) Windows'taki gibi davranılır. "ı" ile "i" Mac'teki gibi farklı harflerdir.
+- Harf duyarlı Mac biriminde yalnız harf büyüklüğüyle ayrılan iki ad (`Rapor.txt`, `rapor.txt`) Windows'ta yan yana olamaz: biri
+  adını korur, öbürü `~2` ekiyle (`rapor~2.txt`) görünür ve yazılabilir sürücüde salt okunurdur; Mac'teki adlar değişmez.
+  Yazılabilir sürücüde `Rapor.txt` varken `rapor.txt` oluşturmak, Windows'taki gibi reddedilir.
 - Mac'te geçerli olup Windows'ta yasak olan karakterler (`: * ? " < > | \`, sondaki nokta ve boşluk) Windows'un ve macOS'un
   dosya paylaşımında kullandığı standart eşlemeyle (SFM) özel karakterlere çevrilir. Gezgin'de görünür, açılır ve kopyalanabilir.
 - Windows'a ayrılmış adlar Mac'te sıradan dosya adıdır: `NUL` her Windows'ta, eski sürümlerde `CON`, `AUX`, `COM1`, `aux.txt` ve
