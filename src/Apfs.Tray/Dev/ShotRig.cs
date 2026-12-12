@@ -118,20 +118,27 @@ internal static class ShotRig
                 await MotionProbe.RunAsync(probed, o.Png);
                 return;
             case "main":
+            case "main-update":   // 1.9.5 P2: "Güncellemeyi yükle" düğmesi + alt çubukta "9.9.9 sürümü çıktı"
+            case "main-update-narrow": // 1.9.5 P2: en dar pencerede düğme sığmazsa başlığın altına iner
+            case "main-current":  // 1.9.5 P2: alt çubukta "Hashido güncel"
+            case "main-support":  // 1.9.5 P2: destek satırı (sorunsuz liste için --fake readme)
             case "settings":
+            case "settings-support":
             case "settings-notify":
             case "settings-update":
             case "settings-update-narrow":
             case "settings-narrow": // 1.9.0: başlık en dar pencerede sarılır, kesilmez
                 // settings-update: Güncellemeler kartında bilinen yeni sürüm + "Kur" (1.9.0). Kullanıcı ayarları geçici bir HKCU anahtarında
                 // (gerçek Update* değerlerine dokunulmaz; çıkışta silinir), güncelleme hizmeti sahte (ağ yok, setup başlamaz)
-                TrayFeatures? features = o.View.StartsWith("settings-update", StringComparison.Ordinal) ? ShotFeatures(host) : null;
+                TrayFeatures? features = o.View.StartsWith("settings-update", StringComparison.Ordinal) || o.View.StartsWith("main-update", StringComparison.Ordinal) ? ShotFeatures(host, "update")
+                    : o.View is "main-current" or "main-support" or "settings" or "settings-support" ? ShotFeatures(host, o.View == "main-support" ? "support" : "current")
+                    : null;
                 var main = new MainWindow(app, features);
-                if (o.View is "settings-update-narrow" or "settings-narrow") main.Width = main.MinWidth;
+                if (o.View is "settings-update-narrow" or "settings-narrow" or "main-update-narrow") main.Width = main.MinWidth;
                 if (o.Fake == "readme") main.Height = main.Height * 107 / 100; // README: üç disk kaydırma çubuğusuz sığsın
                 OffScreen(main);
                 await Task.Delay(800);
-                if (o.View != "main")
+                if (!o.View.StartsWith("main", StringComparison.Ordinal))
                 {
                     main.OpenSettings();
                     await Task.Delay(900);
@@ -144,7 +151,12 @@ internal static class ShotRig
                     expander.BringIntoView();
                     await Task.Delay(500);
                 }
-                if (features is not null) // Güncellemeler kartı görünür yere kaydırılır
+                if (o.View == "settings-support") // 1.9.5 P2.3: "Geliştiriciyi destekle" kartı görünür yere kaydırılır
+                {
+                    Descendants(main).OfType<ActionButton>().First(b => b.IsVisible && AutomationName(b) == WinText.U("Action.Sponsor")).BringIntoView();
+                    await Task.Delay(500);
+                }
+                if (o.View.StartsWith("settings-update", StringComparison.Ordinal)) // Güncellemeler kartı görünür yere kaydırılır
                 {
                     Descendants(main).OfType<ActionButton>().First(b => b.IsVisible && AutomationName(b) == WinText.U("Action.Install")).BringIntoView();
                     await Task.Delay(500);
@@ -181,10 +193,11 @@ internal static class ShotRig
     private static string AutomationName(DependencyObject o) => System.Windows.Automation.AutomationProperties.GetName(o);
 
     /// <summary>
-    /// "settings-update" için: ayarlar geçici HKCU anahtarında ("9.9.9 sürümü çıktı" bilinir), güncelleme hizmetleri sahte. Geçici
-    /// anahtar süreç çıkarken silinir.
+    /// "settings-update"/"main-update" için ("9.9.9 sürümü çıktı" bilinir), "main-current"/"settings" için (bu sürüm az önce "güncel"
+    /// dedi), "main-support" için (güncel + destek satırının koşulları: 30 gün, 9 kullanım günü): ayarlar geçici HKCU anahtarında,
+    /// güncelleme hizmetleri sahte (ağ yok, setup başlamaz). Geçici anahtar süreç çıkarken silinir.
     /// </summary>
-    private static TrayFeatures ShotFeatures(IUiHost host)
+    private static TrayFeatures ShotFeatures(IUiHost host, string kind)
     {
         string old = LanguageSetting.KeyPath, temp = old + " Shot " + Guid.NewGuid().ToString("N")[..8];
         LanguageSetting.KeyPath = temp;
@@ -192,8 +205,21 @@ internal static class ShotRig
         {
             try { Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(temp, throwOnMissingSubKey: false); } catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
         };
-        UserSettings.UpdateNotifiedVersion = "9.9.9";
-        UserSettings.UpdateUrl = "https://github.com/ErsinZorba/Hashido/releases/tag/v9.9.9";
+        if (kind == "update")
+        {
+            UserSettings.UpdateNotifiedVersion = "9.9.9";
+            UserSettings.UpdateUrl = "https://github.com/ErsinZorba/Hashido/releases/tag/v9.9.9";
+        }
+        else
+        {
+            UserSettings.UpdateCheckedBy = "1.9.0";
+            UserSettings.UpdateLastCheckUtc = DateTime.UtcNow;
+        }
+        if (kind == "support")
+        {
+            UserSettings.FirstRunUtc = DateTime.UtcNow.AddDays(-30);
+            UserSettings.UsageDays = "9;2000-01-01";
+        }
         string dir = Path.Combine(Path.GetTempPath(), "hashido-shot-" + Guid.NewGuid().ToString("N")[..8]);
         var services = new UpdateServices((_, _) => null, () => new Version(1, 9, 0), _ => Task.FromResult(new UpdateCheckResult(true, null)),
             Path.Combine(dir, "updates"), d => new UpdateDownloader(d), () => true, () => false, (_, _) => null, _ => { }, _ => { });
@@ -212,6 +238,45 @@ internal static class ShotRig
         // Pencere yeniden boylandıktan hemen sonra WPF yeni kareyi henüz sunmamış olabilir: çekim tek renkse kısa bekleyip yeniden
         // (2.4'te 104 çekimin 2'sinde panel boş beyazdı)
         for (int attempt = 0; attempt < 5 && !Save(h, png); attempt++) await Task.Delay(400);
+        RenderIfBlank(target, h, png);
+    }
+
+    /// <summary>
+    /// PrintWindow yalnız çerçeveyi verip istemci alanını boş bıraktıysa (2026-12-11'den beri bu makinede ekran dışı WPF penceresinde, eski
+    /// derlemelerde de; ekran açıkken de), istemci alanı WPF'in kendi çizicisiyle (<see cref="RenderTargetBitmap"/>) çizilip çerçevenin
+    /// içine konur. Pencere yine ekran dışında kalır; Mica yok (düzenekte zemin zaten düz, <see cref="Look.Plain"/>).
+    /// </summary>
+    private static void RenderIfBlank(Window target, IntPtr hwnd, string png)
+    {
+        BitmapSource shot;
+        using (var s = File.OpenRead(png)) shot = BitmapFrame.Create(s, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+        GetWindowRect(hwnd, out var r);
+        var origin = DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, out var frame, Marshal.SizeOf<RECT>()) == 0 ? (frame.Left, frame.Top) : (r.Left, r.Top);
+        var client = target.PointToScreen(new Point(0, 0));
+        int x = (int)Math.Round(client.X) - origin.Item1, y = (int)Math.Round(client.Y) - origin.Item2;
+        var dpi = VisualTreeHelper.GetDpi(target);
+        int w = Math.Min((int)Math.Ceiling(target.ActualWidth * dpi.DpiScaleX), shot.PixelWidth - x), hgt = Math.Min((int)Math.Ceiling(target.ActualHeight * dpi.DpiScaleY), shot.PixelHeight - y);
+        if (x < 0 || y < 0 || w <= 0 || hgt <= 0) return;
+        // Boşluk sınaması istemci alanının ortasında (kenardaki çerçeve çizgisi sayılmasın)
+        int sw = w * 8 / 10, sh = hgt * 8 / 10;
+        var px = new byte[sw * sh * 4];
+        new FormatConvertedBitmap(shot, PixelFormats.Bgra32, null, 0).CopyPixels(new Int32Rect(x + w / 10, y + hgt / 10, sw, sh), px, sw * 4, 0);
+        for (int i = 4; i < px.Length; i += 4)
+            if (px[i] != px[0] || px[i + 1] != px[1] || px[i + 2] != px[2]) return; // istemci alanı çizilmiş
+        var content = new RenderTargetBitmap(w, hgt, dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
+        content.Render(target);
+        var dv = new DrawingVisual();
+        using (var dc = dv.RenderOpen())
+        {
+            dc.DrawImage(shot, new Rect(0, 0, shot.PixelWidth, shot.PixelHeight));
+            dc.DrawImage(content, new Rect(x, y, w, hgt));
+        }
+        var all = new RenderTargetBitmap(shot.PixelWidth, shot.PixelHeight, 96, 96, PixelFormats.Pbgra32);
+        all.Render(dv);
+        var enc = new PngBitmapEncoder();
+        enc.Frames.Add(BitmapFrame.Create(all));
+        using var stream = File.Create(png);
+        enc.Save(stream);
     }
 
     /// <summary>

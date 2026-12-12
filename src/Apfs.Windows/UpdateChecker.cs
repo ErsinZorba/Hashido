@@ -23,7 +23,9 @@ public sealed record UpdateCheckResult(bool Answered, UpdateInfo? Update, string
 /// Release'teki setup dosyası (1.8.0): <see cref="UpdateChecker"/> yalnız açık deponun o sürüm etiketindeki
 /// <c>Hashido-Setup-&lt;sürüm&gt;.exe</c> dosyasını, GitHub'ın verdiği <c>digest</c> (sha256) ve boyutla kabul eder.
 /// </summary>
-public sealed record UpdateSetup(Uri Url, string FileName, long Size, byte[] Sha256)
+/// <param name="Signature">1.9.5: Release notundaki yayın imzası (64 bayt, <see cref="ReleaseSignature.FromReleaseNote"/>; yoksa null →
+/// hizmet sessiz kuramaz).</param>
+public sealed record UpdateSetup(Uri Url, string FileName, long Size, byte[] Sha256, byte[]? Signature = null)
 {
     /// <summary>Kabul edilen boyut aralığı (bugünkü setup ~38 MB).</summary>
     public const long MinSize = 1L << 20, MaxSize = 200L << 20;
@@ -34,9 +36,10 @@ public sealed record UpdateSetup(Uri Url, string FileName, long Size, byte[] Sha
 /// <summary>
 /// "Yeni sürüm var" denetimi: GitHub'ın herkese açık API'sinde son Release (taslak ve ön sürüm hariç). Burada hiçbir şey
 /// indirilmez (setup'ı <see cref="UpdateDownloader"/> indirir ve doğrular); istekte genel bir User-Agent dışında bilgi yoktur (e-posta, kimlik, cihaz bilgisi gönderilmez). Her hata "yeni sürüm yok"
-/// sayılır. Günde bir kez ve sürüm başına bir bildirim kuralı <see cref="ShouldCheck"/> / <see cref="ShouldNotify"/>'da.
+/// sayılır. Denetim sıklığı <see cref="UpdatePolicy.ShouldCheck"/>'te, sürüm başına bir bildirim kuralı <see cref="ShouldNotify"/>'da.
+/// API 403/429 verirse (kimliksiz sınır, 1.9.5) sürüm <c>github.com/…/releases/latest</c> yönlendirmesinden okunur (<see cref="LatestPage"/>).
 /// </summary>
-public sealed class UpdateChecker : IDisposable
+public sealed partial class UpdateChecker : IDisposable
 {
     /// <summary>Açık depo (1.3.0 ve öncesi eski adı APFS-For-Windows kullanır; GitHub yönlendirir).</summary>
     public const string DefaultApi = "https://api.github.com/repos/ErsinZorba/Hashido/releases/latest";
@@ -52,7 +55,11 @@ public sealed class UpdateChecker : IDisposable
     internal static Uri ApiFor(string pipeName, string? env) =>
         pipeName != Ipc.PipeProtocol.DefaultPipeName && Uri.TryCreate(env, UriKind.Absolute, out var u) ? u : new Uri(DefaultApi);
 
-    public static readonly TimeSpan CheckInterval = TimeSpan.FromDays(1);
+    /// <summary>
+    /// API sınırı dolunca yedek (1.9.5, P1.5): GitHub'ın son Release sayfası etikete yönlendirir (<c>…/releases/tag/v1.9.5</c>). Yalnız
+    /// yönlendirmenin hedefinden sürüm okunur, gövde okunmaz; setup bilgisi yoktur (kurulum için taze API yanıtı gerekir).
+    /// </summary>
+    public const string LatestPage = "https://github.com/ErsinZorba/Hashido/releases/latest";
 
     private readonly Uri _api;
     private readonly HttpClient _http;
@@ -93,7 +100,13 @@ public sealed class UpdateChecker : IDisposable
                 _log(WinText.T("Update.ProxyAuth"));
                 return UpdateCheckResult.Failed("ProxyAuth");
             }
-            if (!resp.IsSuccessStatusCode) return UpdateCheckResult.Failed("Http" + (int)resp.StatusCode);
+            if (!resp.IsSuccessStatusCode)
+            {
+                int status = (int)resp.StatusCode;
+                // Kimliksiz sınır doldu (403/429): sürüm Release sayfasının yönlendirmesinden (1.9.5); o da olmazsa asıl neden
+                if (status is 403 or 429 && !IsLoopback(_api) && await FromLatestPageAsync(current, ct) is { } fallback) return fallback;
+                return UpdateCheckResult.Failed("Http" + status);
+            }
             await using var s = await resp.Content.ReadAsStreamAsync(ct);
             using var doc = await JsonDocument.ParseAsync(s, cancellationToken: ct);
             var r = doc.RootElement;
@@ -122,6 +135,34 @@ public sealed class UpdateChecker : IDisposable
             });
         }
     }
+
+    /// <summary>
+    /// <see cref="LatestPage"/>'in yönlendirmesinden sürüm (1.9.5, P1.5): yönlendirme hedefi (3xx'te <c>Location</c>, izlenmişse son istek
+    /// adresi) <see cref="IsReleasePage"/> süzgecinden geçen <c>…/releases/tag/v&lt;a.b.c&gt;</c> olmalı; gövde okunmaz. Daha yeniyse setup
+    /// bilgisiz <see cref="UpdateInfo"/>, değilse "güncel"; hedef tutmazsa ya da istek olmazsa null (çağıran asıl hatayı döndürür).
+    /// </summary>
+    private async Task<UpdateCheckResult?> FromLatestPageAsync(Version current, CancellationToken ct)
+    {
+        try
+        {
+            var page = new Uri(LatestPage);
+            using var resp = await _http.GetAsync(page, HttpCompletionOption.ResponseHeadersRead, ct);
+            Uri? target = (int)resp.StatusCode is >= 300 and < 400
+                ? resp.Headers.Location is { } loc ? (loc.IsAbsoluteUri ? loc : new Uri(page, loc)) : null
+                : resp.IsSuccessStatusCode ? resp.RequestMessage?.RequestUri : null;
+            if (target is null || target == page || !IsReleasePage(target)) return null;
+            var m = TagPath().Match(target.AbsolutePath);
+            if (!m.Success || !Version.TryParse(m.Groups[1].Value, out var version)) return null;
+            return new UpdateCheckResult(true, Normalize(version) > Normalize(current) ? new UpdateInfo(version, target) : null);
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException or InvalidOperationException or UriFormatException)
+        {
+            return null;
+        }
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"^/ErsinZorba/Hashido/releases/tag/v([0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5})$")]
+    private static partial System.Text.RegularExpressions.Regex TagPath();
 
     /// <summary>
     /// Açık deponun Release sayfası mı (1.9.1): yalnız https, github.com ve <c>/ErsinZorba/Hashido/releases/</c> yolu. Kayıt
@@ -155,7 +196,8 @@ public sealed class UpdateChecker : IDisposable
             if (!a.TryGetProperty("digest", out var d) || d.GetString() is not { } digest || !digest.StartsWith("sha256:", StringComparison.Ordinal)) return null;
             string hex = digest["sha256:".Length..];
             if (hex.Length != 64 || !hex.All(Uri.IsHexDigit)) return null;
-            return new UpdateSetup(url, name, size, Convert.FromHexString(hex));
+            string? body = release.TryGetProperty("body", out var b) && b.ValueKind == JsonValueKind.String ? b.GetString() : null;
+            return new UpdateSetup(url, name, size, Convert.FromHexString(hex), ReleaseSignature.FromReleaseNote(body));
         }
         return null;
     }
@@ -172,10 +214,6 @@ public sealed class UpdateChecker : IDisposable
 
     /// <summary>1.4 ile 1.4.0 eşit sayılsın (Revision yok sayılır).</summary>
     public static Version Normalize(Version v) => new(v.Major, Math.Max(0, v.Minor), Math.Max(0, v.Build));
-
-    /// <summary>Günde bir kez: son denemeden bu yana <see cref="CheckInterval"/> geçtiyse (saat geri alındıysa da) denenir.</summary>
-    public static bool ShouldCheck(DateTime? lastCheckUtc, DateTime nowUtc) =>
-        lastCheckUtc is not { } last || nowUtc - last >= CheckInterval || last > nowUtc;
 
     /// <summary>Sürüm başına bir bildirim: bu sürüm daha önce bildirilmediyse.</summary>
     public static bool ShouldNotify(UpdateInfo info, string? notifiedVersion) =>

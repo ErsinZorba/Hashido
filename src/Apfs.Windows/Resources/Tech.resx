@@ -387,6 +387,24 @@ Encrypted volumes: --password-prompt (asks for the password) or --password-stdin
   <data name="Svc.EjectRefused" xml:space="preserve">
     <value>{0}: eject refused: {1}</value>
   </data>
+  <data name="Svc.KeyHandoverFailed" xml:space="preserve">
+    <value>Unlocked volume keys could not be handed to the new version ({0}); it will ask for the password.</value>
+  </data>
+  <data name="Svc.KeyHandoverReceived" xml:space="preserve">
+    <value>{0} unlocked volume key(s) taken over from the previous version (in memory).</value>
+  </data>
+  <data name="Svc.KeyHandoverRejected" xml:space="preserve">
+    <value>{0}: the taken-over key does not open volume {1}; the password will be asked.</value>
+  </data>
+  <data name="Svc.KeyHandoverUnused" xml:space="preserve">
+    <value>{0} taken-over volume key(s) were not used and were cleared.</value>
+  </data>
+  <data name="Svc.KeyHandoverUsed" xml:space="preserve">
+    <value>{0}: volume {1} opened with the key taken over from the previous version.</value>
+  </data>
+  <data name="Svc.KeyHandoverWritten" xml:space="preserve">
+    <value>{0} unlocked volume key(s) handed to the new version in memory (not written to disk).</value>
+  </data>
   <data name="Svc.Mounted" xml:space="preserve">
     <value>{0}: "{1}" mounted as {2}.</value>
   </data>
@@ -501,6 +519,9 @@ Encrypted volumes: --password-prompt (asks for the password) or --password-stdin
   <data name="Svc.PowerSuspend" xml:space="preserve">
     <value>Sleep: {0} write session(s) put on hold, {1} saved ({2} ms); {3} gate(s) frozen, {4} with a write still running.</value>
   </data>
+  <data name="Svc.WinFspMissing" xml:space="preserve">
+    <value>WinFsp could not be loaded ({0} was found neither by name nor in the WinFsp installation folder); the service stops without starting. Reinstalling the program installs WinFsp too.</value>
+  </data>
   <data name="Svc.WritesResumedVerified" xml:space="preserve">
     <value>{0}: the disk identity was verified; writing continues.</value>
   </data>
@@ -546,6 +567,9 @@ Encrypted volumes: --password-prompt (asks for the password) or --password-stdin
   <data name="Update.BadHash" xml:space="preserve">
     <value>Update rejected: the SHA-256 checksum does not match the release.</value>
   </data>
+  <data name="Update.BadSignature" xml:space="preserve">
+    <value>The release signature of update {0} does not match; the file was deleted and the version is held for 24 hours.</value>
+  </data>
   <data name="Update.BadSize" xml:space="preserve">
     <value>Update rejected: size {0} bytes, expected {1}.</value>
   </data>
@@ -554,6 +578,9 @@ Encrypted volumes: --password-prompt (asks for the password) or --password-stdin
   </data>
   <data name="Update.CleanUpFailed" xml:space="preserve">
     <value>could not clean up the updates folder: {0}: {1}</value>
+  </data>
+  <data name="Update.ConfigRefused" xml:space="preserve">
+    <value>An update setting change from a non-administrator account was ignored.</value>
   </data>
   <data name="Update.Declined" xml:space="preserve">
     <value>Update {0}: setup ended with code {1}; it is not offered automatically for 24 hours.</value>
@@ -570,11 +597,32 @@ Encrypted volumes: --password-prompt (asks for the password) or --password-stdin
   <data name="Update.NoSetup" xml:space="preserve">
     <value>Version {0}: the release has no verifiable setup file.</value>
   </data>
+  <data name="Update.NoSignature" xml:space="preserve">
+    <value>Release {0} has no release signature; the service does not install it (the tray offers it with Windows' permission).</value>
+  </data>
   <data name="Update.NotApplied" xml:space="preserve">
     <value>Update {0} was not applied (installed version {1}); it is not offered automatically for 24 hours.</value>
   </data>
   <data name="Update.ProxyAuth" xml:space="preserve">
     <value>Update could not reach GitHub: the proxy server requires sign-in (HTTP 407). Hashido does not send credentials to a proxy.</value>
+  </data>
+  <data name="Update.ServiceApplied" xml:space="preserve">
+    <value>Update applied: {0} → {1}.</value>
+  </data>
+  <data name="Update.ServiceDisabled" xml:space="preserve">
+    <value>Automatic update installation by the service turned off (administrator's choice); the service no longer checks for updates.</value>
+  </data>
+  <data name="Update.ServiceEnabled" xml:space="preserve">
+    <value>Automatic update installation by the service turned on (administrator's choice).</value>
+  </data>
+  <data name="Update.ServiceError" xml:space="preserve">
+    <value>Service update loop error: {0}: {1}</value>
+  </data>
+  <data name="Update.ServiceInstalling" xml:space="preserve">
+    <value>Service is installing update {0} ({1}).</value>
+  </data>
+  <data name="Update.ServiceReady" xml:space="preserve">
+    <value>Update {0} downloaded and verified (size, SHA-256, release signature, version); waiting for a moment when no disk is in use.</value>
   </data>
   <data name="Update.Stalled" xml:space="preserve">
     <value>Update download stopped: no progress for {0} s.</value>
@@ -590,5 +638,8 @@ Encrypted volumes: --password-prompt (asks for the password) or --password-stdin
   </data>
   <data name="Update.Started" xml:space="preserve">
     <value>Update {0}: setup started.</value>
+  </data>
+  <data name="Update.StateWriteFailed" xml:space="preserve">
+    <value>Update state could not be saved: {0}</value>
   </data>
 </root>

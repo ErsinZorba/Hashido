@@ -66,7 +66,23 @@ internal sealed class MountManager : IDisposable
         // Yalnız geliştirme modu (testler): bütün aygıt adı adayları ayrılmış sayılır (Windows 10 kuralı; yeni Windows'ta yalnız NUL öyle)
         if (imageSources is not null && Environment.GetEnvironmentVariable("APFS_DEV_RESERVED_NAMES") == "all")
             Apfs.Util.WindowsNames.ReservedRule = static _ => true;
+        // Geliştirme modunda (testler) varsayılan 0: testlerin çoğu açılışta takılı görüntünün "bağlandı" bildirimine bakar
+        _quietAttachMs = imageSources is null ? (long)QuietAttachWindow.TotalMilliseconds
+            : int.TryParse(Environment.GetEnvironmentVariable("APFS_DEV_QUIET_ATTACH_MS"), out int quiet) && quiet > 0 ? quiet : 0;
+        _quietAttachUntil = Environment.TickCount64 + _quietAttachMs;
     }
+
+    /// <summary>
+    /// Hizmet açıldıktan ve bilgisayar uyandıktan sonra bu süre içinde bağlanan diske "bağlandı" bildirimi eklenmez, yalnız günlük
+    /// (1.9.5, kullanıcı 2026-12-09): disk zaten takılıydı, kullanıcı bir şey yapmadı (Windows da açılışta takılı diske bildirim
+    /// göstermez). Tepsi hizmetten önce sorarsa (kurulum, güncelleme, hızlı oturum açılışı) bildirim "canlı" sayılıp gösteriliyordu
+    /// (gerçek 1.9.4 kurulumunda ölçüldü); tepsinin açılış süzgeci (<c>AppController.MissedNotices</c>) bu yarışı kapatamıyordu.
+    /// USB diskin önyüklemede ya da uyanışta geç belirmesi için 60 sn. Uyarılar ve hatalar bu kurala girmez.
+    /// </summary>
+    public static readonly TimeSpan QuietAttachWindow = TimeSpan.FromSeconds(60);
+    private readonly long _quietAttachMs;
+    /// <summary>"Bağlandı" bildiriminin susturulduğu sürenin sonu (<see cref="Environment.TickCount64"/>; <see cref="_gate"/> altında).</summary>
+    private long _quietAttachUntil;
 
     /// <summary>Güvenle çıkar'ın aygıt adımı (geliştirme modunda <c>APFS_DEV_EJECT_VETO</c> ile sahtesi).</summary>
     private readonly IDiskEjector _ejector;
@@ -94,6 +110,17 @@ internal sealed class MountManager : IDisposable
         public DeviceNotifications.Registration? RemovalWatch { get; set; }
         /// <summary>Disk bırakılınca (çıkarma, içerik değişimi, hizmet durması) iptal edilir: süren kilit açma kayıtlar arasında durur.</summary>
         public CancellationTokenSource Released { get; } = new();
+        /// <summary>
+        /// Son kullanım anı (<see cref="Environment.TickCount64"/>; 1.9.5, sessiz kurulumun "5 dk boşta" koşulu): izlemeye alındığı an
+        /// (yeni takılan disk de "kullanıldı" sayılır) ve bir bölümün sürücüleri yeniden bağlanmak üzere kaldırıldığı an (yazmaya
+        /// açma, "Salt okunura dön"). Yeni sürücünün kendi geçmişi yok: damga olmasa az önce kopyalanıp salt okunura döndürülen disk
+        /// hemen "boşta" sayılırdı.
+        /// </summary>
+        private long _lastActivity = Environment.TickCount64;
+        public long LastActivity => Interlocked.Read(ref _lastActivity);
+        public void NoteActivity() => Interlocked.Exchange(ref _lastActivity, Environment.TickCount64);
+        /// <summary>Yalnız geliştirme modu: son kullanımı <paramref name="ms"/> geriye alır (eski takılmış diski taklit eder).</summary>
+        public void AgeActivity(long ms) => Interlocked.Add(ref _lastActivity, -ms);
         /// <summary>APFS bölüm sırası → yazma oturumu (o bölüm yazmaya açıksa).</summary>
         public Dictionary<int, ContainerWrite> Writes { get; } = [];
         /// <summary>APFS bölüm sırası → son "yazmaya izin ver" denemesinin ret nedeni.</summary>
@@ -405,10 +432,13 @@ internal sealed class MountManager : IDisposable
             ServiceLog.Write(WinText.T("Svc.AttachStopped", key));
             return false;
         }
-        // Disk başına tek özet (çok bölümlü/birimli diskte birim başına bildirim yağıyordu); kilitli birim parola penceresiyle sorulur
-        if (mounted.Count == 1)
+        // Disk başına tek özet (çok bölümlü/birimli diskte birim başına bildirim yağıyordu); kilitli birim parola penceresiyle sorulur.
+        // Hizmet açılışında ya da uyanıştan hemen sonra bulunan diske özet yok (QuietAttachWindow; birim satırları günlükte)
+        bool quiet;
+        lock (_gate) quiet = Environment.TickCount64 < _quietAttachUntil;
+        if (!quiet && mounted.Count == 1)
             AddNotice("bilgi", WinText.U("Notice.Mounted", mounted[0].Name, mounted[0].Mount!.MountPoint));
-        else if (mounted.Count > 1)
+        else if (!quiet && mounted.Count > 1)
             AddNotice("bilgi", WinText.U("Notice.DiskMounted", disk.Description, string.Join(", ", mounted.Select(v => v.Mount!.MountPoint))));
         return true;
     }
@@ -429,6 +459,9 @@ internal sealed class MountManager : IDisposable
         disk.Containers.Clear();
         disk.RemovalWatch?.Dispose();
         disk.RemovalWatch = null;
+        // Yayımlanmamış diskte anahtar yalnız devirden gelir (kilit açma listedeki diske eklenir): yine de sıfırlanır (1.9.5)
+        foreach (var k in disk.Keys.Values) k.Dispose();
+        disk.Keys.Clear();
     }
 
     /// <summary>
@@ -455,6 +488,7 @@ internal sealed class MountManager : IDisposable
             IReadOnlyList<VolumeOpenResult> opened = [];
             try
             {
+                AdoptHandover(disk, c); // güncellemeden hemen sonra: önceki sürümün kilidini açtığı birim parola sormaz (1.9.5)
                 opened = c.OpenVolumes(keys: KeysOf(disk));
                 foreach (var r in opened)
                 {
@@ -558,6 +592,7 @@ internal sealed class MountManager : IDisposable
             volumes = disk.Volumes.Where(v => v.ContainerIndex == p).ToList();
             disk.Volumes.RemoveAll(v => v.ContainerIndex == p);
             disk.Containers.Remove(p, out c);
+            disk.NoteActivity(); // kaldırılan sürücülerin geçmişi gider; yeniden bağlama kullanım sayılır
         }
         foreach (var tv in volumes)
         {
@@ -1146,6 +1181,9 @@ internal sealed class MountManager : IDisposable
             // Yalnız geliştirme modu (testler): yazmaya açma süren bir istekle (ya da uykuyla) yarışan işi sınamak için pencereyi genişletir
             DevPause("APFS_DEV_ENABLE_DELAY_MS");
             using var c = SourceOpener.OpenContainer(disk.Device, container, ownsDevice: false);
+            // Yalnız geliştirme modu (1.9.5): tam denetimin belleği biterse kapı reddeder, hizmet düşmez (aşağıdaki catch)
+            if (_imageSources is not null && Environment.GetEnvironmentVariable("APFS_DEV_GATE_OOM") == "1")
+                throw new OutOfMemoryException("APFS_DEV_GATE_OOM");
             gate = WriteGate.Evaluate(c, keys);
             if (!gate.Allowed)
             {
@@ -1372,6 +1410,7 @@ internal sealed class MountManager : IDisposable
                 closed = true;
                 volumes = disk.Volumes.Where(v => v.ContainerIndex == container).ToList();
                 disk.Volumes.RemoveAll(v => v.ContainerIndex == container);
+                disk.NoteActivity(); // sessiz kurulumun "5 dk boşta" koşulu: yazılabilir sürücünün geçmişi onunla gider
                 sleep = write.Sleep;
             }
             // Yalnız geliştirme modu (testler): oturum listeden çıktı, henüz kaydedilmedi (bu arada gelen uykuyu sınamak için)
@@ -1416,6 +1455,7 @@ internal sealed class MountManager : IDisposable
                 catch (Exception e) { ServiceLog.Write(WinText.T("Svc.WritableUnmountError", disk.Key, e.Message)); }
                 tv.WritableMount = null;
             }
+            disk.NoteActivity(); // ayırma sürerken gelen son yazımlar da sayılsın
             if (abandon)
             {
                 // Sürücüler durdu (yeni değişiklik gelmez); terk edilen değişiklik var mı, oturum bırakılmadan önce (uykuda: karar bildirimi)
@@ -1796,6 +1836,8 @@ internal sealed class MountManager : IDisposable
         lock (_gate)
         {
             _powerEpoch++;
+            // Uyanışta yeniden belirecek diskler "bağlandı" demesin; uyanış iletisi gelmezse de en geç bu süre (ResumeFromSleep yeniler)
+            _quietAttachUntil = Environment.TickCount64 + _quietAttachMs;
             foreach (var d in _disks.Values)
                 foreach (var (p, w) in d.Writes)
                 {
@@ -1859,7 +1901,10 @@ internal sealed class MountManager : IDisposable
     {
         List<(TrackedDisk Disk, int Container, ContainerWrite Write)> marked;
         lock (_gate)
+        {
+            _quietAttachUntil = Environment.TickCount64 + _quietAttachMs; // uyanışta yeniden belirecek diskler "bağlandı" demesin
             marked = [.. _disks.Values.SelectMany(d => d.Writes.Where(kv => kv.Value.Sleep != SleepNone).Select(kv => (d, kv.Key, kv.Value)))];
+        }
         int closedCount = 0;
         foreach (var group in marked.GroupBy(m => m.Disk))
         {
@@ -1894,6 +1939,53 @@ internal sealed class MountManager : IDisposable
     /// <summary>Yalnız geliştirme modu (testler): görüntü kaynaklı hizmet.</summary>
     public bool IsDevelopment => _imageSources is not null;
 
+    // ---------------- Sessiz güncellemenin disk durumu (1.9.5, surum195Plan P3.4) ----------------
+
+    private int _operations; // süren kilit açma / çıkarma / yazmaya geçiş isteği (kanal; Interlocked)
+
+    /// <summary>Kanaldan gelen disk işi sürüyor (kilit açma, çıkarma, yazmaya aç/kapat): bitene dek sessiz kurulum başlamaz.</summary>
+    public IDisposable Operation()
+    {
+        Interlocked.Increment(ref _operations);
+        return new OperationScope(this);
+    }
+
+    private sealed class OperationScope(MountManager owner) : IDisposable
+    {
+        private int _done;
+        public void Dispose() { if (Interlocked.Exchange(ref _done, 1) == 0) Interlocked.Decrement(ref owner._operations); }
+    }
+
+    /// <summary>
+    /// Sessiz kurulum kararı için disklerin durumu: disk sayısı, yazma oturumu (ya da süren geçiş), bütün açık tanıtıcılar (boşta olanlar
+    /// dahil) ve son kullanımdan beri geçen süre (son açılış/okuma/yazma; yeni takılan disk ve yeniden bağlanan bölüm de
+    /// "kullanıldı" sayılır: <see cref="TrackedDisk.LastActivity"/>).
+    /// </summary>
+    public ServiceDiskState UpdateDiskState()
+    {
+        long now = Environment.TickCount64;
+        int disks, open = 0;
+        bool writable;
+        long idleMs = long.MaxValue;
+        lock (_gate)
+        {
+            disks = _disks.Count;
+            writable = _disks.Values.Any(d => d.Writes.Count > 0 || d.Switching.Count > 0);
+            foreach (var d in _disks.Values)
+            {
+                idleMs = Math.Min(idleMs, Math.Max(0, now - d.LastActivity));
+                foreach (var v in d.Volumes)
+                {
+                    open += (v.Mount?.FileSystem.OpenFileCount ?? 0) + (v.WritableMount?.FileSystem.OpenFileCount ?? 0);
+                    foreach (long last in new[] { v.Mount?.FileSystem.LastIoTicks, v.WritableMount?.FileSystem.LastIoTicks }.OfType<long>())
+                        if (last > long.MinValue / 2) idleMs = Math.Min(idleMs, Math.Max(0, now - last));
+                }
+            }
+        }
+        var idle = idleMs == long.MaxValue ? TimeSpan.MaxValue : TimeSpan.FromMilliseconds(idleMs);
+        return new ServiceDiskState(disks, writable, open, idle, Volatile.Read(ref _operations) > 0);
+    }
+
     /// <summary>Yalnız geliştirme modu ("dev-power"): uyku (true) ya da uyanış (false), gerçek güç olayının yoluyla.</summary>
     public void DevPower(bool sleep)
     {
@@ -1904,6 +1996,14 @@ internal sealed class MountManager : IDisposable
             try { ResumeFromSleep(); }
             catch (Exception e) { ServiceLog.Write(WinText.T("Svc.PowerEventFailed", e.Message)); }
         }, null);
+    }
+
+    /// <summary>Yalnız geliştirme modu ("dev-disk-state"): disklerin son kullanımını <paramref name="ageMs"/> geriye alır, sonra durumu verir.</summary>
+    public ServiceDiskState DevDiskState(int ageMs)
+    {
+        if (_imageSources is not null)
+            lock (_gate) foreach (var d in _disks.Values) d.AgeActivity(Math.Max(0, ageMs));
+        return UpdateDiskState();
     }
 
     /// <summary>Yalnız geliştirme modu ("dev-identity-fail"): sıradaki <paramref name="count"/> kimlik okuması hata verir.</summary>
@@ -2035,6 +2135,134 @@ internal sealed class MountManager : IDisposable
         finally
         {
             if (scanHeld) _scanLock.Exit();
+            DropHandover(logUnused: false);
         }
+    }
+
+    // ---------------- Güncellemede anahtar devri (1.9.5, kullanıcı kararı 2026-12-12) ----------------
+
+    /// <summary>Önceki hizmetten devralınıp henüz birimine uygulanmamış anahtarlar (<see cref="_gate"/> altında).</summary>
+    private List<VolumeKey> _handover = [];
+    private Timer? _handoverExpiry;
+
+    /// <summary>Devralınan anahtarlar en çok bu kadar bekler (takılı disk açılışın ilk taramasında bağlanır; geç uyanan USB için pay).</summary>
+    public static readonly TimeSpan HandoverKeep = TimeSpan.FromMinutes(3);
+
+    /// <summary>
+    /// Eski hizmet, setup'tan hemen önce: bütün disklerin kilidi açık birimlerinin anahtarları <see cref="KeyHandover"/> bölümüne
+    /// (ad <paramref name="name"/>, sahip <paramref name="owner"/>). Anahtar yoksa ya da yazılamazsa null (yeni sürüm parola sorar).
+    /// </summary>
+    public KeyHandover.Section? WriteKeyHandover(string name, System.Security.Principal.SecurityIdentifier owner)
+    {
+        lock (_gate) // ReleaseDisk anahtarları bu kilit altında sıfırlar: kopyalarken bırakılmasın
+        {
+            var keys = _disks.Values.SelectMany(d => d.Keys.Values).Take(KeyHandover.MaxEntries).ToList();
+            if (keys.Count == 0) return null;
+            try
+            {
+                var section = KeyHandover.Write(name, owner, keys);
+                ServiceLog.Write(section is null ? WinText.T("Svc.KeyHandoverFailed", "exists") : WinText.T("Svc.KeyHandoverWritten", keys.Count));
+                return section;
+            }
+            catch (System.ComponentModel.Win32Exception e)
+            {
+                ServiceLog.Write(WinText.T("Svc.KeyHandoverFailed", e.NativeErrorCode));
+                return null;
+            }
+            catch (ObjectDisposedException) // bırakılmakta olan diskin anahtarı (güvenli yön: devir yok)
+            {
+                ServiceLog.Write(WinText.T("Svc.KeyHandoverFailed", "released"));
+                return null;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Yeni hizmet, açılışta ve ilk taramadan önce: devralınan anahtarlar beklemeye alınır. Taramada YALNIZ aynı UUID'li ve onunla
+    /// gerçekten açılan birime uygulanır (<see cref="AdoptHandover"/>); <see cref="HandoverKeep"/> sonra kullanılmayanlar sıfırlanır.
+    /// </summary>
+    public void AcceptHandover(IReadOnlyList<VolumeKey> keys)
+    {
+        if (keys.Count == 0) return;
+        lock (_gate)
+        {
+            if (_disposed) { foreach (var k in keys) k.Dispose(); return; }
+            _handover.AddRange(keys);
+            // Arka plan zamanlayıcısı isteğin bağlamını taşımaz (🔴 mimari.md); açılışta da aynı kalıp
+            using (ExecutionContext.SuppressFlow()) _handoverExpiry ??= new Timer(_ => DropHandover(logUnused: true), null, HandoverKeep, Timeout.InfiniteTimeSpan);
+        }
+        ServiceLog.Write(WinText.T("Svc.KeyHandoverReceived", keys.Count));
+    }
+
+    private void DropHandover(bool logUnused)
+    {
+        List<VolumeKey> left;
+        lock (_gate)
+        {
+            left = _handover;
+            _handover = [];
+            _handoverExpiry?.Dispose();
+            _handoverExpiry = null;
+        }
+        foreach (var k in left) k.Dispose();
+        if (logUnused && left.Count > 0) ServiceLog.Write(WinText.T("Svc.KeyHandoverUnused", left.Count));
+    }
+
+    /// <summary>
+    /// Bağlamadan önce: kapsayıcının birimlerinden UUID'si devralınan bir anahtarla eşleşen ve o anahtarla AÇILAN birimin anahtarı diske
+    /// geçer (parola sorulmaz). Açmayan anahtar bırakılır: birim olağan yoldan "parola bekliyor" olur.
+    /// </summary>
+    private void AdoptHandover(TrackedDisk disk, ApfsContainer c)
+    {
+        lock (_gate) if (_handover.Count == 0) return;
+        for (int index = 0; index < c.Superblock.FsOids.Count; index++)
+        {
+            ulong oid = c.Superblock.FsOids[index];
+            if (oid == 0) continue;
+            VolumeKey? key;
+            Guid uuid;
+            try { uuid = c.VolumeUuid(oid); }
+            catch (Exception e) when (e is ApfsException or ObjectDisposedException) { continue; }
+            lock (_gate)
+            {
+                if (disk.Keys.ContainsKey(uuid)) continue;
+                key = _handover.FirstOrDefault(k => k.VolumeUuid == uuid);
+            }
+            if (key is null) continue;
+            bool opens = false;
+            try
+            {
+                using var v = ApfsVolume.Open(c, oid, key);
+                opens = true;
+            }
+            catch (Exception e) when (e is ApfsException or ObjectDisposedException or System.Security.Cryptography.CryptographicException) { }
+            lock (_gate)
+            {
+                if (!_handover.Remove(key)) continue; // bu arada süresi doldu (sıfırlandı)
+                if (opens && !disk.Keys.ContainsKey(uuid)) disk.Keys[uuid] = key;
+                else key.Dispose();
+            }
+            ServiceLog.Write(opens ? WinText.T("Svc.KeyHandoverUsed", disk.Key, index) : WinText.T("Svc.KeyHandoverRejected", disk.Key, index));
+        }
+    }
+
+    /// <summary>
+    /// Yalnız geliştirme modu ("dev-handover"): sessiz kurulumun devir adımı, gerçek setup yerine <paramref name="processId"/> sürecine
+    /// (testin aradaki süreci): iz dosyası (<see cref="ServiceUpdatePolicy.DevPendingPath"/>) + <c>Local\</c> bölüm. Nesnenin adı ya da null.
+    /// </summary>
+    public string? DevHandover(int processId, string pipe)
+    {
+        if (_imageSources is null) return null;
+        var now = ServiceUpdateHost.WallClock(); // iz duvar saatiyle (hizmet yeniden başlasa da geçerli; ServiceUpdateHost)
+        var version = UpdateChecker.CurrentVersion();
+        string path = ServiceUpdatePolicy.DevPendingPath(pipe);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, ServiceUpdatePolicy.Format(new ServiceUpdatePolicy.Pending(version, version, now, null)));
+        string name = KeyHandover.NameFor(now, pipe);
+        using var me = System.Security.Principal.WindowsIdentity.GetCurrent();
+        using var section = WriteKeyHandover(name, me.User!);
+        if (section is null) return null;
+        using var target = KeyHandover.OpenForHandover(processId);
+        return section.GiveTo(target) ? name : null;
     }
 }

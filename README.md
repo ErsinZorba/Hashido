@@ -27,7 +27,7 @@ Plug the disk in and within a few seconds it shows up in File Explorer with a dr
 | 10 interface languages | English, Türkçe, Deutsch, Français, Español, Português (Brasil), Italiano, 日本語, 简体中文, 한국어 |
 
 ## Installation
-Run `Hashido-Setup-1.9.4.exe` and follow the wizard (Next › Install › Finish). Windows 10/11 (64-bit) is all you need;
+Run `Hashido-Setup-1.9.5.exe` and follow the wizard (Next › Install › Finish). Windows 10/11 (64-bit) is all you need;
 nothing else has to be installed: .NET comes with the program, and if the [WinFsp](https://winfsp.dev) driver is missing the wizard
 installs it too. After installation, **Hashido** is in the Start menu and the tray icon starts automatically at every sign-in.
 
@@ -41,8 +41,8 @@ the log (`C:\ProgramData\Hashido\log.txt`) is kept for you to inspect, and WinFs
 the list of sent ones (`C:\ProgramData\Hashido\reports`, `%LOCALAPPDATA%\Hashido\reports`; up to 1.9.1 these folders were named
 `APFS for Windows`, and both names are cleaned) and your answer to the
 automatic-reports question are deleted, so a reinstall asks again; passwords saved with "Remember on this computer" are
-deleted for the account that uninstalls; downloaded updates (`%LOCALAPPDATA%\Hashido\updates`)
-are deleted too; your language, appearance, notification and update settings are kept.
+deleted for the account that uninstalls; downloaded updates (`C:\ProgramData\Hashido\updates`,
+`%LOCALAPPDATA%\Hashido\updates`) are deleted too; your language, appearance, notification and update settings are kept.
 
 ## Usage
 - **Main window** (Start menu, or "Open main window" in the tray menu): each attached Mac disk is listed with its name and
@@ -66,11 +66,15 @@ are deleted too; your language, appearance, notification and update settings are
   **Settings › Remembered passwords › Forget** deletes it. Without it, the password is asked again after a restart.
   A volume encrypted by its Mac's own security chip (the internal disk of a Mac with T2 or Apple silicon) cannot be opened, because
   its key is not on the disk: no password is asked, and its row says why (1.9.4).
-- **Updates:** when a new version is released, the program downloads it and installs it while no Mac disk is attached; Windows
-  asks for your permission once. If a disk is attached, you are told once per version that it is ready. The link at the bottom
-  of the main window and Settings › Updates ("Check now", then "Install") also offer it: the update is downloaded first, then
-  the disks are safely ejected, and if it is not installed they are mounted again. Settings › Updates turns automatic
-  installation off (then you are only notified).
+- **Updates:** the program checks for a new version when it starts, when its window opens and every few hours. When one is out,
+  an **Install update** button appears at the top of the main window; otherwise "Hashido is up to date" is shown next to the
+  language button (1.9.5). Updates install by themselves in the background, without a permission prompt: the Hashido service
+  downloads the new setup, installs it only if it carries the developer's signature, and never interrupts you (not while a
+  disk is open for writing, a file on a Mac disk is open or a Hashido window is in use). **Install update** installs it right
+  away: the update is downloaded first, then the disks are safely ejected, and if it is not installed they are mounted again.
+  If the service cannot install it (for example, it cannot reach GitHub), the program downloads the update itself and Windows
+  asks for your permission once, as in earlier versions. Settings › Updates turns automatic installation off (then you are
+  only notified; only an administrator can change this, because it applies to the whole computer).
 - **Notifications:** Settings › Notifications (click it to see the choices) decides which messages appear next to the clock:
   **All notifications** (the default); **Only important notifications** (warnings and the results of what you start yourself,
   such as "You can unplug the cable now" after **Safely eject**; not "mounted as E:" when a disk is connected); or **Turn off
@@ -109,7 +113,8 @@ read-only again.
 - Which disks can be opened for writing: APFS partitions, **unencrypted** or **password-encrypted** on the Mac
   ("APFS (Encrypted)" in Disk Utility; 1.2.0). On an encrypted volume first **Unlock**, then **Allow writing**: files are written to
   the disk encrypted. The password is not asked again when allowing writing or on "Back to read-only" (the key is kept only in
-  memory; it is erased when the disk is removed or the service stops, and is never saved anywhere).
+  memory; it is erased when the disk is removed or the service stops, and is never saved anywhere; when the service installs
+  an update, the key is handed to the new version in memory, without being written to disk, so an unlocked volume stays open).
 - On a disk with more than one APFS partition (e.g. a USB stick partitioned on a Mac) each partition has its own
   **«name»: Allow writing** button; allowing writing on one partition does not touch the others.
 - A partition with several volumes (e.g. an unencrypted and an encrypted volume side by side; 1.7.0) is opened for writing as a
@@ -203,7 +208,7 @@ repair, formatting; snapshots and the Time Machine structure; Fusion Drive; the 
 HFS+; hardware encryption of Apple Silicon/T2 internal disks.
 
 ## Privacy
-Last updated: 2026-12-06. This statement is binding in English; translations are for information only. The same text is in [worker/PRIVACY.md](worker/PRIVACY.md) and on the [website](https://hashido.zorba.dev/privacy/).
+Last updated: 2026-12-11. This statement is binding in English; translations are for information only. The same text is in [worker/PRIVACY.md](worker/PRIVACY.md) and on the [website](https://hashido.zorba.dev/privacy/).
 
 **Automatic reports are off until you say yes.** The first time the program starts it asks once whether it may send anonymous
 reports. Until you answer "Yes, send", nothing is collected or sent. You can change your choice at any time in **Settings**;
@@ -220,7 +225,8 @@ feature flags, volume roles, encryption type, case sensitivity, whether snapshot
 that last wrote the volume (e.g. `apfs_kext (2313.1)`), a rough file count range; for writing sessions, rough ranges of the
 number of saves, bytes and operations and how the session ended; for crashes, the error type and the names of the program's
 own functions where it happened; for updates, whether the update installed or a fixed code for why not (for example the
-permission was not given, a Mac disk was attached, or GitHub did not answer); the version being installed is not sent as a separate
+permission was not given, a Mac disk was attached, or GitHub did not answer) and whether you, the program or its service started
+it; the version being installed is not sent as a separate
 field (like every report, it carries only the program's own version). The exact list of allowed fields is [`worker/schema.json`](worker/schema.json); the program and
 the server both reject any report with a field not in that list.
 
@@ -247,17 +253,25 @@ first starts.
 so individual reports cannot be found or deleted on request. Turning reports off stops all future reports.
 
 **Update check and updates.** Unless you turn it off in Settings › Updates, the program asks GitHub (`api.github.com`) whether
-a newer version exists: when it starts or its window opens (usually at most once an hour), once a day while it runs, an hour
-after a check that got no answer, and when you click "Check now".
-Nothing about you or your disks is sent; GitHub sees the request as described in GitHub's privacy statement. If
-"Download and install updates automatically" is on (the default), the new setup file is downloaded from the project's
-GitHub release (`github.com`), checked against the SHA-256 checksum GitHub publishes for that file and rejected if it does not
-match, and installed only while no Mac disk is attached (or, right after you sign in to Windows, while every attached Mac disk is
-read-only and no file on it is open: the disks are then safely ejected first and reattached if the update does not install) and
-only after you allow it in Windows' permission prompt (if User Account Control is set to elevate administrators
-without prompting, no prompt appears and the update installs on its own). The downloaded file is kept in `%LOCALAPPDATA%\Hashido\updates` until the update is installed. Turning the option off
-leaves only the notification. If automatic reports are on, the result of an update (installed, or why not) is sent as a report
-as described above, once per version and outcome.
+a newer version exists: when it starts, when its window opens, every few hours while it runs, after the computer wakes up, a few
+minutes after a check that got no answer, and when you click "Check now". The Hashido service, which installs updates, asks
+too, a few times a day and when the program has seen a new version. If GitHub refuses the request because too many were made
+from your network, only the address that the project's "latest release" page (`github.com`) leads to is read, to learn the
+version number. Nothing about you or your disks is sent; GitHub sees the requests as described in GitHub's privacy statement.
+The new setup file is downloaded from the project's GitHub release (`github.com`). It is installed only if it matches the
+SHA-256 checksum GitHub publishes for it, carries the developer's signature (given in the release notes and checked with a key
+built into the program), and is newer than the installed version; otherwise it is rejected. If "Install updates automatically"
+is on (the default), the service installs it in the background, as the local system account and without a permission prompt,
+only while no Mac disk is open for writing, no file on a Mac disk is open or has been used in the last 5 minutes (or no Mac disk
+is attached), and no Hashido window is in use; **Install update** installs it at once (the disks are then safely ejected first
+and reattached if the update does not install). The service keeps the downloaded file in `%ProgramData%\Hashido\updates`, which
+only administrators and the system can open, until it is installed. If the service cannot install the update (for example, it
+cannot reach GitHub), the program downloads it to `%LOCALAPPDATA%\Hashido\updates` with the same checks and installs it only
+after you allow it in Windows' permission prompt (if User Account Control is set to elevate administrators without prompting,
+no prompt appears). Automatic installation applies to the whole computer, so only an administrator can turn it off; turning
+off the new-version notification on an administrator account stops the service's checks too, while on other accounts it stops
+only that account's checks and notifications. If automatic reports are on, the result of an update (installed, or why not)
+is sent as a report as described above, once per version and outcome.
 
 **Contact.** Questions and requests: [GitHub Issues](https://github.com/ErsinZorba/Hashido/issues). Changes to this
 statement are visible in the repository history.
@@ -287,6 +301,12 @@ It also carries "hash": every structure on an APFS disk has a checksum, and the 
 name hashes so that every byte arrives intact. Up to version 1.3.0 the program was called APFS for Windows; some technical
 names that you never see (the service, the program folder of upgraded installations) keep the old name so that upgrades work.
 The data folders and the settings key took the new name in version 1.9.2.
+
+## Supporting the project
+Hashido is free and has no ads. If it helps you, you can support its development through
+[GitHub Sponsors](https://github.com/sponsors/ErsinZorba): **Settings › Support the developer › Become a sponsor** opens that page
+in your browser (the program itself sends nothing). After you have used the program for a while, the main window shows this
+once as a quiet line under the disks; closing it or clicking it hides it for good.
 
 ## License
 Copyright (C) 2026 Ersin Zorba. GNU General Public License version 3 (version 3 only; `GPL-3.0-only`), text in [LICENSE](LICENSE).

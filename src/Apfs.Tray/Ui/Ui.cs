@@ -16,7 +16,8 @@ using WpfPath = System.Windows.Shapes.Path;
 namespace Apfs.Tray.Ui;
 
 /// <summary>Düğmenin görünüşü: ikincil (çerçeveli), birincil (vurgu dolgulu), sessiz (zeminsiz).</summary>
-internal enum ButtonKind { Secondary, Accent, Quiet }
+/// <summary>Düğme türü; "Sponsor ol" (1.9.5, <see cref="Look.Sponsor"/>): <see cref="SponsorBold"/> Ayarlar'da degrade, <see cref="SponsorSoft"/> ana pencerede yumuşak.</summary>
+internal enum ButtonKind { Secondary, Accent, Quiet, SponsorBold, SponsorSoft }
 
 /// <summary>Kodla kurulan arayüz öğeleri (metinler <c>WinText.U</c>'dan; XAML yok).</summary>
 internal static class UiKit
@@ -31,7 +32,8 @@ internal static class UiKit
     /// </summary>
     public static T Styled<T>(T button, ButtonKind kind) where T : Button
     {
-        button.SetResourceReference(FrameworkElement.StyleProperty, kind == ButtonKind.Accent ? "AccentButtonStyle" : typeof(Button));
+        button.SetResourceReference(FrameworkElement.StyleProperty, kind is ButtonKind.Accent or ButtonKind.SponsorBold ? "AccentButtonStyle" : typeof(Button));
+        if (kind is ButtonKind.SponsorBold or ButtonKind.SponsorSoft) Look.Sponsor(button, bold: kind == ButtonKind.SponsorBold);
         return button;
     }
 
@@ -202,7 +204,9 @@ internal sealed class ActionButton : Button
         else if (icon is not null)
         {
             var row = new StackPanel { Orientation = Orientation.Horizontal };
-            row.Children.Add(UiKit.Margin(UiKit.Icon(icon, 15), 0, 1, 7, 0));
+            var glyph = UiKit.Icon(icon, 15);
+            if (kind == ButtonKind.SponsorSoft) glyph.Foreground = Look.Bound(Role.SponsorHeart); // yumuşak düğmede kalp pembe
+            row.Children.Add(UiKit.Margin(glyph, 0, 1, 7, 0));
             row.Children.Add(new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center });
             _idle = row;
         }
@@ -219,8 +223,22 @@ internal sealed class ActionButton : Button
     /// <summary>Tıklandı (iş tıklamadan sonra, meşgul değilken).</summary>
     public event Action? Invoked;
 
-    /// <summary>Meşgulken gösterilecek metin (yoksa düğmenin metni).</summary>
-    public string? BusyText { get; set; }
+    private string? _busyText;
+    private TextBlock? _busyLabel;
+
+    /// <summary>Meşgulken gösterilecek metin (yoksa düğmenin metni). Meşgulken değişirse yerinde güncellenir (1.9.5: indirme yüzdesi).</summary>
+    public string? BusyText
+    {
+        get => _busyText;
+        set
+        {
+            if (_busyText == value) return;
+            _busyText = value;
+            if (!_busy) return;
+            if (_busyLabel is not null) _busyLabel.Text = value ?? _text;
+            SetLabel(value ?? _text);
+        }
+    }
 
     /// <summary>
     /// Düğmenin neye ait olduğu (birim ya da disk adı): ekran okuyucu her satırdaki aynı "Aç"ı/"Güvenle çıkar"ı ayırt etsin diye
@@ -250,11 +268,16 @@ internal sealed class ActionButton : Button
                 {
                     var row = new StackPanel { Orientation = Orientation.Horizontal };
                     row.Children.Add(UiKit.Margin(new Spinner(14), 0, 0, 8, 0));
-                    row.Children.Add(new TextBlock { Text = BusyText ?? _text, VerticalAlignment = VerticalAlignment.Center });
+                    _busyLabel = new TextBlock { Text = BusyText ?? _text, VerticalAlignment = VerticalAlignment.Center };
+                    row.Children.Add(_busyLabel);
                     Content = row;
                 }
             }
-            else Content = _idle;
+            else
+            {
+                Content = _idle;
+                _busyLabel = null;
+            }
             SetLabel(value ? BusyText ?? _text : _text);
         }
     }

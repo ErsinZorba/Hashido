@@ -3,7 +3,7 @@
 ; WinFsp yoksa (veya 2.1'den eskiyse) içindeki resmi WinFsp kurulum paketini sessizce kurar.
 
 #ifndef AppVersion
-  #define AppVersion "1.9.4"
+  #define AppVersion "1.9.5"
 #endif
 ; Görünen ad: src/Apfs.Windows/Branding.cs ProductName ile aynı olmalı (BrandingTests). Metinler adı {#AppName} ile alır.
 #define AppName "Hashido"
@@ -207,6 +207,10 @@ Type: files; Name: "{app}\zh-Hant\System.Windows.Forms.resources.dll"
 ; İki ad da (1.9.2): taşınmamış ya da "ikisi de var" durumunda kalmış eski klasör.
 Type: filesandordirs; Name: "{commonappdata}\{#DataDirName}\reports"
 Type: filesandordirs; Name: "{commonappdata}\{#LegacyName}\reports"
+; Hizmetin sessiz güncellemesi (1.9.5): indirilen setup, setup.log, config.json (yönetici seçimi) ve state.json; yeniden kurulumda
+; hizmet varsayılanla başlasın, bekleyen setup klasörde kalmasın.
+Type: filesandordirs; Name: "{commonappdata}\{#DataDirName}\updates"
+Type: filesandordirs; Name: "{commonappdata}\{#LegacyName}\updates"
 ; Tepsinin gönderilmemiş raporları ve gönderilenler listesi (sent.jsonl). Aynı klasördeki tepsi günlüğü kalır.
 Type: filesandordirs; Name: "{localappdata}\{#DataDirName}\reports"
 Type: filesandordirs; Name: "{localappdata}\{#LegacyName}\reports"
@@ -251,6 +255,14 @@ var
 function UpdateMode: Boolean;
 begin
   Result := ExpandConstant('{param:HASHIDOUPDATE|0}') = '1';
+end;
+
+{ Hizmetin başlattığı sessiz güncelleme (1.9.5, surum195Plan P3.7): /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /HASHIDOUPDATE=2, SYSTEM
+  olarak oturum 0'da. Tepsileri hizmet açar (kayıtlı oturumlar, "--updated=service"); setup tepsi AÇMAZ. Eski setup (1.9.4 ve öncesi) bu
+  değeri tanımaz: düz sessiz kurulum gibi davranır (bütün oturumları kaydeder, hizmet tepsileri açar). }
+function ServiceUpdateMode: Boolean;
+begin
+  Result := ExpandConstant('{param:HASHIDOUPDATE|0}') = '2';
 end;
 
 { WinFsp yoksa veya bin\winfsp-x64.dll sürümü 2.1'den eskiyse true. (Kayıt defterinde sürüm değeri yok, yalnızca InstallDir.) }
@@ -353,14 +365,17 @@ end;
 
 { Güncelleme kipinde, kurulum başarılı da olsa yarıda da kalsa: hizmet yeniden başlar (zaten çalışıyorsa net start zararsız,
   kod 2) ve tepsi kullanıcının kendi oturumunda (yükseltilmemiş) --updated ile yeniden açılır. Tepsi PrepareToInstall'da
-  kapatılmadıysa (kurulum oraya varmadı) hiçbir şey yapılmaz: tepsi zaten açık. }
+  kapatılmadıysa (kurulum oraya varmadı) hiçbir şey yapılmaz: tepsi zaten açık.
+  Kip 2 (1.9.5, hizmetin sessiz kurulumu): hizmet yine yeniden başlar (yarıda kalan kurulum onu kapalı bırakmasın; açılınca izden
+  sürümün uygulanmadığını görüp bekletir), tepsi AÇILMAZ (SYSTEM oturumunda tepsi olmaz; tepsileri hizmet açar). }
 procedure DeinitializeSetup;
 var
   Code: Integer;
 begin
-  if not (UpdateMode and TrayStopped) then Exit;
+  if not ((UpdateMode or ServiceUpdateMode) and TrayStopped) then Exit;
   Run(ExpandConstant('{sys}\net.exe'), 'start {#ServiceName}');
-  ExecAsOriginalUser(ExpandConstant('{app}\apfs-tray.exe'), '--updated', '', SW_SHOWNORMAL, ewNoWait, Code);
+  if UpdateMode then
+    ExecAsOriginalUser(ExpandConstant('{app}\apfs-tray.exe'), '--updated', '', SW_SHOWNORMAL, ewNoWait, Code);
 end;
 
 procedure InstallService;
@@ -418,7 +433,8 @@ begin
   RegDeleteKeyIfEmpty(HKCU, 'Software\{#LegacyName}');
   { Yarıda kalmış anahtar taşımasının geçici kopyası (Apfs.Windows/DataPaths.cs StagingSuffix) }
   RegDeleteKeyIncludingSubkeys(HKCU, 'Software\{#DataDirName}.tasiniyor');
-  { Kurulumda yazılıp hizmetin okumadığı (yarıda kalmış kurulum) tepsi oturumları kaydı }
+  { Kurulumda yazılıp hizmetin okumadığı (yarıda kalmış kurulum) tepsi oturumları kaydı ve (1.9.5) sessiz güncellemenin izi }
+  RegDeleteValue(HKLM, 'SOFTWARE\{#LegacyName}', 'UpdatePending');
   RegDeleteValue(HKLM, 'SOFTWARE\{#LegacyName}', 'RestartTraySessions');
   RegDeleteKeyIfEmpty(HKLM, 'SOFTWARE\{#LegacyName}');
 end;

@@ -97,7 +97,7 @@
     <value>"{0}" bir macOS sistem, yedek veya iç birimi; bu diske yazılmaz.</value>
   </data>
   <data name="Gate.TooManyFiles" xml:space="preserve">
-    <value>Diskteki dosya ve klasör sayısı, bu bilgisayarın belleğinin güvenle denetleyebileceğinden fazla; yazmaya açılmadı.</value>
+    <value>Diskteki dosya ve klasör sayısı, bu bilgisayarın belleğinin güvenle denetleyebileceğinden fazla; yazmaya açılmadı. Açık programları kapatıp yeniden deneyin; yine olmazsa bu bilgisayarın belleği bu disk için yetmiyor.</value>
   </data>
   <data name="Gate.UnknownContainerFeature" xml:space="preserve">
     <value>Disk, bu sürümün tanımadığı bir APFS özelliği kullanıyor.</value>

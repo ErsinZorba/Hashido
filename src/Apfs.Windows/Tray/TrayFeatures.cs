@@ -1,3 +1,4 @@
+using Apfs.Windows.Ipc;
 using Apfs.Windows.Reporting;
 
 namespace Apfs.Windows.Tray;
@@ -28,6 +29,7 @@ public sealed partial class TrayFeatures : IDisposable
     private readonly UpdateDiskAccess? _disks;
     private readonly UiTimer _startupTimer;
     private readonly UiTimer _periodicTimer;
+    private readonly UiTimer _resumeTimer;
     private ReportClient? _client;
     /// <summary>Güncelleme klasörü yerel (ağ yolunda değil): yalnız o zaman setup indirilir ve kurulur (1.9.1).</summary>
     private readonly bool _localUpdates;
@@ -39,10 +41,13 @@ public sealed partial class TrayFeatures : IDisposable
     /// <param name="services">Dış dünya (testte sahte); null = gerçekleri.</param>
     /// <param name="time">Zaman (testte elle ilerletilen); null = sistem saati.</param>
     /// <param name="disks">Açılışta salt okunur diskleri çıkarıp kurmak için (1.9.2); null = yalnız disksizken kurulur.</param>
+    /// <param name="serviceUpdate">Hizmetin son "status" yanıtındaki sessiz güncelleme durumu (1.9.5, P3.6); null ya da eski hizmet =
+    /// tepsinin UAC'li yolu.</param>
     public TrayFeatures(SynchronizationContext ui, IUiHost host, ReportRecorder local, Func<Task<int?>> diskCount,
-        UpdateServices? services = null, TimeProvider? time = null, UpdateDiskAccess? disks = null)
+        UpdateServices? services = null, TimeProvider? time = null, UpdateDiskAccess? disks = null, Func<ServiceUpdateStatus?>? serviceUpdate = null)
     {
         _disks = disks;
+        _serviceUpdate = serviceUpdate;
         _ui = ui;
         _host = host;
         _services = services ?? UpdateServices.Default;
@@ -50,8 +55,12 @@ public sealed partial class TrayFeatures : IDisposable
         _localUpdates = !UpdatePolicy.IsNetworkPath(_services.UpdatesDirectory);
         Local = local;
         Sent = new SentLog(Path.Combine(local.Directory, "sent.jsonl"));
-        _startupTimer = new UiTimer(ui, TimeSpan.FromSeconds(30), time);
-        _periodicTimer = new UiTimer(ui, TimeSpan.FromHours(6), time);
+        _time = time ?? TimeProvider.System;
+        _wallOrigin = DateTime.UtcNow;
+        _timeOrigin = _time.GetUtcNow();
+        _startupTimer = new UiTimer(ui, StartupDelay, time);
+        _periodicTimer = new UiTimer(ui, PeriodicTick, time);
+        _resumeTimer = new UiTimer(ui, ResumeDelay, time);
         // async void (WinForms Tick'indeki gibi)
         _startupTimer.Tick += async () =>
         {
@@ -59,21 +68,38 @@ public sealed partial class TrayFeatures : IDisposable
             await CheckAsync(UpdateTrigger.Startup);
         };
         _periodicTimer.Tick += async () => await CheckAsync(UpdateTrigger.Timer);
-        _retryTimer = new UiTimer(ui, RetryAfter, time);
-        _retryTimer.Tick += async () =>
+        _resumeTimer.Tick += async () =>
         {
-            _retryTimer.Stop();
-            _retryPending = false;
-            await CheckAsync(UpdateTrigger.Retry);
+            _resumeTimer.Stop();
+            await CheckAsync(UpdateTrigger.Resume);
         };
     }
 
-    /// <summary>Yanıtsız kalan otomatik denetimden sonra yeniden deneme (1.9.3; GitHub'ın kimliksiz sınırı saatte 60 istek).</summary>
-    public static readonly TimeSpan RetryAfter = TimeSpan.FromHours(1);
+    /// <summary>Açılış denetimi tepsi açıldıktan bu kadar sonra (1.9.5; önce 30 sn).</summary>
+    public static readonly TimeSpan StartupDelay = TimeSpan.FromSeconds(10);
 
-    private readonly UiTimer _retryTimer;
+    /// <summary>Çalışan tepsinin zamanlayıcısı (1.9.5; önce 6 sa): her tıkta karar <see cref="UpdatePolicy.ShouldCheck"/>'te (≥ 3 sa).</summary>
+    public static readonly TimeSpan PeriodicTick = TimeSpan.FromHours(1);
+
+    /// <summary>Uyanış denetimi uyanıştan bu kadar sonra (1.9.5; ağ bağlantısı geri gelsin).</summary>
+    public static readonly TimeSpan ResumeDelay = TimeSpan.FromSeconds(60);
+
+    private readonly TimeProvider _time;
+    private readonly Func<ServiceUpdateStatus?>? _serviceUpdate;
+    private readonly DateTime _wallOrigin;
+    private readonly DateTimeOffset _timeOrigin;
+
+    /// <summary>
+    /// Denetim kararlarının saati: sistem saatinde <see cref="DateTime.UtcNow"/>'ın kendisi; testte gerçek başlangıç anı + elle ilerletilen
+    /// süre (zamanlayıcılarla aynı saat, kayıttaki damgalar gerçek saate yakın kalır).
+    /// </summary>
+    private DateTime Now => _wallOrigin + (_time.GetUtcNow() - _timeOrigin);
+
+    private UiTimer? _retryTimer;
     /// <summary>Otomatik denetim yanıtsız kaldı, yeniden deneme bekliyor: o zamana dek öbür otomatik denetimler yapılmaz.</summary>
     private bool _retryPending;
+    /// <summary>Art arda yanıtsız denetim sayısı (yeniden deneme kademesi, 1.9.5); yanıt gelince 0.</summary>
+    private int _failures;
     /// <summary>Art arda başarısız denetimlerin son nedeni (günlüğe her neden bir kez yazılır); yanıt gelince null.</summary>
     private string? _lastFailure;
 
@@ -98,17 +124,58 @@ public sealed partial class TrayFeatures : IDisposable
         }
     }
 
+    /// <summary>
+    /// Ana pencerenin "Hashido güncel" yazısı (1.9.5, P1.4): bildirim açık, daha yeni sürüm bilinmiyor ve BU sürümün yanıt almış son
+    /// denetimi en çok <see cref="UpdatePolicy.UpToDateFor"/> önce. Değişince <see cref="UpdateChanged"/> (her yanıtta çağrılır).
+    /// </summary>
+    public bool UpToDate =>
+        UserSettings.UpdateNotify && AvailableUpdate is null
+        && LastCheck(_services.CurrentVersion()) is { } t && t <= Now && Now - t <= UpdatePolicy.UpToDateFor;
+
+    /// <summary>Bu sürümün yanıt almış son denetimi (damgayı başka sürüm yazdıysa null; P1.1).</summary>
+    private static DateTime? LastCheck(Version current) => StampsBy(current) ? UserSettings.UpdateLastCheckUtc : null;
+
+    /// <summary>Bu sürümün son yanıtsız denetimi (damgayı başka sürüm yazdıysa null; P1.1).</summary>
+    private static DateTime? LastFailure(Version current) => StampsBy(current) ? UserSettings.UpdateFailedUtc : null;
+
+    /// <summary>Denetim damgalarını (<c>UpdateLastCheck</c>, <c>UpdateFailed</c>) bu sürüm mü yazdı.</summary>
+    private static bool StampsBy(Version current) =>
+        Version.TryParse(UserSettings.UpdateCheckedBy, out var by) && UpdateChecker.Normalize(by) == UpdateChecker.Normalize(current);
+
+    /// <summary>
+    /// Damgaları bu sürüm adına yazmadan önce: başka sürümün damgaları silinir, sonra yazan sürüm kaydedilir. Böylece iki damga her zaman
+    /// <c>UpdateCheckedBy</c>'ındır (yanıtsız denetim eski sürümün "güncel" damgasını bu sürümünmüş gibi bırakmaz).
+    /// </summary>
+    private static void ClaimStamps(Version current)
+    {
+        if (StampsBy(current)) return;
+        UserSettings.UpdateLastCheckUtc = null;
+        UserSettings.UpdateFailedUtc = null;
+        UserSettings.UpdateCheckedBy = UpdateChecker.Normalize(current).ToString(3);
+    }
+
     /// <summary>Süren indirmenin yüzdesi (alt bağlantıda "İndiriliyor… %NN"); indirme yokken null.</summary>
     public int? DownloadPercent { get; private set; }
 
     /// <summary>Bu tepsinin başlattığı setup sürüyor.</summary>
     public bool SetupRunning { get; private set; }
 
+    /// <summary>
+    /// Hizmet sessiz yolu sunuyor (1.9.5, P3.6; <see cref="ServiceUpdateStatus.Offers"/>): tepsi kendi indirmesini ve UAC'li kendiliğinden
+    /// kurulumunu YAPMAZ, yeni sürüm görünce hizmeti dürter; düğme hizmet üzerinden kurar. Hizmet kapalı/eski ya da "unavailable" derse
+    /// bugünkü yol.
+    /// </summary>
+    public bool ServiceOffers => _serviceUpdate?.Invoke() is { Offers: true };
+
+    /// <summary>Hizmet şu an güncellemeyi kuruyor (düğme "Güncelleniyor…").</summary>
+    public bool ServiceInstalling => _serviceUpdate?.Invoke()?.Phase == ServiceUpdateStatus.Installing;
+
     /// <summary>Alt bağlantının elle güncellemesi sürüyor (bağlantı pasif).</summary>
     public bool Updating { get; private set; }
 
     /// <param name="updated">Tepsi setup'ın sonunda <c>--updated</c> ile açıldı.</param>
-    public void Start(bool updated)
+    /// <param name="byService">1.9.5: hizmetin sessiz kurulumundan sonra (<c>--updated=service</c>).</param>
+    public void Start(bool updated, bool byService = false)
     {
         _client = _services.NewReportClient(Local, Sent);
         _client?.Start(TimeSpan.FromSeconds(30));
@@ -119,10 +186,30 @@ public sealed partial class TrayFeatures : IDisposable
             try { UpdateDownloader.CleanUp(_services.UpdatesDirectory, current); }
             catch (Exception e) { _services.Log(WinText.T("Update.CleanUpFailed", e.GetType().Name, e.Message)); }
         });
-        if (updated) ReportUpdated(current);
-        // Güncelleme: açılıştan ~30 sn sonra (saatte bir; bekleyen sürüm varsa her açılışta), sonra 6 saatte bir (günde bir)
+        if (updated) ReportUpdated(current, byService);
+        UpdateSettingsChanged();
+        // Güncelleme (1.9.5): açılıştan ~10 sn sonra (5 dk'da bir; sürüm değiştiyse ya da bekleyen sürüm varsa her açılışta), sonra saatlik
+        // zamanlayıcıyla 3 saatte bir
         _startupTimer.Start();
         _periodicTimer.Start();
+    }
+
+    /// <summary>
+    /// Güncelleme seçimleri (açılışta ve Ayarlar › Tamam'da; 1.9.5, P3.5): yönetici hesabında hizmete <c>Enable = bildirim ∧ kendiliğinden
+    /// kur</c> gider (bildirimi kapatan yöneticinin makinesinde hizmet de GitHub'a gitmez). Hizmet yönetici olmayanın isteğini yok sayar;
+    /// burada hiç gönderilmez.
+    /// </summary>
+    public void UpdateSettingsChanged()
+    {
+        if (_services.ServiceRequest is not { } send || !_services.IsAdministrator()) return;
+        _ = SendQuietly(send, "update-config", AutoInstall);
+    }
+
+    /// <summary>Hizmete güncelleme isteği; hata ya da eski hizmet sessizce yok sayılır (yanıt null).</summary>
+    private static async Task<UnlockResponse?> SendQuietly(Func<string, bool, Task<UnlockResponse?>> send, string op, bool enable)
+    {
+        try { return await send(op, enable); }
+        catch (Exception e) when (PipeProtocol.IsChannelFailure(e)) { return null; }
     }
 
     /// <summary>Raporlama seçimi değişti (onay penceresi ya da Ayarlar): hemen bir tur (hizmete bildirim + gönderim).</summary>
@@ -165,8 +252,18 @@ public sealed partial class TrayFeatures : IDisposable
 
     private static bool AutoInstall => UserSettings.UpdateNotify && UserSettings.UpdateAutoInstall;
 
-    /// <summary>Ana pencere açıldı: son denetimden en az bir saat geçtiyse denetle.</summary>
+    /// <summary>Ana pencere açıldı: son denetimden en az 15 dk geçtiyse denetle.</summary>
     public void MainWindowShown() => _ = CheckAsync(UpdateTrigger.MainWindow);
+
+    /// <summary>
+    /// Bilgisayar uyandı (1.9.5; tepsinin uyanış iletisi, <c>ResumeQuiet</c>'i besleyen yer): <see cref="ResumeDelay"/> sonra, son denetimden
+    /// en az 3 sa geçtiyse denetle. Zamanlayıcı uykuda saymadığı için yoksa uzun uykudan sonra bir saat daha beklenirdi.
+    /// </summary>
+    public void Resumed()
+    {
+        _resumeTimer.Stop();
+        _resumeTimer.Start();
+    }
 
     /// <summary>Ana pencere kapatıldı (tepsiye gizlendi): koşullar tutarsa kendiliğinden kur.</summary>
     public void MainWindowClosed() => _ = TryAutoInstallAsync(atStartup: false);
@@ -182,42 +279,52 @@ public sealed partial class TrayFeatures : IDisposable
         // (reddedildi ya da doğrulanamadı, 24 sa) gerekmez
         bool newerKnown = Version.TryParse(UserSettings.UpdateNotifiedVersion, out var known) && UpdateChecker.Normalize(known) > UpdateChecker.Normalize(current)
             && !UpdatePolicy.DeclinedRecently(known, UserSettings.UpdateDeclinedVersion, UserSettings.UpdateDeclinedUtc, DateTime.UtcNow);
+        var now = Now;
+        // Damgaları başka sürüm yazdıysa yok sayılır (1.9.5, P1.1): sürüm değişince açılış hemen denetler
         if ((_checking > 0 && trigger != UpdateTrigger.Manual) || (_retryPending && trigger != UpdateTrigger.Manual)
-            || (trigger is UpdateTrigger.Startup or UpdateTrigger.MainWindow && FailedRecently(UserSettings.UpdateFailedUtc, DateTime.UtcNow))
-            || !UpdatePolicy.ShouldCheck(trigger, UserSettings.UpdateNotify, UserSettings.UpdateLastCheckUtc, DateTime.UtcNow, newerKnown && AutoInstall))
+            || (trigger is UpdateTrigger.Startup or UpdateTrigger.MainWindow or UpdateTrigger.Resume && FailedRecently(LastFailure(current), now))
+            || !UpdatePolicy.ShouldCheck(trigger, UserSettings.UpdateNotify, LastCheck(current), now, newerKnown && AutoInstall))
             return none;
         _checking++;
         try
         {
             var result = await Task.Run(() => _services.QueryUpdate(current));
+            ClaimStamps(current);
             if (!result.Answered)
             {
                 CheckFailed(result.Failure, current);
                 return result;
             }
             // Yalnız yanıt alınan denetim saati ilerletir (1.9.3): önceden başarısız denetim de "denetlendi" sayılıyor, sorun bir gün gizleniyordu
-            UserSettings.UpdateLastCheckUtc = DateTime.UtcNow;
+            UserSettings.UpdateLastCheckUtc = Now;
             if (UserSettings.UpdateFailedUtc is not null) UserSettings.UpdateFailedUtc = null;
             _lastFailure = null;
+            _failures = 0;
             _retryPending = false;
-            _retryTimer.Stop();
+            _retryTimer?.Stop();
             if (result.Update is not { } info)
             {
                 ForgetWithdrawn(current);
+                UpdateChanged?.Invoke(); // her yanıtta (1.9.5): "güncel" yazısı tazelenir
                 return result;
             }
             _latest = info;
             bool isAdmin = _services.IsAdministrator();
             bool hasSetup = info.Setup is not null && _localUpdates; // ağ yolundaki klasöre indirilmez: yalnız haber
+            // Hizmet sessiz kuruyorsa (1.9.5): o kendi denetimini yapsın (dürtme), tepsi indirmez ve kendiliğinden kurmaz; "çıktı" balonu yok
+            // (sonuç "güncellendi" balonuyla gelir)
+            bool silent = ServiceOffers;
+            if (silent && _services.ServiceRequest is { } nudge) _ = SendQuietly(nudge, "update-nudge", false);
             if (UpdateChecker.ShouldNotify(info, UserSettings.UpdateNotifiedVersion))
             {
                 UserSettings.UpdateNotifiedVersion = info.Version.ToString(3);
                 UserSettings.UpdateUrl = info.ReleasePage.ToString();
-                if (UserSettings.UpdateNotify && UpdatePolicy.ShouldAnnounceFound(AutoInstall, hasSetup, isAdmin))
+                if (UserSettings.UpdateNotify && !silent && UpdatePolicy.ShouldAnnounceFound(AutoInstall, hasSetup, isAdmin))
                     // Kullanıcı Ayarlar › Güncellemeler'de "haber ver"i açıkça istedi: "yalnız önemli"de de gösterilir (yoksa iki ayar çakışırdı)
                     Announce(WinText.U("Update.Available", info.Version.ToString(3), Branding.ProductName), requested: true);
             }
             UpdateChanged?.Invoke();
+            if (silent) return result;
             bool held = UpdatePolicy.DeclinedRecently(info.Version, UserSettings.UpdateDeclinedVersion, UserSettings.UpdateDeclinedUtc, DateTime.UtcNow);
             if (UpdatePolicy.ShouldDownload(AutoInstall, hasSetup, isAdmin) && !held)
             {
@@ -239,8 +346,8 @@ public sealed partial class TrayFeatures : IDisposable
 
     /// <summary>
     /// Denetim yanıtsız kaldı (1.9.3): son denetim saati ilerlemez; nedeni günlüğe (aynı neden art arda bir kez) ve rapora (kurulu sürüm
-    /// ve neden başına bir kez); <see cref="RetryAfter"/> sonra yeniden denenir (bildirim açıksa), o zamana dek öbür otomatik denetimler
-    /// beklenir (elle denetim her zaman yapılır).
+    /// ve neden başına bir kez); kademeli olarak (<see cref="UpdatePolicy.RetryDelay"/>: 2 dk → 10 dk → 1 sa, 1.9.5) yeniden denenir
+    /// (bildirim açıksa), o zamana dek öbür otomatik denetimler beklenir (elle denetim her zaman yapılır).
     /// </summary>
     private void CheckFailed(string? failure, Version current)
     {
@@ -251,17 +358,29 @@ public sealed partial class TrayFeatures : IDisposable
             _services.Log(WinText.T("Update.CheckFailed", reason));
         }
         ReportUpdate(current, "fail", "Check" + reason);
-        UserSettings.UpdateFailedUtc = DateTime.UtcNow;
+        UserSettings.UpdateFailedUtc = Now;
+        _failures++;
         _retryPending = true;
-        _retryTimer.Start();
+        _retryTimer?.Dispose();
+        var timer = new UiTimer(_ui, UpdatePolicy.RetryDelay(_failures), _time);
+        timer.Tick += async () =>
+        {
+            timer.Stop();
+            if (_retryTimer != timer) return;
+            _retryPending = false;
+            await CheckAsync(UpdateTrigger.Retry);
+        };
+        _retryTimer = timer;
+        timer.Start();
     }
 
     /// <summary>
-    /// Son yanıtsız denetimden bu yana bir saat geçmedi (saat geri alınmışsa: geçti sayılır). Yeniden başlayan tepsi (dil, tasarım,
-    /// çökme) yanıtsız kalan denetimi hemen yinelemesin: yanıtsız denetim son denetim saatini ilerletmediği için tek engel bu.
+    /// Son yanıtsız denetimden bu yana sıradaki yeniden deneme kademesi geçmedi (saat geri alınmışsa: geçti sayılır; yeni açılan tepside ilk
+    /// kademe, 2 dk). Yeniden başlayan tepsi (dil, tasarım, çökme) yanıtsız kalan denetimi hemen yinelemesin: yanıtsız denetim son denetim
+    /// saatini ilerletmediği için tek engel bu.
     /// </summary>
-    private static bool FailedRecently(DateTime? failedUtc, DateTime nowUtc) =>
-        failedUtc is { } t && t <= nowUtc && nowUtc - t < UpdatePolicy.MinInterval;
+    private bool FailedRecently(DateTime? failedUtc, DateTime nowUtc) =>
+        failedUtc is { } t && t <= nowUtc && nowUtc - t < UpdatePolicy.RetryDelay(_failures);
 
     [System.Text.RegularExpressions.GeneratedRegex(@"^[A-Za-z0-9]{1,30}$")]
     private static partial System.Text.RegularExpressions.Regex CodePart();
@@ -270,14 +389,34 @@ public sealed partial class TrayFeatures : IDisposable
     private const int MaxReported = 20;
 
     /// <summary>
+    /// Hizmet WinFsp yüzünden başlamıyor (1.9.5; <see cref="AppController.WinFspMissing"/>): tepsi kendi kuyruğuna bir
+    /// <c>mount fail</c> olayı yazar (<c>code Unsupported</c>, <c>detail Mount.WinFspMissing</c>; şema değişmez) — hizmetin kuyruğu
+    /// yalnız kanaldan çekilir, hizmet kapalıyken orada kalırdı; tepsinin kuyruğu hizmetsiz gider. Kurulu sürüm başına BİR kez (HKCU
+    /// <c>WinFspReported</c>, işaret olaydan ÖNCE), yalnız raporlar açıkken (kapalıyken işaret de konmaz).
+    /// </summary>
+    public void ReportWinFspMissing()
+    {
+        if (!Local.Enabled) return;
+        string version = UpdateChecker.Normalize(_services.CurrentVersion()).ToString(3);
+        lock (ReportedGate)
+        {
+            if (UserSettings.WinFspReported == version) return;
+            UserSettings.WinFspReported = version;
+        }
+        Local.Record(() => ReportEvents.Create("mount", "fail", "tray").WithCode(nameof(ApfsErrorCode.Unsupported)).WithDetail("Mount.WinFspMissing"));
+    }
+
+    /// <summary>
     /// Güncellemenin sonucu rapora (1.9.3, <c>update</c> olayı): <paramref name="version"/> (hedef sürüm; denetim hatasında kurulu sürüm)
     /// ve sonuç+kod başına BİR kez (HKCU <c>UpdateReported</c>), yalnız raporlar açıkken (kapalıyken işaret de konmaz: sonradan açılınca
     /// raporlanabilsin). Olayda sürüm olarak yalnız uygulamanın kendi sürümü gider.
     /// </summary>
-    private void ReportUpdate(Version version, string result, string? code = null)
+    /// <param name="trigger">Kurulum denemesinin tetiği (1.9.5: <c>manual</c>/<c>auto</c>/<c>service</c>); denetim ve indirme olaylarında
+    /// yok. Anahtara girer: aynı sonuç elle ve kendiliğinden ayrı ayrı bir kez.</param>
+    private void ReportUpdate(Version version, string result, string? code = null, string? trigger = null)
     {
         if (!Local.Enabled) return;
-        string key = $"{UpdateChecker.Normalize(version).ToString(3)}:{result}{(code is null ? "" : "." + code)}";
+        string key = $"{UpdateChecker.Normalize(version).ToString(3)}:{result}{(code is null ? "" : "." + code)}{(trigger is null ? "" : "@" + trigger)}";
         lock (ReportedGate)
         {
             var done = (UserSettings.UpdateReported ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries).ToList();
@@ -285,7 +424,7 @@ public sealed partial class TrayFeatures : IDisposable
             done.Add(key);
             UserSettings.UpdateReported = string.Join(';', done.TakeLast(MaxReported));
         }
-        Local.Record(() => ReportEvents.Create("update", result, "tray").WithCode(code));
+        Local.Record(() => ReportEvents.Create("update", result, "tray").WithCode(code).WithTrigger(trigger));
     }
 
     /// <summary>
@@ -340,7 +479,7 @@ public sealed partial class TrayFeatures : IDisposable
         _download = Task.Run(async () =>
         {
             using var downloader = _services.NewDownloader(_services.UpdatesDirectory);
-            try { return (DownloadedSetup?)await downloader.DownloadAsync(info, report); }
+            try { return VerifySignature(info, await downloader.DownloadAsync(info, report)); }
             catch (UpdateDownloadException e)
             {
                 _services.Log(e.Message);
@@ -368,13 +507,34 @@ public sealed partial class TrayFeatures : IDisposable
     }
 
     /// <summary>
+    /// Release notunda yayın imzası varsa (1.9.5, kullanıcı kararı 2026-12-11; 2026-12-12'den notta, <see cref="ReleaseSignature.FromReleaseNote"/>)
+    /// tepsi de onu gömülü anahtarlarla, setup'ın AÇIK TUTULAN tutamağında doğrular: tutmazsa (GitHub hesabı ele geçmiş, anahtar yok) setup
+    /// silinir, sürüm 24 saat bekletilir ve null döner — düğme yalnız Release sayfasını açar, izin penceresiyle de kurulmaz. İmzası olmayan
+    /// (eski) yayında ya da anahtar gömülü değilken bugünkü yol.
+    /// </summary>
+    private DownloadedSetup? VerifySignature(UpdateInfo info, DownloadedSetup got)
+    {
+        var keys = _services.ReleaseKeys ?? ReleaseSignature.EmbeddedKeys;
+        if (info.Setup?.Signature is not { } signature || !ReleaseSignature.HasKeys(keys)) return got;
+        if (got.Check(s => ReleaseSignature.Verify(s, signature, keys))) return got;
+        string path = got.Path;
+        got.Dispose();
+        try { File.Delete(path); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        _services.Log(WinText.T("Update.BadSignature", info.Version.ToString(3)));
+        Decline(info.Version);
+        ReportUpdate(info.Version, "fail", "BadSignature");
+        return null;
+    }
+
+    /// <summary>
     /// Kendiliğinden kurulum koşulları tutuyorsa (<see cref="UpdatePolicy.ShouldAutoInstall"/>) setup'ı başlatır. Oturum açılışında
     /// takılı diskler salt okunursa (1.9.2) önce onlar zorlamadan çıkarılır; biri meşgulse kurulmaz, yalnız "hazır" haberi.
     /// </summary>
     private async Task TryAutoInstallAsync(bool atStartup)
     {
-        // Elle "Kur" sürüyorsa kurulumu o sahiplenir (1.9.1): çıkardığı diskleri ret ya da hata olursa yalnız o geri bağlar
-        if (_ready is not { } ready || SetupRunning || Updating) return;
+        // Elle "Kur" sürüyorsa kurulumu o sahiplenir (1.9.1): çıkardığı diskleri ret ya da hata olursa yalnız o geri bağlar. Hizmet sessiz
+        // kuruyorsa (1.9.5) tepsi izin penceresiyle kurmaz
+        if (_ready is not { } ready || SetupRunning || Updating || ServiceOffers) return;
         // Yalnız hâlâ bildirilen sürüm (sunucu sonradan "güncel" dediyse geri çekilmiştir)
         if (!Version.TryParse(UserSettings.UpdateNotifiedVersion, out var notified) || UpdateChecker.Normalize(notified) != UpdateChecker.Normalize(ready.Version)) return;
         int? disks = await _diskCount();
@@ -388,13 +548,13 @@ public sealed partial class TrayFeatures : IDisposable
         if (UpdatePolicy.ShouldAnnounceReady(c))
         {
             AnnounceReady(version);
-            ReportUpdate(ready.Version, "busy", "DiskAttached"); // kendiliğinden kurulumu yalnız takılı disk bekletiyor
+            ReportUpdate(ready.Version, "busy", "DiskAttached", "auto"); // kendiliğinden kurulumu yalnız takılı disk bekletiyor
         }
         if (!UpdatePolicy.ShouldAutoInstall(c)) return;
         if (!UpdatePolicy.ReleasesDisks(c))
         {
             AnnounceInstalling(version);
-            StartSetup(ready);
+            StartSetup(ready, trigger: "auto");
             return;
         }
         // Çıkarmadan setup başlayana dek Updating (1.9.2): elle Kur başlamasın, dil/tasarım yeniden başlaması diskler çıkarılmışken
@@ -406,7 +566,7 @@ public sealed partial class TrayFeatures : IDisposable
             if (!await _disks!.ReleaseIdle())
             {
                 _services.Log(WinText.T("Update.DisksBusy", version));
-                ReportUpdate(ready.Version, "busy", "DisksBusy");
+                ReportUpdate(ready.Version, "busy", "DisksBusy", "auto");
                 AnnounceReady(version); // açık dosya ya da çıkarılamayan disk: kurulum anı gelmedi, yalnız haber
                 return;
             }
@@ -417,7 +577,7 @@ public sealed partial class TrayFeatures : IDisposable
                 return;
             }
             AnnounceInstalling(version);
-            if (!StartSetup(ready, _disks.Restore)) await _disks.Restore();
+            if (!StartSetup(ready, _disks.Restore, "auto")) await _disks.Restore();
         }
         finally
         {
@@ -467,10 +627,13 @@ public sealed partial class TrayFeatures : IDisposable
     /// önerilmez ve <paramref name="afterFailure"/> çalışır (elle güncellemenin çıkardığı diskler yeniden bağlansın). Aynı anda tek
     /// setup (başka oturumdaki dahil). Başlatılamazsa false (<paramref name="afterFailure"/> çağıranın işi).
     /// </summary>
-    public bool StartSetup(DownloadedSetup setup, Func<Task>? afterFailure = null)
+    /// <param name="trigger">Kim başlattı (1.9.5): <c>manual</c> (düğme) ya da <c>auto</c>; olaylara gider ve setup tepsiyi kapatacağı
+    /// için HKCU <c>UpdateTrigger</c>'a yazılır (yeni tepsinin <c>--updated</c> olayı için).</param>
+    public bool StartSetup(DownloadedSetup setup, Func<Task>? afterFailure = null, string trigger = "manual")
     {
         if (SetupRunning || _services.AnySetupRunning()) return false;
         string version = setup.Version.ToString(3);
+        UserSettings.UpdateTrigger = trigger;
         System.Diagnostics.Process? process;
         try
         {
@@ -480,18 +643,18 @@ public sealed partial class TrayFeatures : IDisposable
         {
             _services.Log(WinText.T("Update.StartFailed", version, e.Message));
             Decline(setup.Version);
-            ReportUpdate(setup.Version, "fail", "StartFailed");
+            ReportUpdate(setup.Version, "fail", "StartFailed", trigger);
             return false;
         }
         if (process is null) return false;
         _services.Log(WinText.T("Update.Started", version));
         SetupRunning = true;
         UpdateChanged?.Invoke();
-        _ = WatchSetupAsync(process, setup, afterFailure);
+        _ = WatchSetupAsync(process, setup, afterFailure, trigger);
         return true;
     }
 
-    private async Task WatchSetupAsync(System.Diagnostics.Process process, DownloadedSetup setup, Func<Task>? afterFailure)
+    private async Task WatchSetupAsync(System.Diagnostics.Process process, DownloadedSetup setup, Func<Task>? afterFailure, string trigger)
     {
         bool failed = false;
         try
@@ -504,7 +667,7 @@ public sealed partial class TrayFeatures : IDisposable
                 _services.Log(WinText.T("Update.Declined", setup.Version.ToString(3), code));
                 Decline(setup.Version);
                 // Inno çıkış 2: kullanıcı izin vermedi ya da vazgeçti; başkası kurulum hatası (negatif kod işaretsiz yazılır: şema deseni)
-                ReportUpdate(setup.Version, code == 2 ? "refused" : "fail", "SetupExit" + ((uint)code).ToString(System.Globalization.CultureInfo.InvariantCulture));
+                ReportUpdate(setup.Version, code == 2 ? "refused" : "fail", "SetupExit" + ((uint)code).ToString(System.Globalization.CultureInfo.InvariantCulture), trigger);
                 failed = true;
             }
             // Elle güncellemenin çıkardığı diskler SetupRunning düşmeden geri bağlanır (1.9.1): bekleyen dil/tasarım yeniden
@@ -533,17 +696,21 @@ public sealed partial class TrayFeatures : IDisposable
     /// <c>--updated</c>: kurulu sürüm indirilen sürüme ulaştıysa tek balon "güncellendi"; ulaşmadıysa (kurulum yarım kaldı) o sürüm
     /// 24 saat kendiliğinden önerilmez (yoksa her açılışta yeniden denenip izin isterdi).
     /// </summary>
-    private void ReportUpdated(Version current)
+    /// <param name="byService">Tepsiyi hizmetin sessiz kurulumu açtı (<c>--updated=service</c>, 1.9.5): olayın tetiği <c>service</c>.</param>
+    private void ReportUpdated(Version current, bool byService)
     {
+        // Tetik (1.9.5): sessiz yolda hizmet; izin penceresi yolunda kurulumu başlatan tepsinin HKCU'ya bıraktığı (bir kez okunur)
+        string? trigger = byService ? "service" : UserSettings.UpdateTrigger;
+        UserSettings.UpdateTrigger = null;
         if (Version.TryParse(UserSettings.UpdateNotifiedVersion, out var notified) && UpdateChecker.Normalize(notified) is var target
             && UpdateChecker.Normalize(current) < target)
         {
             _services.Log(WinText.T("Update.NotApplied", target.ToString(3), current.ToString(3)));
             Decline(target);
-            ReportUpdate(target, "fail", "NotApplied");
+            ReportUpdate(target, "fail", "NotApplied", trigger);
             return;
         }
-        ReportUpdate(current, "ok");
+        ReportUpdate(current, "ok", trigger: trigger);
         _ui.Post(_ => Announce(WinText.U("Update.Updated", Branding.ProductName, current.ToString(3)), requested: true), null);
     }
 
@@ -557,11 +724,11 @@ public sealed partial class TrayFeatures : IDisposable
         if (TrayModel.ShowsNotice(UserSettings.Notifications, NoticeLevel.Info, requested)) Balloon?.Invoke(text);
     }
 
-    // ---------------- Alt bağlantı: şimdi güncelle (1.8.0; winuiPlan P1'de MainForm'dan taşındı) ----------------
+    // ---------------- Şimdi güncelle (1.8.0; winuiPlan P1'de MainForm'dan taşındı; 1.9.5'ten beri ana penceredeki düğme) ----------------
 
     /// <summary>
-    /// Alt bağlantı ve Ayarlar › Güncellemeler'deki "Kur" (1.8.0; 1.9.0'dan beri sıra indir → çıkar): önce TAZE denetim (yeniden
-    /// açılan tepside setup bilgisi bilinmez) → doğrulanabilir setup varsa onay → hazır değilse indirilir (bağlantıda yüzde; diskler bu
+    /// Ana penceredeki "Güncellemeyi yükle" düğmesi (1.9.5; önce alt bağlantı) ve Ayarlar › Güncellemeler'deki "Kur" (1.8.0; 1.9.0'dan beri sıra indir → çıkar): önce TAZE denetim (yeniden
+    /// açılan tepside setup bilgisi bilinmez) → doğrulanabilir setup varsa onay (1.9.5'ten beri yalnız takılı disk varken) → hazır değilse indirilir (bağlantıda yüzde; diskler bu
     /// sırada kullanılabilir kalır) → her takılı disk "Güvenle çıkar" akışıyla çıkarılır (biri çıkarılamaz ya da vazgeçilirse
     /// güncelleme iptal) → hizmete TAZE sorulur: arada takılan disk de çıkarılır, yine kalırsa iptal → setup başlar (izni Windows
     /// sorar). İptalde, setup başlamazsa ya da izin verilmezse bu akışın çıkardığı diskler yeniden taranıp bağlanır. Setup bilgisi
@@ -578,6 +745,8 @@ public sealed partial class TrayFeatures : IDisposable
             var known = AvailableUpdate;
             var result = await CheckNowAsync();
             var info = result.Update;
+            // Hizmet sessiz yolu sunuyorsa (1.9.5, P3.6) önce o; kurulum başlamazsa (hizmet vazgeçti, ağına ulaşamıyor) bugünkü UAC'li yol
+            if (info is not null && ServiceOffers && await ServiceInstallAsync(app, owner)) return;
             if (info?.Setup is null || !_localUpdates) // setup bilgisi yok ya da indirme klasörü ağ yolunda: Release sayfası
             {
                 if (result.Answered && info is null) return; // sunucu "güncel" dedi: sürüm geri çekilmiş, bağlantı kalktı (sayfası yok)
@@ -585,35 +754,19 @@ public sealed partial class TrayFeatures : IDisposable
                 return;
             }
             string version = info.Version.ToString(3);
-            if (!await AppController.ModalAsync(() => _host.ConfirmAsync(owner, WinText.U("Update.ConfirmHeading", Branding.ProductName, version),
-                WinText.U("Update.ConfirmText"), WinText.U("Action.Install"), ConfirmTone.Caution))) return;
+            // Onay yalnız takılı disk varken (1.9.5, P2.1): disk yoksa "Güncellemeyi yükle" doğrudan kurar (izni yine Windows sorar)
+            if (app.Status?.Disks is { Count: > 0 }
+                && !await AppController.ModalAsync(() => _host.ConfirmAsync(owner, WinText.U("Update.ConfirmHeading", Branding.ProductName, version),
+                    WinText.U("Update.ConfirmText"), WinText.U("Action.Install"), ConfirmTone.Caution))) return;
             var setup = await DownloadAsync(info, owner: true);
             if (setup is null)
             {
                 _services.OpenPage(info.ReleasePage);
                 return;
             }
-            bool ejected = false;
-            for (int round = 0; ; round++)
-            {
-                foreach (var d in app.Status?.Disks.ToList() ?? [])
-                {
-                    if (!await app.EjectAsync(d, owner))
-                    {
-                        if (ejected) await app.RescanAsync();
-                        return;
-                    }
-                    ejected = true;
-                }
-                // Kurulumdan hemen önce: indirme ve çıkarma sürerken takılan disk (yanıt yoksa hizmet kapalı: setup onu da kurar)
-                if (await _diskCount() is not > 0) break;
-                if (round == 1)
-                {
-                    if (ejected) await app.RescanAsync();
-                    return;
-                }
-                await app.PollAsync();
-            }
+            // Kurulumdan hemen önce: indirme ve çıkarma sürerken takılan disk de (yanıt yoksa hizmet kapalı: setup onu da kurar)
+            var (ejectedAll, ejected) = await EjectAllAsync(app, owner);
+            if (!ejectedAll) return;
             Func<Task>? restore = ejected ? app.RescanAsync : null;
             // Tutamak kapandıysa (dosya doğrulandıktan sonra değişmiş olabilir) yeniden doğrulanır (1.9.1)
             if (!setup.IsOpen)
@@ -640,11 +793,103 @@ public sealed partial class TrayFeatures : IDisposable
         }
     }
 
+    /// <summary>
+    /// Düğmenin hizmet yolu (1.9.5, P3.6; sıra 1.9.0 kuralıyla aynı, <c>raporlama.md</c>): hizmeti dürt → hizmet setup'ı indirip doğrulayana
+    /// dek bekle (düğmede yüzde; diskler bu sırada kullanılır) → disk varsa onay + çıkarma → <c>update-install</c> (koşulları hizmet yine
+    /// tartar; setup hizmetin kimliğiyle başlar, izin penceresi yok). true: iş bitti (kurulum başladı ya da kullanıcı vazgeçti); false:
+    /// hizmet bu sürümü kuramıyor ya da beklemede kaldı — çağıran UAC'li yola geçer (çıkarılan diskler geri bağlandı).
+    /// </summary>
+    private async Task<bool> ServiceInstallAsync(AppController app, object? owner)
+    {
+        if (_services.ServiceRequest is not { } send) return false;
+        if (await SendQuietly(send, "update-nudge", false) is null) return false;
+        var started = Now;
+        try
+        {
+            while (true)
+            {
+                await app.PollAsync();
+                var s = _serviceUpdate?.Invoke();
+                if (s is null || !s.Offers || s.Phase == ServiceUpdateStatus.Waiting) return false; // ağına ulaşamıyor/kuramıyor: UAC'li yol
+                if (s.Phase == ServiceUpdateStatus.Installing) return true;
+                if (s.Phase == ServiceUpdateStatus.Ready) break;
+                // Hizmet sürümü henüz bilmiyor (son denetimi 10 dk'dan yeni, dürtme yok sayıldı): uzun bekletmeden UAC'li yol
+                if (s.Phase == ServiceUpdateStatus.Idle && Now - started > ServiceIdleWait) return false;
+                if (Now - started > ServiceDownloadWait) return false;
+                int? percent = s.Phase == ServiceUpdateStatus.Downloading ? s.Percent ?? 0 : null;
+                if (percent != DownloadPercent)
+                {
+                    DownloadPercent = percent;
+                    UpdateChanged?.Invoke();
+                }
+                await Task.Delay(TimeSpan.FromSeconds(1), _time);
+            }
+        }
+        finally
+        {
+            if (DownloadPercent is not null)
+            {
+                DownloadPercent = null;
+                UpdateChanged?.Invoke();
+            }
+        }
+        string version = _serviceUpdate?.Invoke()?.Version ?? "";
+        if (app.Status?.Disks is { Count: > 0 }
+            && !await AppController.ModalAsync(() => _host.ConfirmAsync(owner, WinText.U("Update.ConfirmHeading", Branding.ProductName, version),
+                WinText.U("Update.ConfirmText"), WinText.U("Action.Install"), ConfirmTone.Caution))) return true;
+        var (ok, ejected) = await EjectAllAsync(app, owner);
+        if (!ok) return true; // vazgeçildi ya da çıkarılamadı (çıkarılanlar geri bağlandı)
+        var answer = await SendQuietly(send, "update-install", false);
+        if (answer is { Ok: true })
+        {
+            _services.Log(WinText.T("Update.ServiceInstalling", version, "manual"));
+            UpdateChanged?.Invoke();
+            return true; // setup tepsiyi kapatır; hizmet açılınca "güncellendi"yle yeniden açar
+        }
+        if (ejected) await app.RescanAsync();
+        return false;
+    }
+
+    /// <summary>Düğmede hizmet sürümü bilmiyorken (boşta) en çok bu kadar beklenir.</summary>
+    public static readonly TimeSpan ServiceIdleWait = TimeSpan.FromSeconds(20);
+
+    /// <summary>Düğmede hizmetin indirmesi en çok bu kadar beklenir.</summary>
+    public static readonly TimeSpan ServiceDownloadWait = TimeSpan.FromMinutes(15);
+
+    /// <summary>
+    /// Her takılı diski "Güvenle çıkar" akışıyla çıkarır; indirme/çıkarma sürerken takılan disk de (bir tur daha). Biri çıkarılamaz ya da
+    /// vazgeçilirse çıkarılanlar geri bağlanır, Ok false. Hizmet yanıt vermiyorsa disk yok sayılır (setup onu da kurar).
+    /// </summary>
+    private async Task<(bool Ok, bool Ejected)> EjectAllAsync(AppController app, object? owner)
+    {
+        bool ejected = false;
+        for (int round = 0; ; round++)
+        {
+            foreach (var d in app.Status?.Disks.ToList() ?? [])
+            {
+                if (!await app.EjectAsync(d, owner))
+                {
+                    if (ejected) await app.RescanAsync();
+                    return (false, ejected);
+                }
+                ejected = true;
+            }
+            if (await _diskCount() is not > 0) return (true, ejected);
+            if (round == 1)
+            {
+                if (ejected) await app.RescanAsync();
+                return (false, ejected);
+            }
+            await app.PollAsync();
+        }
+    }
+
     public void Dispose()
     {
         _startupTimer.Dispose();
         _periodicTimer.Dispose();
-        _retryTimer.Dispose();
+        _resumeTimer.Dispose();
+        _retryTimer?.Dispose();
         _ready?.Dispose();
         _client?.Dispose();
     }

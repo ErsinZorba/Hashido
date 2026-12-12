@@ -97,7 +97,7 @@
     <value>"{0}" ist ein macOS-System-, Sicherungs- oder internes Volume; auf diesen Datenträger wird nicht geschrieben.</value>
   </data>
   <data name="Gate.TooManyFiles" xml:space="preserve">
-    <value>Der Datenträger enthält mehr Dateien und Ordner, als dieser Computer mit seinem Arbeitsspeicher sicher prüfen kann; das Schreiben wurde nicht aktiviert.</value>
+    <value>Der Datenträger enthält mehr Dateien und Ordner, als dieser Computer mit seinem Arbeitsspeicher sicher prüfen kann; das Schreiben wurde nicht aktiviert. Schließen Sie andere geöffnete Programme und versuchen Sie es erneut; wird es weiterhin abgelehnt, reicht der Arbeitsspeicher dieses Computers für diesen Datenträger nicht aus.</value>
   </data>
   <data name="Gate.UnknownContainerFeature" xml:space="preserve">
     <value>Der Datenträger verwendet eine APFS-Funktion, die diese Version nicht kennt.</value>

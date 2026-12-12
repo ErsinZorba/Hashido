@@ -57,6 +57,9 @@
   <data name="Action.Install" xml:space="preserve">
     <value>Kur</value>
   </data>
+  <data name="Action.InstallUpdate" xml:space="preserve">
+    <value>Güncellemeyi yükle</value>
+  </data>
   <data name="Action.OK" xml:space="preserve">
     <value>Tamam</value>
   </data>
@@ -83,6 +86,9 @@
   </data>
   <data name="Action.Settings" xml:space="preserve">
     <value>Ayarlar</value>
+  </data>
+  <data name="Action.Sponsor" xml:space="preserve">
+    <value>Sponsor ol</value>
   </data>
   <data name="Action.Unlock" xml:space="preserve">
     <value>Kilidi aç</value>
@@ -215,11 +221,20 @@
   <data name="List.ServiceDownHeading" xml:space="preserve">
     <value>Arka plan hizmeti çalışmıyor</value>
   </data>
+  <data name="List.WinFspMissingBody" xml:space="preserve">
+    <value>{0} uygulamasını yeniden kurun; kurulum WinFsp'yi de kurar.</value>
+  </data>
+  <data name="List.WinFspMissingHeading" xml:space="preserve">
+    <value>WinFsp bulunamadı</value>
+  </data>
   <data name="Log.NoneYet" xml:space="preserve">
     <value>Henüz günlük yok.</value>
   </data>
   <data name="Main.Disks" xml:space="preserve">
     <value>Diskler</value>
+  </data>
+  <data name="Main.UpToDate" xml:space="preserve">
+    <value>{0} güncel</value>
   </data>
   <data name="Main.Version" xml:space="preserve">
     <value>Sürüm {0}</value>
@@ -326,6 +341,9 @@
   <data name="Settings.AboutHeading" xml:space="preserve">
     <value>Hakkında</value>
   </data>
+  <data name="Settings.AdminOnly" xml:space="preserve">
+    <value>Bu ayarı yalnız yönetici değiştirebilir.</value>
+  </data>
   <data name="Settings.AppearanceHeading" xml:space="preserve">
     <value>Görünüm</value>
   </data>
@@ -389,6 +407,12 @@
   <data name="Settings.ShowSent" xml:space="preserve">
     <value>Gönderilenleri göster</value>
   </data>
+  <data name="Settings.SupportHeading" xml:space="preserve">
+    <value>Geliştiriciyi destekle</value>
+  </data>
+  <data name="Settings.SupportText" xml:space="preserve">
+    <value>{0} ücretsiz ve açık kaynak; tek kişi geliştiriyor. İşinize yarıyorsa gelişimine destek olabilirsiniz.</value>
+  </data>
   <data name="Settings.Theme" xml:space="preserve">
     <value>Tema</value>
   </data>
@@ -399,7 +423,10 @@
     <value>{0} güncel.</value>
   </data>
   <data name="Settings.UpdateAutoInstall" xml:space="preserve">
-    <value>Güncellemeleri kendiliğinden indir ve kur</value>
+    <value>Güncellemeleri kendiliğinden kur</value>
+  </data>
+  <data name="Settings.UpdateAutoNote" xml:space="preserve">
+    <value>Güncellemeler arka planda, sormadan kurulur. Kullanılan diskler asla kesilmez.</value>
   </data>
   <data name="Settings.UpdateNotify" xml:space="preserve">
     <value>Yeni sürüm çıkınca haber ver</value>
@@ -412,6 +439,9 @@
   </data>
   <data name="Settings.WritingHeading" xml:space="preserve">
     <value>Yazılabilir diskler</value>
+  </data>
+  <data name="Support.Prompt" xml:space="preserve">
+    <value>{0} işinize yarıyor mu? Gelişimine destek olabilirsiniz.</value>
   </data>
   <data name="Theme.Dark" xml:space="preserve">
     <value>Koyu</value>
@@ -470,14 +500,20 @@
   <data name="Update.Downloading" xml:space="preserve">
     <value>{0} sürümü indiriliyor… %{1}</value>
   </data>
+  <data name="Update.DownloadingShort" xml:space="preserve">
+    <value>İndiriliyor… %{0}</value>
+  </data>
   <data name="Update.Installing" xml:space="preserve">
     <value>{0} {1} kuruluyor; Windows izin isteyecek.</value>
+  </data>
+  <data name="Update.InstallingNow" xml:space="preserve">
+    <value>Güncelleniyor…</value>
   </data>
   <data name="Update.Link" xml:space="preserve">
     <value>{0} sürümü çıktı</value>
   </data>
   <data name="Update.Ready" xml:space="preserve">
-    <value>{0} {1} hazır. Tıklayın, sonra alttaki bağlantıdan kurun.</value>
+    <value>{0} {1} hazır. Buraya tıklayın, sonra Güncellemeyi yükle'yi seçin.</value>
   </data>
   <data name="Update.Updated" xml:space="preserve">
     <value>{0} {1} sürümüne güncellendi.</value>

@@ -9,7 +9,8 @@ using Apfs.Windows.Reporting;
 namespace Apfs.Service;
 
 /// <summary>Tepsi uygulamasının bağlandığı adlandırılmış kanal sunucusu. Her bağlantı: tek istek, tek yanıt.</summary>
-internal sealed class PipeServer(MountManager manager, ReportRecorder reports) : IDisposable
+/// <param name="updater">Sessiz güncelleme (1.9.5); null = yok (geliştirme kipinde yalnız test ayarlıysa var): "update-*" bilinmeyen istek.</param>
+internal sealed class PipeServer(MountManager manager, ReportRecorder reports, ServiceUpdater? updater = null) : IDisposable
 {
     private readonly CancellationTokenSource _cts = new();
     private readonly ReportLease _lease = new();
@@ -104,12 +105,17 @@ internal sealed class PipeServer(MountManager manager, ReportRecorder reports) :
                 ServiceLanguage.BeginRequest(req?.Lang, req?.Culture, FromConsoleSession(server));
                 object response = req?.Op switch
                 {
-                    "status" => manager.Status(req.Since),
-                    "unlock" when req.Disk is not null && req.Password is not null =>
-                        await manager.UnlockAsync(req.Disk, req.Container, req.Volume, req.Password, CallerOf(server)),
+                    "status" => Status(req),
+                    "unlock" when req.Disk is not null && req.Password is not null => await WithOperation(() =>
+                        manager.UnlockAsync(req.Disk, req.Container, req.Volume, req.Password, CallerOf(server))),
                     "rescan" => await RescanAsync(ct),
-                    "eject" when req.Disk is not null => await Task.Run(() => manager.Eject(req.Disk, req.Force), ct),
-                    "set-writable" when req.Disk is not null => await Task.Run(() => manager.SetWritable(req.Disk, req.Container, req.Enable, req.Force, req.RecycleBin), ct),
+                    "eject" when req.Disk is not null => await WithOperation(() => Task.Run(() => manager.Eject(req.Disk, req.Force), ct)),
+                    "set-writable" when req.Disk is not null => await WithOperation(() =>
+                        Task.Run(() => manager.SetWritable(req.Disk, req.Container, req.Enable, req.Force, req.RecycleBin), ct)),
+                    // Sessiz güncelleme (1.9.5): istemciden yol/adres/sürüm alınmaz; istek yalnız işaret verir, iş hizmetin kendi döngüsünde
+                    "update-nudge" when updater is not null => Nudge(updater),
+                    "update-install" when updater is not null => await InstallAsync(updater, server),
+                    "update-config" when updater is not null => ConfigureUpdate(updater, req.Enable, server),
                     "reports-pull" => PullReports(req.ReportAfter, req.ReportLease),
                     "reports-ack" => Ack(req.ReportAfter, req.ReportLease),
                     "reports-config" => Configure(req.Enable, CallerOf(server)),
@@ -117,6 +123,8 @@ internal sealed class PipeServer(MountManager manager, ReportRecorder reports) :
                     "dev-power" when manager.IsDevelopment =>
                         await Task.Run(() => { manager.DevPower(req.Enable); return new UnlockResponse(true, ""); }, ct),
                     "dev-identity-fail" when manager.IsDevelopment => DevIdentityFail(req.Volume),
+                    "dev-disk-state" when manager.IsDevelopment => DevDiskState(req.Volume),
+                    "dev-handover" when manager.IsDevelopment => new UnlockResponse(true, manager.DevHandover(req.Volume, PipeProtocol.PipeName) ?? ""),
                     _ => new UnlockResponse(false, WinText.T("Svc.UnknownRequest")),
                 };
                 using var writeTimeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -134,10 +142,92 @@ internal sealed class PipeServer(MountManager manager, ReportRecorder reports) :
         }
     }
 
+    /// <summary>"status": disk durumu + (1.9.5) güncelleme durumu; <see cref="Request.UiActive"/> diyen tepsi sessiz kurulumu bekletir.</summary>
+    private StatusResponse Status(Request req)
+    {
+        if (updater is null) return manager.Status(req.Since);
+        if (req.UiActive) updater.NoteUiActive();
+        return manager.Status(req.Since) with { Update = updater.Status() };
+    }
+
+    /// <summary>Süren disk işi sessiz kurulumu bekletir (<see cref="MountManager.Operation"/>).</summary>
+    private async Task<UnlockResponse> WithOperation(Func<Task<UnlockResponse>> run)
+    {
+        using (manager.Operation()) return await run();
+    }
+
+    private static UnlockResponse Nudge(ServiceUpdater u)
+    {
+        u.Nudge();
+        return new UnlockResponse(true, "");
+    }
+
+    /// <summary>
+    /// "update-install": hazır setup varsa döngü kurar (karar ve başlatma döngüde: setup isteyenin belirteciyle değil, hizmetin kendi
+    /// kimliğiyle başlar). İsteyenin oturumu kanaldan okunur (istemciden alınmaz): kurulumdan sonra o oturumun tepsisi pencereyle açılır.
+    /// </summary>
+    private static async Task<UnlockResponse> InstallAsync(ServiceUpdater u, NamedPipeServerStream server)
+    {
+        uint? session = GetNamedPipeClientSessionId(server.SafePipeHandle, out uint s) ? s : null;
+        bool started = await u.RequestInstallAsync(session, TimeSpan.FromSeconds(30));
+        return new UnlockResponse(started, "", Code: u.Status().Phase);
+    }
+
+    private readonly RecentKeys _updateConfigLogged = new(); // reddedilen update-config günlüğü: hesap başına 10 dk'da bir
+
+    /// <summary>"update-config": yalnız Yöneticiler grubundaki arayan (bölünmüş jeton dahil) değiştirir; öbürü yok sayılır + günlük.</summary>
+    private UnlockResponse ConfigureUpdate(ServiceUpdater u, bool enable, NamedPipeServerStream server)
+    {
+        var (sid, admin) = CallerAdmin(server);
+        if (admin) u.SetEnabled(enable);
+        else
+        {
+            bool log;
+            lock (_updateConfigLogged) log = _updateConfigLogged.TryMark(sid ?? "?", TimeSpan.FromMinutes(10));
+            if (log) ServiceLog.Write(WinText.T("Update.ConfigRefused"));
+        }
+        return new UnlockResponse(admin, "");
+    }
+
+    /// <summary>
+    /// Arayanın hesabı ve Yöneticiler grubunda olup olmadığı (kimlik düzeyinde bürünülmüş belirteçten). Öğrenilemezse (anonim) yönetici
+    /// değil. Yalnız geliştirme (konsol) kipi: <c>APFS_DEV_CALLER_NOT_ADMIN=1</c> arayanı yönetici olmayan sayar (testler).
+    /// </summary>
+    private static (string? Sid, bool Admin) CallerAdmin(NamedPipeServerStream server)
+    {
+        string? sid = null;
+        bool admin = false;
+        try
+        {
+            server.RunAsClient(() =>
+            {
+                try
+                {
+                    using var id = WindowsIdentity.GetCurrent(ifImpersonating: true);
+                    if (id is null) return;
+                    sid = id.User?.Value;
+                    admin = sid is not null && UpdatePolicy.IsAdministrator(id);
+                }
+                catch (Exception) { } // anonim düzeyde belirteç açılamaz
+            });
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException) { }
+        if (ServiceLog.EchoToConsole && Environment.GetEnvironmentVariable("APFS_DEV_CALLER_NOT_ADMIN") == "1") admin = false;
+        return (sid, admin);
+    }
+
     private UnlockResponse DevIdentityFail(int count)
     {
         manager.DevIdentityFail(count);
         return new UnlockResponse(true, "");
+    }
+
+    /// <summary>Yalnız geliştirme modu: disklerin son kullanımı <paramref name="ageMs"/> geriye alınır; ileti boşta saniye (sessiz kurulumun gördüğü).</summary>
+    private UnlockResponse DevDiskState(int ageMs)
+    {
+        var s = manager.DevDiskState(ageMs);
+        return new UnlockResponse(true, s.IdleFor == TimeSpan.MaxValue ? "-1"
+            : ((long)s.IdleFor.TotalSeconds).ToString(System.Globalization.CultureInfo.InvariantCulture));
     }
 
     /// <summary>

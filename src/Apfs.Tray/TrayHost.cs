@@ -28,6 +28,17 @@ internal sealed class TrayHost
     private readonly DeferredRestart _restart;
     private MainWindow? _main;
     private readonly Lock _toastGate = new();
+    /// <summary>Bu süreçte kullanım günü olarak sayılan son yerel gün (kayıt defteri her değişiklikte okunmasın).</summary>
+    private DateTime _usageRecorded;
+
+    /// <summary>Bağlı (açılmış) birim görüldü: bugün destek satırının kullanım günlerine sayılır (1.9.5).</summary>
+    private void RecordUsage()
+    {
+        var today = DateTime.Now.Date;
+        if (_usageRecorded == today || _app.Status?.Disks.Any(d => d.Volumes.Any(v => v.State == VolumeStatus.Mounted)) != true) return;
+        _usageRecorded = today;
+        SupportPrompt.RecordUsage(today);
+    }
     private Task _toasts = Task.CompletedTask;
     private readonly ResumeQuiet _resumeQuiet = new();
     private bool _exiting;
@@ -85,14 +96,24 @@ internal sealed class TrayHost
             _showWait = ThreadPool.RegisterWaitForSingleObject(showEvent, (_, _) => _dispatcher.BeginInvoke(ShowMain), null, Timeout.Infinite, executeOnlyOnce: false);
         // Kendiliğinden kurulum koşulu: hizmete taze sorulan disk sayısı (yanıt yoksa null = kurma); yoklamanın yan etkisi yok,
         // açık parola penceresini beklemez (1.9.1). Oturum açılışında salt okunur ve boş diskler çıkarılıp kurulur (1.9.2).
-        _features = new TrayFeatures(ui, host, options.Reports, _app.FreshDiskCountAsync, disks: _app.UpdateDiskAccess);
+        // 1.9.5: hizmetin sessiz güncellemesinin durumu son yoklamadan; ana pencere görünürken hizmet kendiliğinden kurmaz
+        _features = new TrayFeatures(ui, host, options.Reports, _app.FreshDiskCountAsync, disks: _app.UpdateDiskAccess,
+            serviceUpdate: () => _app.Status?.Update);
+        _app.WindowVisible = () => _main is { IsShown: true };
         _features.Balloon += text => Notify(8000, text, NoticeLevel.Info, lasting: true); // güncelleme haberleri merkezde kalır
+        // Uyanıştan ~60 sn sonra güncelleme denetimi (1.9.5): zamanlayıcı uykuda saymaz (ileti gizli pencerenin, yani arayüz iş parçacığının)
+        _icon.PowerChanged += suspending => { if (!suspending) _features.Resumed(); };
         // Dil/tasarım yeniden başlaması süren işi (Kur, setup, kutu, çıkarma…) kesmez: bitince bir kez (1.9.1)
         _restart = new DeferredRestart(ui, () => TrayModel.RestartMustWait(_features.Updating, _features.SetupRunning, _app.Idle), () => Restart());
         _features.UpdateChanged += _restart.Recheck;
         _app.Changed += _restart.Recheck;
+        // Destek satırı (1.9.5, bir kez): ilk çalıştırma anı ve disk bağlı görülen ayrı günler (SupportPrompt)
+        SupportPrompt.EnsureFirstRun(DateTime.UtcNow);
+        _app.Changed += RecordUsage;
+        // Hizmet WinFsp yüzünden başlamıyor (1.9.5): olayı tepsi yazar (sürüm başına bir kez)
+        _app.Changed += () => { if (_app.WinFspMissing) _features.ReportWinFspMissing(); };
         _app.Start();
-        _features.Start(options.Updated);
+        _features.Start(options.Updated, options.UpdatedByService);
         if (options.Show) ShowMain();
         // İlk açılışta (ya da daha önce cevaplanmadıysa) bir kez raporlama onayı sorulur; cevap gelene kadar hiçbir şey toplanmaz
         // (beklenmeyen istisna yutulmaz, süreci düşürür)

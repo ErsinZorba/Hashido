@@ -113,6 +113,30 @@ public static class UserSettings
         set => Write(UpdateReportedValue, value);
     }
 
+    private const string UpdateTriggerValue = "UpdateTrigger"; // metin: "manual" | "auto" (1.9.5)
+
+    /// <summary>
+    /// İzin penceresiyle başlatılan son setup'ı kim başlattı (1.9.5): setup tepsiyi kapatır, yeni tepsi <c>--updated</c>'la açılınca
+    /// <c>update ok</c>/<c>NotApplied</c> olayı tetiği buradan alır, sonra silinir.
+    /// </summary>
+    public static string? UpdateTrigger
+    {
+        get => ReadString(UpdateTriggerValue);
+        set => Write(UpdateTriggerValue, value);
+    }
+
+    private const string WinFspReportedValue = "WinFspReported"; // metin: "WinFsp yüklenemiyor" olayını yazan sürüm (1.9.5)
+
+    /// <summary>
+    /// Hizmetin WinFsp yüzünden başlamadığını kuyruğa yazmış son sürüm (1.9.5): olay kurulu sürüm başına bir kez gider.
+    /// Kaldırma bırakır (yeniden kurulumda WinFsp de kurulur; aynı sürümde yine eksikse ikinci olay gerekmez).
+    /// </summary>
+    public static string? WinFspReported
+    {
+        get => ReadString(WinFspReportedValue);
+        set => Write(WinFspReportedValue, value);
+    }
+
     private const string UpdateFailedValue = "UpdateFailed"; // metin, ISO 8601 UTC: son yanıtsız denetim (1.9.3); yanıt gelince silinir
 
     /// <summary>
@@ -123,6 +147,18 @@ public static class UserSettings
     {
         get => ReadString(UpdateFailedValue) is { } s && DateTime.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var t) ? t : null;
         set => Write(UpdateFailedValue, value?.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture));
+    }
+
+    private const string UpdateCheckedByValue = "UpdateCheckedBy"; // metin, "1.9.5": UpdateLastCheck/UpdateFailed damgalarını yazan sürüm (1.9.5)
+
+    /// <summary>
+    /// <see cref="UpdateLastCheckUtc"/> ve <see cref="UpdateFailedUtc"/>'yi yazan sürüm (1.9.5, surum195Plan P1.1). Kurulu sürümden farklıysa
+    /// iki damga yok sayılır: 1.9.4'ün "güncel" denetiminden hemen sonra kurulan 1.9.2 bir gün hiç sormuyordu (ölçüldü 2026-12-11).
+    /// </summary>
+    public static string? UpdateCheckedBy
+    {
+        get => ReadString(UpdateCheckedByValue);
+        set => Write(UpdateCheckedByValue, value);
     }
 
     /// <summary><see cref="UpdateDeclinedVersion"/>'ın kaydedildiği an (24 saat o sürüm kendiliğinden önerilmez).</summary>
@@ -154,6 +190,31 @@ public static class UserSettings
         "off" => NotificationMode.Off,
         _ => NotificationMode.All,
     };
+
+    private const string FirstRunValue = "FirstRunUtc";        // metin, ISO 8601 UTC: tepsinin ilk çalıştığı an (1.9.5)
+    private const string UsageDaysValue = "UsageDays";         // metin, "<sayı>;<yyyy-MM-dd>": disk bağlı görülen ayrı gün sayısı ve son gün (1.9.5)
+    private const string SupportPromptValue = "SupportPrompt"; // metin, "done": destek satırı kapatıldı ya da tıklandı (1.9.5)
+
+    /// <summary>Tepsinin ilk çalıştığı an (1.9.5, destek satırı; <see cref="Tray.SupportPrompt"/>). Kaldırma bırakır.</summary>
+    public static DateTime? FirstRunUtc
+    {
+        get => ReadString(FirstRunValue) is { } s && DateTime.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var t) ? t : null;
+        set => Write(FirstRunValue, value?.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>Disk bağlı görülen ayrı günler: "&lt;sayı&gt;;&lt;son gün yyyy-MM-dd&gt;" (1.9.5; <see cref="Tray.SupportPrompt"/>).</summary>
+    public static string? UsageDays
+    {
+        get => ReadString(UsageDaysValue);
+        set => Write(UsageDaysValue, value);
+    }
+
+    /// <summary>Destek satırı bitti mi (1.9.5): kapatıldı (×) ya da "Sponsor ol" tıklandı; bir daha gösterilmez.</summary>
+    public static bool SupportPromptDone
+    {
+        get => ReadString(SupportPromptValue) == "done";
+        set => Write(SupportPromptValue, value ? "done" : null);
+    }
 
     private const string TrayHintShownValue = "TrayHintShown"; // DWORD 1; yok = gösterilmedi
 

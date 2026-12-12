@@ -53,25 +53,36 @@ public static class TrayRestart
     /// Kurulu hizmetin açılışında (LocalSystem): değeri okur ve HEMEN siler (bir kez), eksik tepsileri <paramref name="trayPath"/>
     /// ile başlatır. Hata tepsiyi açmamaktan öteye gitmez; her başlatma, başarısızlık ve kullanılmayan kayıt günlüğe tek satır.
     /// </summary>
-    public static void RunOnce(string trayPath, Action<string> log) =>
-        Restart(TakeRecord, trayPath, File.Exists, TraySessions, StartInSession, DateTime.UtcNow, log);
+    /// <param name="argumentsFor">1.9.5: oturum başına komut satırı argümanları (sessiz güncellemeden sonra <c>--updated=service</c>);
+    /// null = argümansız (önceki davranış).</param>
+    /// <param name="extraSession">1.9.5: kayıtta olmasa da tepsisi açılacak oturum (güncellemeyi başlatan kullanıcı); null/0 = yok.</param>
+    /// <returns>Başlatılan tepsi sayısı.</returns>
+    public static int RunOnce(string trayPath, Action<string> log, Func<uint, string>? argumentsFor = null, uint? extraSession = null) =>
+        Restart(TakeRecord, trayPath, File.Exists, TraySessions, (path, session) => StartInSession(path, session, argumentsFor?.Invoke(session) ?? ""),
+            DateTime.UtcNow, log, extraSession);
 
     /// <summary><see cref="RunOnce"/>'ın sırası (testte dış dünya sahte): kaydı al (alınırken silinir) → seç → eksikleri başlat.</summary>
-    internal static void Restart(Func<(string? Value, DateTime WrittenUtc)?> take, string trayPath, Func<string, bool> exists,
-        Func<string, IEnumerable<int>> traySessions, Func<string, uint, int> start, DateTime nowUtc, Action<string> log)
+    internal static int Restart(Func<(string? Value, DateTime WrittenUtc)?> take, string trayPath, Func<string, bool> exists,
+        Func<string, IEnumerable<int>> traySessions, Func<string, uint, int> start, DateTime nowUtc, Action<string> log, uint? extraSession = null)
     {
-        if (take() is not { } record) return;
-        var sessions = Parse(record.Value, record.WrittenUtc, nowUtc);
+        var record = take();
+        if (record is null && extraSession is not > 0) return 0;
+        var sessions = record is { } r ? [.. Parse(r.Value, r.WrittenUtc, nowUtc)] : new List<uint>();
+        if (extraSession is uint extra && extra != 0 && !sessions.Contains(extra)) sessions.Add(extra);
         if (sessions.Count == 0 || !exists(trayPath))
         {
-            log(WinText.T("Svc.TrayRestartSkipped", record.Value ?? "", record.WrittenUtc.ToString("u", CultureInfo.InvariantCulture)));
-            return;
+            if (record is { } skipped)
+                log(WinText.T("Svc.TrayRestartSkipped", skipped.Value ?? "", skipped.WrittenUtc.ToString("u", CultureInfo.InvariantCulture)));
+            return 0;
         }
+        int started = 0;
         foreach (uint session in Missing(sessions, traySessions(Path.GetFileNameWithoutExtension(trayPath))))
         {
             int error = start(trayPath, session);
+            if (error == 0) started++;
             log(error == 0 ? WinText.T("Svc.TrayRestarted", session) : WinText.T("Svc.TrayRestartFailed", session, error));
         }
+        return started;
     }
 
     /// <summary>Değeri ve anahtarın son yazma zamanını (UTC) okur, değeri siler; değer yoksa null.</summary>
@@ -106,7 +117,7 @@ public static class TrayRestart
     /// kullanıcının SINIRLI belirtecini verir (UAC'li yönetici de yükseltilmeden açılır; oturum açılışındaki HKLM Run gibi). Yalnız
     /// LocalSystem'de çalışır. 0 = başladı; değilse Win32 hata kodu (oturumda kullanıcı yoksa 1008 ERROR_NO_TOKEN).
     /// </summary>
-    private static int StartInSession(string path, uint session)
+    private static int StartInSession(string path, uint session, string arguments)
     {
         if (!WTSQueryUserToken(session, out IntPtr token)) return Marshal.GetLastWin32Error();
         IntPtr environment = IntPtr.Zero;
@@ -114,7 +125,7 @@ public static class TrayRestart
         {
             if (!CreateEnvironmentBlock(out environment, token, false)) return Marshal.GetLastWin32Error();
             var startup = new STARTUPINFO { cb = Marshal.SizeOf<STARTUPINFO>(), lpDesktop = @"winsta0\default" };
-            var commandLine = new StringBuilder($"\"{path}\"");
+            var commandLine = new StringBuilder(arguments.Length > 0 ? $"\"{path}\" {arguments}" : $"\"{path}\"");
             if (!CreateProcessAsUserW(token, path, commandLine, IntPtr.Zero, IntPtr.Zero, false, CreateUnicodeEnvironment, environment,
                     Path.GetDirectoryName(path), ref startup, out var info))
                 return Marshal.GetLastWin32Error();

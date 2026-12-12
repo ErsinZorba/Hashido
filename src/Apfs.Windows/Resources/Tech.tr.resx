@@ -387,6 +387,24 @@ Seçenekler: --volume N (birim sırası, varsayılan 0), --partition N (APFS bö
   <data name="Svc.EjectRefused" xml:space="preserve">
     <value>{0}: çıkarma reddedildi: {1}</value>
   </data>
+  <data name="Svc.KeyHandoverFailed" xml:space="preserve">
+    <value>Kilidi açık birimlerin anahtarları yeni sürüme devredilemedi ({0}); yeni sürüm parola soracak.</value>
+  </data>
+  <data name="Svc.KeyHandoverReceived" xml:space="preserve">
+    <value>Önceki sürümden {0} birim anahtarı devralındı (bellekte).</value>
+  </data>
+  <data name="Svc.KeyHandoverRejected" xml:space="preserve">
+    <value>{0}: devralınan anahtar {1}. birimi açmıyor; parola sorulacak.</value>
+  </data>
+  <data name="Svc.KeyHandoverUnused" xml:space="preserve">
+    <value>Devralınan {0} birim anahtarı kullanılmadı ve silindi.</value>
+  </data>
+  <data name="Svc.KeyHandoverUsed" xml:space="preserve">
+    <value>{0}: {1}. birim önceki sürümden devralınan anahtarla açıldı.</value>
+  </data>
+  <data name="Svc.KeyHandoverWritten" xml:space="preserve">
+    <value>Kilidi açık {0} birimin anahtarı yeni sürüme bellekte devredildi (diske yazılmadı).</value>
+  </data>
   <data name="Svc.Mounted" xml:space="preserve">
     <value>{0}: "{1}" {2} olarak bağlandı.</value>
   </data>
@@ -501,6 +519,9 @@ Seçenekler: --volume N (birim sırası, varsayılan 0), --partition N (APFS bö
   <data name="Svc.PowerSuspend" xml:space="preserve">
     <value>Uyku: {0} yazma oturumu bekletildi, {1} tanesi kaydedildi ({2} ms); {3} kapı donduruldu, {4} tanesinde süren yazma vardı.</value>
   </data>
+  <data name="Svc.WinFspMissing" xml:space="preserve">
+    <value>WinFsp yüklenemedi ({0} ne adıyla ne WinFsp kurulum klasöründe bulundu); hizmet başlamadan duruyor. Programı yeniden kurmak WinFsp'yi de kurar.</value>
+  </data>
   <data name="Svc.WritesResumedVerified" xml:space="preserve">
     <value>{0}: disk kimliği doğrulandı; yazma sürüyor.</value>
   </data>
@@ -546,6 +567,9 @@ Seçenekler: --volume N (birim sırası, varsayılan 0), --partition N (APFS bö
   <data name="Update.BadHash" xml:space="preserve">
     <value>Güncelleme reddedildi: SHA-256 özeti Release'tekiyle aynı değil.</value>
   </data>
+  <data name="Update.BadSignature" xml:space="preserve">
+    <value>{0} güncellemesinin yayın imzası tutmuyor; dosya silindi, sürüm 24 saat bekletiliyor.</value>
+  </data>
   <data name="Update.BadSize" xml:space="preserve">
     <value>Güncelleme reddedildi: boyut {0} bayt, beklenen {1}.</value>
   </data>
@@ -554,6 +578,9 @@ Seçenekler: --volume N (birim sırası, varsayılan 0), --partition N (APFS bö
   </data>
   <data name="Update.CleanUpFailed" xml:space="preserve">
     <value>güncelleme klasörü temizlenemedi: {0}: {1}</value>
+  </data>
+  <data name="Update.ConfigRefused" xml:space="preserve">
+    <value>Yönetici olmayan bir hesabın güncelleme ayarı değişikliği yok sayıldı.</value>
   </data>
   <data name="Update.Declined" xml:space="preserve">
     <value>Güncelleme {0}: setup {1} koduyla bitti; 24 saat kendiliğinden önerilmez.</value>
@@ -570,11 +597,32 @@ Seçenekler: --volume N (birim sırası, varsayılan 0), --partition N (APFS bö
   <data name="Update.NoSetup" xml:space="preserve">
     <value>{0} sürümü: Release'te doğrulanabilir setup dosyası yok.</value>
   </data>
+  <data name="Update.NoSignature" xml:space="preserve">
+    <value>{0} sürümünün yayın imzası yok; hizmet onu kurmaz (tepsi Windows izniyle sunar).</value>
+  </data>
   <data name="Update.NotApplied" xml:space="preserve">
     <value>{0} güncellemesi uygulanmadı (kurulu sürüm {1}); 24 saat kendiliğinden önerilmez.</value>
   </data>
   <data name="Update.ProxyAuth" xml:space="preserve">
     <value>Güncelleme GitHub'a ulaşamadı: vekil sunucu kimlik istiyor (HTTP 407). Hashido vekil sunucuya kimlik bilgisi göndermez.</value>
+  </data>
+  <data name="Update.ServiceApplied" xml:space="preserve">
+    <value>Güncelleme uygulandı: {0} → {1}.</value>
+  </data>
+  <data name="Update.ServiceDisabled" xml:space="preserve">
+    <value>Hizmetin güncellemeleri kendiliğinden kurması kapatıldı (yöneticinin seçimi); hizmet artık güncelleme denetlemiyor.</value>
+  </data>
+  <data name="Update.ServiceEnabled" xml:space="preserve">
+    <value>Hizmetin güncellemeleri kendiliğinden kurması açıldı (yöneticinin seçimi).</value>
+  </data>
+  <data name="Update.ServiceError" xml:space="preserve">
+    <value>Hizmetin güncelleme döngüsünde hata: {0}: {1}</value>
+  </data>
+  <data name="Update.ServiceInstalling" xml:space="preserve">
+    <value>Hizmet {0} güncellemesini kuruyor ({1}).</value>
+  </data>
+  <data name="Update.ServiceReady" xml:space="preserve">
+    <value>{0} güncellemesi indirildi ve doğrulandı (boyut, SHA-256, yayın imzası, sürüm); hiçbir diskin kullanılmadığı anı bekliyor.</value>
   </data>
   <data name="Update.Stalled" xml:space="preserve">
     <value>Güncelleme indirmesi durdu: {0} sn ilerleme yok.</value>
@@ -590,5 +638,8 @@ Seçenekler: --volume N (birim sırası, varsayılan 0), --partition N (APFS bö
   </data>
   <data name="Update.Started" xml:space="preserve">
     <value>Güncelleme {0}: setup başlatıldı.</value>
+  </data>
+  <data name="Update.StateWriteFailed" xml:space="preserve">
+    <value>Güncelleme durumu kaydedilemedi: {0}</value>
   </data>
 </root>

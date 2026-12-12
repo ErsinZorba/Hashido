@@ -171,8 +171,10 @@ internal sealed class SettingsView
         body.Children.Add(Section(WinText.U("Settings.UpdatesHeading")));
         _updates = Check(WinText.U("Settings.UpdateNotify"), UserSettings.UpdateNotify);
         _autoInstall = Check(WinText.U("Settings.UpdateAutoInstall"), UserSettings.UpdateAutoInstall);
-        _autoInstall.IsEnabled = _updates.IsChecked == true;
-        _updates.Checked += (_, _) => _autoInstall.IsEnabled = true;
+        // 1.9.5 (P3.6): kendiliğinden kurulumu hizmet makine düzeyinde yapar (sormadan); seçimi yalnız yönetici değiştirir
+        bool admin = UpdatePolicy.UserIsAdministrator();
+        _autoInstall.IsEnabled = admin && _updates.IsChecked == true;
+        _updates.Checked += (_, _) => _autoInstall.IsEnabled = admin;
         _updates.Unchecked += (_, _) => _autoInstall.IsEnabled = false;
         var checkNow = new ActionButton(WinText.U("Settings.CheckNow")) { BusyText = WinText.U("Action.Checking") };
         var result = UiKit.Text("", 13, Role.InkSoft);
@@ -235,6 +237,19 @@ internal sealed class SettingsView
         checkRow.Children.Add(install);
         ShowFound();
         body.Children.Add(Card(_updates, _autoInstall, checkRow));
+        body.Children.Add(Note(WinText.U("Settings.UpdateAutoNote")));
+        if (!admin) body.Children.Add(Note(WinText.U("Settings.AdminOnly")));
+
+        // Geliştiriciyi destekle (1.9.5, P2.3): tek cümle + "Sponsor ol" (tarayıcıda GitHub Sponsors; uygulama istek yapmaz). Buradan
+        // destek olan kişiye ana penceredeki destek satırı bir daha gösterilmez
+        body.Children.Add(Section(WinText.U("Settings.SupportHeading")));
+        var sponsor = new ActionButton(WinText.U("Action.Sponsor"), ButtonKind.SponsorBold, "\uEB52") { HorizontalAlignment = HorizontalAlignment.Left };
+        sponsor.Invoked += () =>
+        {
+            SupportPrompt.Finish();
+            UiKit.Open(SupportPrompt.SponsorUrl);
+        };
+        body.Children.Add(Card(UiKit.Text(WinText.U("Settings.SupportText", Branding.ProductName), 14), sponsor));
 
         // Hakkında: sürüm (Hakkında kutusu; WinFsp notu orada), günlük, sahip
         body.Children.Add(Section(WinText.U("Settings.AboutHeading")));
@@ -370,6 +385,7 @@ internal sealed class SettingsView
     private async void Apply()
     {
         var result = TrayModel.ApplySettingsChecked(Choices, () => _main.Features?.ConsentChanged());
+        _main.Features?.UpdateSettingsChanged(); // 1.9.5: yönetici seçimi hizmetin sessiz kurulumuna da
         Look.Refresh();
         _main.Back();
         // Kayıt defteri yazılamadı (1.9.1): seçim uygulanmış gibi görünmesin, bir kez söylenir

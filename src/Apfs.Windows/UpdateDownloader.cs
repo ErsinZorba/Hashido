@@ -27,12 +27,29 @@ public sealed class DownloadedSetup : IDisposable
     /// <summary>Tutamak hâlâ açık: dosya doğrulandığından beri değiştirilemedi (1.9.1; kapalıysa yeniden doğrulanmalı).</summary>
     public bool IsOpen => !_disposed;
 
+    /// <summary>
+    /// Doğrulama işi AÇIK TUTULAN tutamak üstünde (1.9.5, imza; <see cref="ReleaseSignature.Verify"/>): dosya doğrulandığından beri
+    /// değiştirilemediği için aynı baytlar denetlenir. Tutamak kapalıysa false. Konum sonra başa döner.
+    /// </summary>
+    public bool Check(Func<Stream, bool> check)
+    {
+        if (_disposed) return false;
+        lock (_handle)
+        {
+            try { return check(_handle); }
+            finally { if (!_disposed) _handle.Position = 0; }
+        }
+    }
+
     private volatile bool _disposed;
 
     public void Dispose()
     {
-        _disposed = true;
-        _handle.Dispose();
+        lock (_handle) // süren Check bitsin
+        {
+            _disposed = true;
+            _handle.Dispose();
+        }
     }
 }
 

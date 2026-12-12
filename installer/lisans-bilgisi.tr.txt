@@ -5,9 +5,9 @@ Bu program özgür ve açık kaynaklı bir yazılımdır. GNU Genel Kamu Lisans�
 
 Program hiçbir garanti olmadan sunulur. Programın Mac disklerinize yazmasına izin vermeden önce yedek almanızı öneririz.
 
-Bu kurulumun bilgisayarınızda yaptıkları: programı Program Files klasörüne kopyalar, WinFsp sürücüsü yoksa onu kurar, "Hashido" arka plan hizmetini (LocalSystem) kurup başlatır, tepsi simgesini her oturum açılışında her kullanıcı için başlatır, Başlat menüsüne Hashido'yu ekler ve programı WinFsp Launcher'a kaydeder. Kaldırma bunların hepsini kaldırır; WinFsp ve günlük kalır.
+Bu kurulumun bilgisayarınızda yaptıkları: programı Program Files klasörüne kopyalar, WinFsp sürücüsü yoksa onu kurar, "Hashido" arka plan hizmetini (LocalSystem) kurup başlatır, tepsi simgesini her oturum açılışında her kullanıcı için başlatır, Başlat menüsüne Hashido'yu ekler ve programı WinFsp Launcher'a kaydeder. Hizmet programı güncel tutar: geliştiricinin imzaladığı yeni sürümleri sormadan kendisi kurar (Ayarlar › Güncellemeler). Kaldırma bunların hepsini kaldırır; WinFsp ve günlük kalır.
 
-Gizlilik: anonim raporlar yalnız program ilk açıldığında onay verirseniz gönderilir. Program yeni sürüm olup olmadığını GitHub'a sorar; bunu Ayarlar › Güncellemeler'den kapatabilirsiniz. Gizlilik açıklaması: https://hashido.zorba.dev/tr/privacy/
+Gizlilik: anonim raporlar yalnız program ilk açıldığında onay verirseniz gönderilir. Program ve hizmeti yeni sürüm olup olmadığını GitHub'a sorar; bunu yönetici Ayarlar › Güncellemeler'den kapatabilir. Gizlilik açıklaması: https://hashido.zorba.dev/tr/privacy/
 
 Kaynak kodu: https://github.com/ErsinZorba/Hashido
 

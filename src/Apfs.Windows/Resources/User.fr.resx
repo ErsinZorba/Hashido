@@ -57,6 +57,9 @@
   <data name="Action.Install" xml:space="preserve">
     <value>Installer</value>
   </data>
+  <data name="Action.InstallUpdate" xml:space="preserve">
+    <value>Installer la mise à jour</value>
+  </data>
   <data name="Action.OK" xml:space="preserve">
     <value>OK</value>
   </data>
@@ -83,6 +86,9 @@
   </data>
   <data name="Action.Settings" xml:space="preserve">
     <value>Paramètres</value>
+  </data>
+  <data name="Action.Sponsor" xml:space="preserve">
+    <value>Devenir sponsor</value>
   </data>
   <data name="Action.Unlock" xml:space="preserve">
     <value>Déverrouiller</value>
@@ -215,11 +221,20 @@
   <data name="List.ServiceDownHeading" xml:space="preserve">
     <value>Le service en arrière-plan ne fonctionne pas</value>
   </data>
+  <data name="List.WinFspMissingBody" xml:space="preserve">
+    <value>Réinstallez {0} ; l'installation installe aussi WinFsp.</value>
+  </data>
+  <data name="List.WinFspMissingHeading" xml:space="preserve">
+    <value>WinFsp est introuvable</value>
+  </data>
   <data name="Log.NoneYet" xml:space="preserve">
     <value>Aucun journal pour l'instant.</value>
   </data>
   <data name="Main.Disks" xml:space="preserve">
     <value>Disques</value>
+  </data>
+  <data name="Main.UpToDate" xml:space="preserve">
+    <value>{0} est à jour</value>
   </data>
   <data name="Main.Version" xml:space="preserve">
     <value>Version {0}</value>
@@ -326,6 +341,9 @@
   <data name="Settings.AboutHeading" xml:space="preserve">
     <value>À propos</value>
   </data>
+  <data name="Settings.AdminOnly" xml:space="preserve">
+    <value>Seul un administrateur peut modifier ce paramètre.</value>
+  </data>
   <data name="Settings.AppearanceHeading" xml:space="preserve">
     <value>Apparence</value>
   </data>
@@ -389,6 +407,12 @@
   <data name="Settings.ShowSent" xml:space="preserve">
     <value>Afficher ce qui a été envoyé</value>
   </data>
+  <data name="Settings.SupportHeading" xml:space="preserve">
+    <value>Soutenir le développeur</value>
+  </data>
+  <data name="Settings.SupportText" xml:space="preserve">
+    <value>{0} est gratuit et open source, développé par une seule personne. Si le logiciel vous est utile, vous pouvez soutenir son développement.</value>
+  </data>
   <data name="Settings.Theme" xml:space="preserve">
     <value>Thème</value>
   </data>
@@ -399,7 +423,10 @@
     <value>{0} est à jour.</value>
   </data>
   <data name="Settings.UpdateAutoInstall" xml:space="preserve">
-    <value>Télécharger et installer automatiquement les mises à jour</value>
+    <value>Installer automatiquement les mises à jour</value>
+  </data>
+  <data name="Settings.UpdateAutoNote" xml:space="preserve">
+    <value>Les mises à jour s'installent en arrière-plan, sans demander. Les disques en cours d'utilisation ne sont jamais interrompus.</value>
   </data>
   <data name="Settings.UpdateNotify" xml:space="preserve">
     <value>M'avertir lorsqu'une nouvelle version est publiée</value>
@@ -412,6 +439,9 @@
   </data>
   <data name="Settings.WritingHeading" xml:space="preserve">
     <value>Disques en écriture</value>
+  </data>
+  <data name="Support.Prompt" xml:space="preserve">
+    <value>{0} vous est-il utile ? Vous pouvez soutenir son développement.</value>
   </data>
   <data name="Theme.Dark" xml:space="preserve">
     <value>Sombre</value>
@@ -470,14 +500,20 @@
   <data name="Update.Downloading" xml:space="preserve">
     <value>Téléchargement de la version {0}… {1} %</value>
   </data>
+  <data name="Update.DownloadingShort" xml:space="preserve">
+    <value>Téléchargement… {0} %</value>
+  </data>
   <data name="Update.Installing" xml:space="preserve">
     <value>Installation de {0} {1}. Windows va demander l'autorisation.</value>
+  </data>
+  <data name="Update.InstallingNow" xml:space="preserve">
+    <value>Mise à jour…</value>
   </data>
   <data name="Update.Link" xml:space="preserve">
     <value>Version {0} disponible</value>
   </data>
   <data name="Update.Ready" xml:space="preserve">
-    <value>{0} {1} est prêt. Cliquez ici, puis installez-le depuis le lien en bas.</value>
+    <value>{0} {1} est prêt. Cliquez ici, puis choisissez "Installer la mise à jour".</value>
   </data>
   <data name="Update.Updated" xml:space="preserve">
     <value>{0} a été mis à jour vers la version {1}.</value>

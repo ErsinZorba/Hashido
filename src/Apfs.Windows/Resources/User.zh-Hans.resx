@@ -57,6 +57,9 @@
   <data name="Action.Install" xml:space="preserve">
     <value>安装</value>
   </data>
+  <data name="Action.InstallUpdate" xml:space="preserve">
+    <value>安装更新</value>
+  </data>
   <data name="Action.OK" xml:space="preserve">
     <value>确定</value>
   </data>
@@ -83,6 +86,9 @@
   </data>
   <data name="Action.Settings" xml:space="preserve">
     <value>设置</value>
+  </data>
+  <data name="Action.Sponsor" xml:space="preserve">
+    <value>成为赞助者</value>
   </data>
   <data name="Action.Unlock" xml:space="preserve">
     <value>解锁</value>
@@ -215,11 +221,20 @@
   <data name="List.ServiceDownHeading" xml:space="preserve">
     <value>后台服务未运行</value>
   </data>
+  <data name="List.WinFspMissingBody" xml:space="preserve">
+    <value>请重新安装 {0}；安装程序也会安装 WinFsp。</value>
+  </data>
+  <data name="List.WinFspMissingHeading" xml:space="preserve">
+    <value>找不到 WinFsp</value>
+  </data>
   <data name="Log.NoneYet" xml:space="preserve">
     <value>暂无日志。</value>
   </data>
   <data name="Main.Disks" xml:space="preserve">
     <value>磁盘</value>
+  </data>
+  <data name="Main.UpToDate" xml:space="preserve">
+    <value>{0} 已是最新版本</value>
   </data>
   <data name="Main.Version" xml:space="preserve">
     <value>版本 {0}</value>
@@ -326,6 +341,9 @@
   <data name="Settings.AboutHeading" xml:space="preserve">
     <value>关于</value>
   </data>
+  <data name="Settings.AdminOnly" xml:space="preserve">
+    <value>只有管理员可以更改此设置。</value>
+  </data>
   <data name="Settings.AppearanceHeading" xml:space="preserve">
     <value>外观</value>
   </data>
@@ -389,6 +407,12 @@
   <data name="Settings.ShowSent" xml:space="preserve">
     <value>显示已发送的内容</value>
   </data>
+  <data name="Settings.SupportHeading" xml:space="preserve">
+    <value>支持开发者</value>
+  </data>
+  <data name="Settings.SupportText" xml:space="preserve">
+    <value>{0} 免费且开源，由一个人开发。如果它对你有帮助，你可以支持它的开发。</value>
+  </data>
   <data name="Settings.Theme" xml:space="preserve">
     <value>主题</value>
   </data>
@@ -399,7 +423,10 @@
     <value>{0} 已是最新版本。</value>
   </data>
   <data name="Settings.UpdateAutoInstall" xml:space="preserve">
-    <value>自动下载并安装更新</value>
+    <value>自动安装更新</value>
+  </data>
+  <data name="Settings.UpdateAutoNote" xml:space="preserve">
+    <value>更新会在后台自动安装，不会询问。正在使用的磁盘绝不会被中断。</value>
   </data>
   <data name="Settings.UpdateNotify" xml:space="preserve">
     <value>有新版本发布时通知我</value>
@@ -412,6 +439,9 @@
   </data>
   <data name="Settings.WritingHeading" xml:space="preserve">
     <value>可写入的磁盘</value>
+  </data>
+  <data name="Support.Prompt" xml:space="preserve">
+    <value>{0} 对你有帮助吗？你可以支持它的开发。</value>
   </data>
   <data name="Theme.Dark" xml:space="preserve">
     <value>深色</value>
@@ -470,14 +500,20 @@
   <data name="Update.Downloading" xml:space="preserve">
     <value>正在下载版本 {0}… {1}%</value>
   </data>
+  <data name="Update.DownloadingShort" xml:space="preserve">
+    <value>正在下载… {0}%</value>
+  </data>
   <data name="Update.Installing" xml:space="preserve">
     <value>正在安装 {0} {1}。Windows 将请求许可。</value>
+  </data>
+  <data name="Update.InstallingNow" xml:space="preserve">
+    <value>正在更新…</value>
   </data>
   <data name="Update.Link" xml:space="preserve">
     <value>版本 {0} 已发布</value>
   </data>
   <data name="Update.Ready" xml:space="preserve">
-    <value>{0} {1} 已准备就绪。单击此处，然后通过底部的链接进行安装。</value>
+    <value>{0} {1} 已准备就绪。单击此处，然后选择 "安装更新"。</value>
   </data>
   <data name="Update.Updated" xml:space="preserve">
     <value>{0} 已更新到版本 {1}。</value>

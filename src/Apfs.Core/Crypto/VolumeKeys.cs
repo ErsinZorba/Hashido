@@ -315,8 +315,24 @@ public sealed class VolumeKey : IDisposable
     public static VolumeKey Unlock(ApfsContainer container, Guid volumeUuid, string password, CancellationToken cancel = default) =>
         new(volumeUuid, VolumeKeys.Unlock(container, volumeUuid, password, cancel));
 
-    /// <summary>Testler ve araçlar için: verilen VEK baytlarının kopyasıyla anahtar.</summary>
-    internal static VolumeKey FromBytes(Guid volumeUuid, ReadOnlySpan<byte> vek) => new(volumeUuid, vek.ToArray());
+    /// <summary>VEK'in boyu (bayt).</summary>
+    public const int Length = 32;
+
+    /// <summary>
+    /// Verilen VEK baytlarının kopyasıyla anahtar: testler, araçlar ve (1.9.5) güncellemede önceki hizmetten bellekte devralınan anahtar
+    /// (<c>Apfs.Windows.KeyHandover</c>; birimi gerçekten açtığı denenmeden kullanılmaz).
+    /// </summary>
+    public static VolumeKey FromBytes(Guid volumeUuid, ReadOnlySpan<byte> vek) => new(volumeUuid, vek.ToArray());
+
+    /// <summary>
+    /// VEK baytlarını <paramref name="destination"/>'a kopyalar (1.9.5): YALNIZ güncellemede yeni hizmete bellekte devir için
+    /// (<c>Apfs.Windows.KeyHandover</c>: yalnız SYSTEM'in açabildiği, diske yazılmayan bölüm nesnesi). Çağıran kopyayı işi bitince sıfırlar.
+    /// </summary>
+    public void CopyTo(Span<byte> destination)
+    {
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+        _vek.CopyTo(destination);
+    }
 
     /// <summary>Bağımsız kopya (ayrı ayrı bırakılabilir).</summary>
     public VolumeKey Clone()

@@ -5,7 +5,8 @@ using Apfs.Windows.Localization;
 namespace Apfs.Windows.Tray;
 
 /// <summary>Disk listesinin ekranı: disk listesi ya da boş ekranlardan biri.</summary>
-public enum ListScreen { Disks, ServiceDown, Connecting, NoDisk }
+/// <remarks><see cref="WinFspMissing"/> (1.9.5): hizmet kapalı ve nedeni WinFsp'nin yüklenememesi.</remarks>
+public enum ListScreen { Disks, ServiceDown, Connecting, NoDisk, WinFspMissing }
 
 /// <summary>Birim satırının durum işareti (橋戸 kapısı).</summary>
 public enum VolumeGlyph { Open, Writable, Locked, Problem }
@@ -52,12 +53,17 @@ public sealed record WriteToggleModel(int Container, bool Enable, string Text, s
 /// </summary>
 public static class DiskViewModel
 {
-    public static ListModel From(AppController app) => Build(app.Status, app.ServiceDown, app.Ejecting, app.Switching);
+    public static ListModel From(AppController app) => Build(app.Status, app.ServiceDown, app.Ejecting, app.Switching, app.WinFspMissing);
 
     /// <param name="ejecting">Çıkarılmakta olan diskler.</param>
     /// <param name="switching">Yazma durumu değişen bölümler ("disk#bölüm").</param>
-    public static ListModel Build(StatusResponse? status, bool serviceDown, IReadOnlySet<string> ejecting, IReadOnlySet<string> switching)
+    /// <param name="winFspMissing">Hizmet kapalıyken nedeni WinFsp (1.9.5): genel "hizmet çalışmıyor" yerine ne yapılacağı söylenir.</param>
+    public static ListModel Build(StatusResponse? status, bool serviceDown, IReadOnlySet<string> ejecting, IReadOnlySet<string> switching,
+        bool winFspMissing = false)
     {
+        if (serviceDown && winFspMissing)
+            return new(ListScreen.WinFspMissing, WinText.U("List.WinFspMissingHeading"),
+                WinText.U("List.WinFspMissingBody", Branding.ProductName), true, []);
         if (serviceDown) return new(ListScreen.ServiceDown, WinText.U("List.ServiceDownHeading"), WinText.U("List.ServiceDownBody"), true, []);
         if (status is null) return new(ListScreen.Connecting, WinText.U("List.Connecting"), "", false, []);
         if (status.Disks.Count == 0) return new(ListScreen.NoDisk, WinText.U("List.NoDiskHeading"), WinText.U("List.NoDiskBody"), false, []);

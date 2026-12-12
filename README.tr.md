@@ -27,7 +27,7 @@ Diski takarsınız, birkaç saniye içinde Dosya Gezgini'nde sürücü harfi ola
 | 10 arayüz dili | Türkçe, English, Deutsch, Français, Español, Português (Brasil), Italiano, 日本語, 简体中文, 한국어 |
 
 ## Kurulum
-`Hashido-Setup-1.9.4.exe` dosyasını çalıştırın ve sihirbazı izleyin (İleri › Kur › Son). Windows 10/11 (64 bit) yeter;
+`Hashido-Setup-1.9.5.exe` dosyasını çalıştırın ve sihirbazı izleyin (İleri › Kur › Son). Windows 10/11 (64 bit) yeter;
 başka bir şey kurmanız gerekmez: .NET programla birlikte gelir, [WinFsp](https://winfsp.dev) sürücüsü yoksa sihirbaz onu da kurar.
 Kurulumdan sonra Başlat menüsünde **Hashido** bulunur ve tepsi simgesi her oturumda kendiliğinden açılır.
 
@@ -41,8 +41,8 @@ günlük (`C:\ProgramData\Hashido\log.txt`) incelemeniz için bırakılır, WinF
 raporlar ile gönderilenlerin listesi (`C:\ProgramData\Hashido\reports`, `%LOCALAPPDATA%\Hashido\reports`; 1.9.1'e dek bu klasörlerin
 adı `APFS for Windows`'tu, iki ad da temizlenir) ve otomatik raporlar
 sorusuna verdiğiniz cevap silinir, yeniden kurulumda yeniden sorulur; "Bu bilgisayarda hatırla" ile kaydedilen parolalar
-kaldıran hesap için silinir; indirilmiş güncellemeler (`%LOCALAPPDATA%\Hashido\updates`)
-de silinir; dil, görünüm, bildirim ve güncelleme ayarlarınız kalır.
+kaldıran hesap için silinir; indirilmiş güncellemeler (`C:\ProgramData\Hashido\updates`,
+`%LOCALAPPDATA%\Hashido\updates`) de silinir; dil, görünüm, bildirim ve güncelleme ayarlarınız kalır.
 
 ## Kullanım
 - **Ana pencere** (Başlat menüsü veya tepsi menüsünden "Ana pencereyi aç"): takılı her Mac diski adıyla ve yanında **Güvenle
@@ -66,10 +66,14 @@ de silinir; dil, görünüm, bildirim ve güncelleme ayarlarınız kalır.
   Kaydedilmeyen parola yeniden başlatmadan sonra yeniden sorulur.
   Mac'in kendi güvenlik çipiyle şifrelenmiş birim (T2'li ya da Apple çipli Mac'in iç diski) açılamaz, çünkü anahtarı diskte değil:
   parola sorulmaz, satırı nedenini söyler (1.9.4).
-- **Güncellemeler:** yeni sürüm çıkınca program onu indirir ve takılı Mac diski yokken kurar; Windows bir kez izninizi ister.
-  Disk takılıysa yeni sürümün hazır olduğu sürüm başına bir kez haber verilir. Ana pencerenin altındaki bağlantı ve Ayarlar › Güncellemeler
-  ("Şimdi denetle", sonra "Kur") da yeni sürümü sunar: önce güncelleme indirilir, sonra diskler güvenle çıkarılır; kurulmazsa
-  diskler yeniden bağlanır. Ayarlar › Güncellemeler'den kendiliğinden kurulum kapatılır (o zaman yalnız haber verilir).
+- **Güncellemeler:** program açılınca, penceresi açılınca ve birkaç saatte bir yeni sürüm olup olmadığına bakar. Yeni sürüm
+  varsa ana pencerenin üstünde **Güncellemeyi yükle** düğmesi belirir; yoksa dil düğmesinin yanında "Hashido güncel" yazar
+  (1.9.5). Güncellemeler arka planda, izin penceresi olmadan kendiliğinden kurulur: Hashido hizmeti yeni kurulum dosyasını
+  indirir, yalnız geliştiricinin imzasını taşıyorsa kurar ve işinizi asla kesmez (yazmaya açık disk, Mac diskinde açık dosya ya
+  da kullanılan bir Hashido penceresi varken kurmaz). **Güncellemeyi yükle** hemen kurar: önce güncelleme indirilir, sonra
+  diskler güvenle çıkarılır; kurulmazsa diskler yeniden bağlanır. Hizmet kuramazsa (ör. GitHub'a ulaşamıyorsa) güncellemeyi
+  program kendisi indirir ve eski sürümlerdeki gibi Windows bir kez izninizi ister. Ayarlar › Güncellemeler'den kendiliğinden
+  kurulum kapatılır (o zaman yalnız haber verilir; bütün bilgisayarı ilgilendirdiği için bunu yalnız yönetici değiştirebilir).
 - **Bildirimler:** Ayarlar › Bildirimler (seçenekler tıklayınca görünür) saatin yanında hangi iletilerin çıkacağını belirler:
   **Tüm bildirimler** (varsayılan); **Yalnız önemli bildirimler** (uyarılar ve sizin başlattığınız işlerin sonucu, ör. **Güvenle
   çıkar**'dan sonra "Kabloyu şimdi çekebilirsiniz"; disk takılınca gelen "E: sürücüsü olarak bağlandı" değil) ya da **Bildirimleri
@@ -107,7 +111,8 @@ diski yeniden salt okunur bağlar.
 - Hangi diskler yazmaya açılır: APFS bölümleri, **şifresiz** ya da Mac'te **parolayla şifrelenmiş** (Disk İzlencesi'nde
   "APFS (Şifreli)"; 1.2.0). Şifreli birimde önce **Kilidi aç**, sonra **Yazmaya izin ver**: dosyalar diske yine şifreli yazılır.
   Parola yazmaya açarken yeniden sorulmaz, "Salt okunura dön"de de sorulmaz (anahtar yalnızca bellekte tutulur; disk çıkarılınca
-  ya da hizmet durunca silinir, hiçbir yere kaydedilmez).
+  ya da hizmet durunca silinir, hiçbir yere kaydedilmez; hizmet bir güncellemeyi kurarken anahtar yeni sürüme bellekte devredilir,
+  diske yazılmaz, böylece kilidi açık birim açık kalır).
 - Birden çok APFS bölümü olan bir diskte (ör. Mac'te bölümlenmiş bir bellek) her bölümün kendi **«ad»: Yazmaya izin ver**
   düğmesi vardır; bir bölümü yazmaya açmak öbürlerine dokunmaz.
 - Birden çok birimli bir bölüm (ör. yan yana şifresiz ve şifreli birim; 1.7.0) bütün olarak yazmaya açılır: açık olan her birim
@@ -197,7 +202,7 @@ Kilitli şifreli birime yazma; şifreli birimin parolasını değiştirme, şifr
 Fusion Drive; mühürlü macOS sistem birimi; DMG/sparsebundle dosyaları; HFS+; Apple Silicon/T2 dahili disk donanım şifrelemesi.
 
 ## Gizlilik
-Son güncelleme: 2026-12-06. Bağlayıcı olan [İngilizce metindir](README.md#privacy); bu çeviri bilgi amaçlıdır. Aynı metin [worker/PRIVACY.md](worker/PRIVACY.md) dosyasında ve [web sitesinde](https://hashido.zorba.dev/tr/privacy/) de var.
+Son güncelleme: 2026-12-11. Bağlayıcı olan [İngilizce metindir](README.md#privacy); bu çeviri bilgi amaçlıdır. Aynı metin [worker/PRIVACY.md](worker/PRIVACY.md) dosyasında ve [web sitesinde](https://hashido.zorba.dev/tr/privacy/) de var.
 
 **Otomatik raporlar siz "evet" diyene kadar kapalıdır.** Program ilk açılışta bir kez anonim rapor gönderip gönderemeyeceğini
 sorar. "Evet, gönder" demediğiniz sürece hiçbir şey toplanmaz ve gönderilmez. Seçiminizi istediğiniz zaman **Ayarlar**'dan
@@ -214,7 +219,7 @@ hata kodu ve programın sabit iç hata tanımlayıcısı (ör. `Omap.ObjectNotFo
 `apfs_kext (2313.1)`), kaba dosya sayısı aralığı; yazma oturumlarında kaydetme, bayt ve işlem sayılarının kaba aralıkları ve
 oturumun nasıl bittiği; çökmelerde hata türü ve programın kendi işlevlerinden hangisinde olduğu; güncellemelerde güncellemenin
 kurulup kurulmadığı ya da neden kurulmadığını söyleyen sabit bir kod (ör. izin verilmedi, Mac diski takılıydı, GitHub yanıt
-vermedi); kurulan sürüm ayrı bir alan olarak gönderilmez (her rapor gibi yalnız programın kendi sürümünü taşır). İzin verilen alanların tam
+vermedi) ve güncellemeyi sizin mi, programın mı, hizmetinin mi başlattığı; kurulan sürüm ayrı bir alan olarak gönderilmez (her rapor gibi yalnız programın kendi sürümünü taşır). İzin verilen alanların tam
 listesi [`worker/schema.json`](worker/schema.json); program da sunucu da bu listede olmayan alan taşıyan raporu reddeder.
 
 **Asla gönderilmez:** dosya, klasör, birim ya da disk adları, dosya içerikleri, seri numaraları, UUID ya da başka kimlikler, tam
@@ -240,17 +245,24 @@ kadar bu klasörler ve `HKEY_CURRENT_USER\Software\Hashido` ayar anahtarı progr
 yüzden tek tek raporlar istek üzerine bulunamaz ya da silinemez. Raporları kapatmak bundan sonraki bütün raporları durdurur.
 
 **Güncelleme denetimi ve güncellemeler.** Ayarlar › Güncellemeler'den kapatmadığınız sürece program GitHub'a
-(`api.github.com`) yeni sürüm olup olmadığını sorar: açılınca ya da penceresi açılınca (genellikle en fazla saatte bir),
-çalışırken günde bir kez, yanıt alamayan bir denetimden bir saat sonra ve "Şimdi denetle"ye tıkladığınızda. Size ya da disklerinize dair hiçbir şey gönderilmez; GitHub isteği kendi gizlilik açıklamasındaki
-gibi görür. "Güncellemeleri kendiliğinden indir ve kur" açıksa (varsayılan), yeni kurulum dosyası projenin GitHub
-sürümünden (`github.com`) indirilir, GitHub'ın o dosya için yayımladığı SHA-256 sağlama değeriyle karşılaştırılır, tutmazsa
-reddedilir; yalnız takılı Mac diski yokken (ya da Windows'ta oturum açtığınız anda takılı bütün Mac diskleri salt okunurken ve
-üzerlerinde açık dosya yokken: diskler önce güvenle çıkarılır, güncelleme kurulmazsa yeniden bağlanır) ve Windows'un izin
-penceresinde siz onaylayınca kurulur (Kullanıcı Hesabı Denetimi yöneticileri
-sormadan yükseltecek biçimde ayarlıysa izin penceresi çıkmaz, güncelleme kendiliğinden kurulur). İndirilen dosya
-güncelleme kurulana dek `%LOCALAPPDATA%\Hashido\updates` klasöründe durur. Seçeneği kapatırsanız yalnız bildirim kalır.
-Otomatik raporlar açıksa güncellemenin sonucu (kuruldu ya da neden kurulmadı) yukarıda anlatıldığı gibi, sürüm ve sonuç başına
-bir kez rapor olarak gönderilir.
+(`api.github.com`) yeni sürüm olup olmadığını sorar: açılınca, penceresi açılınca, çalışırken birkaç saatte bir, bilgisayar
+uykudan uyanınca, yanıt alamayan bir denetimden birkaç dakika sonra ve "Şimdi denetle"ye tıkladığınızda. Güncellemeleri kuran
+Hashido hizmeti de sorar: günde birkaç kez ve program yeni bir sürüm gördüğünde. GitHub ağınızdan çok istek geldiği için isteği
+reddederse, sürüm numarasını öğrenmek için yalnız projenin "son sürüm" sayfasının (`github.com`) yönlendirdiği adres okunur.
+Size ya da disklerinize dair hiçbir şey gönderilmez; GitHub istekleri kendi gizlilik açıklamasındaki gibi görür. Yeni kurulum
+dosyası projenin GitHub sürümünden (`github.com`) indirilir. Yalnız GitHub'ın onun için yayımladığı SHA-256 sağlama değeriyle
+tutuyorsa, geliştiricinin imzasını taşıyorsa (imza sürüm notundadır; programa gömülü bir anahtarla denetlenir) ve kurulu
+sürümden yeniyse kurulur; değilse reddedilir. "Güncellemeleri kendiliğinden kur" açıksa (varsayılan) hizmet onu arka planda,
+yerel sistem hesabıyla ve izin penceresi olmadan kurar; yalnız yazmaya açık Mac diski yokken, Mac diskinde açık ya da son 5
+dakikada kullanılmış dosya yokken (ya da takılı Mac diski yokken) ve kullanılan bir Hashido penceresi yokken. **Güncellemeyi
+yükle** onu hemen kurar (diskler önce güvenle çıkarılır, güncelleme kurulmazsa yeniden bağlanır). Hizmet indirilen dosyayı
+kurulana dek `%ProgramData%\Hashido\updates` klasöründe tutar; bu klasörü yalnız yöneticiler ve sistem açabilir. Hizmet
+güncellemeyi kuramazsa (ör. GitHub'a ulaşamıyorsa) program onu aynı denetimlerle `%LOCALAPPDATA%\Hashido\updates` klasörüne
+indirir ve yalnız Windows'un izin penceresinde siz onaylayınca kurar (Kullanıcı Hesabı Denetimi yöneticileri sormadan
+yükseltecek biçimde ayarlıysa izin penceresi çıkmaz). Kendiliğinden kurulum bütün bilgisayarı ilgilendirdiği için onu yalnız
+yönetici kapatabilir; yönetici hesabında yeni sürüm bildirimini kapatmak hizmetin denetimlerini de durdurur, öbür hesaplarda
+ise yalnız o hesabın denetimlerini ve bildirimlerini durdurur. Otomatik raporlar açıksa güncellemenin sonucu (kuruldu ya da
+neden kurulmadı) yukarıda anlatıldığı gibi, sürüm ve sonuç başına bir kez rapor olarak gönderilir.
 
 **İletişim.** Sorular ve istekler: [GitHub Issues](https://github.com/ErsinZorba/Hashido/issues). Bu açıklamadaki
 değişiklikler depo geçmişinde görünür.
@@ -280,6 +292,12 @@ Hashido (橋戸) Japoncada "köprü kapısı" demektir; gerçek bir soyadı ve y
 doğrular, böylece her bayt bozulmadan ulaşır. Program 1.3.0 sürümüne kadar APFS for Windows adını taşıyordu; yükseltmeler
 sorunsuz olsun diye hiç görmediğiniz bazı teknik adlar (hizmet, yükseltilen kurulumların program klasörü) eski adla kalır. Veri
 klasörleri ve ayar anahtarı 1.9.2'de yeni adı aldı.
+
+## Projeyi desteklemek
+Hashido ücretsizdir ve reklam içermez. İşinize yarıyorsa gelişimine [GitHub Sponsors](https://github.com/sponsors/ErsinZorba)
+üzerinden destek olabilirsiniz: **Ayarlar › Geliştiriciyi destekle › Sponsor ol** o sayfayı tarayıcınızda açar (programın
+kendisi hiçbir şey göndermez). Programı bir süre kullandıktan sonra ana pencere bunu disklerin altında sakin bir satırla bir
+kez gösterir; kapatınca ya da tıklayınca bir daha çıkmaz.
 
 ## Lisans
 Copyright (C) 2026 Ersin Zorba. GNU Genel Kamu Lisansı sürüm 3 (yalnız sürüm 3; `GPL-3.0-only`), metni [LICENSE](LICENSE).

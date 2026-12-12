@@ -7,10 +7,22 @@ namespace Apfs.Diagnostics;
 public static partial class FullCheck
 {
     /// <summary>
-    /// Tam denetimin dosya sistemi nesnesi (dosya, klasör, bağ, öbür) başına tuttuğu bellek, bayt (1.9.1; ölçüm: 100 000
-    /// dosyalı 1 GB görüntüde CLI'nin geçtiği en küçük GC yığın sınırı, <c>PerfProbeTests.MeasureFullCheck</c>, bkz. plan devir notu).
+    /// Tam denetimin dosya sistemi nesnesi (dosya, klasör, bağ, öbür) başına tuttuğu bellek, bayt, nesne başına bir veri extent'i
+    /// dahil. 1.9.1'de 1024 (100 000 dosyalı 1 GB görüntü). 1.9.5 (düz tablolar): 1 milyon dolu dosyalı 1,5 TB görüntüde
+    /// CLI'nin denetimi bitirdiği en küçük GC yığın sınırı 357 MiB (önceki düzen 1059 MiB — 1024'lük tahminin de üstünde;
+    /// <c>fixtures/p191/heap.py</c>, <c>fixtures/p195/s14-heap-1m*.txt</c>) → blok kümesi (~50 MiB) çıkınca ~322 B/nesne, adlar
+    /// 35 bayt (inode'da ve dizin girdisinde iki kez tutulur). Uzun adlar için payla 512.
     /// </summary>
-    internal const long BytesPerObject = 1024;
+    internal const long BytesPerObject = 512;
+
+    /// <summary>
+    /// Nesne başına dört kaydın (inode, dizin girdisi, dstream, bir extent — <see cref="BytesPerObject"/>'e dahil) ötesindeki her fs
+    /// ağacı kaydının payı, bayt: parçalı dosyanın fazladan extent'i (extent 24 + fiziksel kayıt ~36 + süpürme olayları 32 + parça ~36).
+    /// </summary>
+    internal const long BytesPerExtraRecord = 128;
+
+    /// <summary>Bütçe tavanı (1.9.5; önce 2 GiB): 8 GiB.</summary>
+    internal const long MaxBudget = 8L << 30;
 
     private static readonly AsyncLocal<long?> BudgetForTest = new();
 
@@ -18,29 +30,61 @@ public static partial class FullCheck
     internal static void SetMemoryBudgetForTest(long? bytes) => BudgetForTest.Value = bytes;
 
     /// <summary>
-    /// Tam denetimin bellek tahmini ve bütçesi: en büyük birimin süper bloğu sayaçlarından (dosya + klasör + sembolik bağ +
-    /// öbür nesne) × <see cref="BytesPerObject"/>; bütçe min(2 GiB, kullanılabilir fiziksel bellek / 4). Kapı tahmin bütçeyi aşarsa
-    /// tam denetimi hiç başlatmaz (milyonlarca dosyalı diskte hizmet belleği tüketip donmasın); CLI uyarıp yine dener.
+    /// Tam denetimin bellek tahmini ve bütçesi. Tahmin: en büyük birimin (birimler sırayla denetlenir; bir birimin kayıtları
+    /// sonrakine geçince bırakılır) süper bloğu sayaçlarından nesne sayısı (dosya + klasör + sembolik bağ + öbür) ×
+    /// <see cref="BytesPerObject"/> + nesne başına dördü aşan fs ağacı kaydı (kökün <c>bt_key_count</c>'u; parçalı dosyalar) ×
+    /// <see cref="BytesPerExtraRecord"/> + kapsayıcının blok kümesi (blok / 8). Şifreli birimin fs ağacı kökü anahtarsız okunmaz:
+    /// orada yalnız nesne sayısı. Bütçe (1.9.5): min(8 GiB, toplam fiziksel bellek / 4, O AN boş fiziksel bellek / 2) — yalnız
+    /// toplama bakılsaydı dolu makinede hizmet sayfalamaya girip öbür disklerin sürücülerini de yavaşlatabilirdi. Kapı tahmin
+    /// bütçeyi aşarsa tam denetimi hiç başlatmaz (milyonlarca dosyalı diskte hizmet belleği tüketip donmasın); tahmin tutmaz da
+    /// bellek biterse kapı çağrısının genel catch'i reddeder. CLI uyarıp yine dener.
     /// </summary>
     public static (long Needed, long Budget) MemoryEstimate(ApfsContainer c)
     {
-        ulong objects = 0;
+        ulong needed = 0;
         foreach (ulong oid in c.Superblock.FsOids)
         {
             try
             {
                 var v = c.Reader.ReadObject(c.Omap.Resolve(oid, c.Xid).Paddr, ApfsConstants.TypeFs, oid);
-                // Birimler sırayla denetlenir; bir birimin kayıtları sonrakine geçince bırakılır → tepe en büyük birim
-                ulong volume = 0;
-                for (int off = 184; off <= 208; off += 8) volume = SatAdd(volume, Bin.U64(v, off));
-                objects = Math.Max(objects, volume);
+                ulong objects = 0;
+                for (int off = 184; off <= 208; off += 8) objects = SatAdd(objects, Bin.U64(v, off));
+                ulong extra = FsRecordCount(c, v) is ulong records && records / 4 > objects ? records - SatMul(objects, 4) : 0;
+                needed = Math.Max(needed, SatAdd(SatMul(objects, BytesPerObject), SatMul(extra, BytesPerExtraRecord)));
             }
             catch (ApfsException e) when (e.Code is not ApfsErrorCode.IoError) { } // okunamayan birimi tam denetim bildirir
         }
-        long needed = objects > (ulong)(long.MaxValue / BytesPerObject) ? long.MaxValue : (long)objects * BytesPerObject;
-        long budget = BudgetForTest.Value ?? Math.Min(2L << 30, GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / 4);
-        return (needed, budget);
+        needed = SatAdd(needed, c.Superblock.BlockCount / 8);
+        return ((long)Math.Min(needed, long.MaxValue), BudgetForTest.Value ?? Budget());
     }
+
+    /// <summary>Birimin fs ağacındaki kayıt sayısı (kökün btree_info_t'si, <c>bt_key_count</c>); kök şifreli ya da okunamıyorsa null.</summary>
+    private static ulong? FsRecordCount(ApfsContainer c, byte[] apsb)
+    {
+        try
+        {
+            var root = new ObjectMap(c.Reader, Bin.U64(apsb, 128)).Resolve(Bin.U64(apsb, 136), c.Xid);
+            if (root.IsEncrypted) return null;
+            var node = c.Reader.ReadObject(root.Paddr, ApfsConstants.TypeBTree);
+            return Bin.U64(node, node.Length - ApfsConstants.BTreeInfoSize + 24);
+        }
+        catch (ApfsException e) when (e.Code is not ApfsErrorCode.IoError) { return null; }
+    }
+
+    /// <summary>
+    /// min(<see cref="MaxBudget"/>, toplam fiziksel / 4, boş fiziksel / 2). Boş bellek GC'nin ölçümünden; uzun süre boşta kalan
+    /// hizmette son ölçüm saatler öncesinin olabilir → önce bir gen0 toplama (birkaç ms) taze ölçüm alır.
+    /// </summary>
+    private static long Budget()
+    {
+        GC.Collect(0, GCCollectionMode.Forced, blocking: true);
+        var info = GC.GetGCMemoryInfo();
+        long total = info.TotalAvailableMemoryBytes;
+        long free = Math.Max(0, total - info.MemoryLoadBytes);
+        return Math.Min(MaxBudget, Math.Min(total / 4, free / 2));
+    }
+
+    private static ulong SatMul(ulong a, long b) => b != 0 && a > ulong.MaxValue / (ulong)b ? ulong.MaxValue : a * (ulong)b;
 
     private static ulong SatAdd(ulong a, ulong b) => a > ulong.MaxValue - b ? ulong.MaxValue : a + b;
 
@@ -74,13 +118,25 @@ public static partial class FullCheck
         private static string SubCode(string why) =>
             string.Concat(why.Split(' ').Select(p => char.ToUpperInvariant(p[0]) + p[1..]));
 
-        /// <summary>Kural başına toplamlar (5'i aşanlar).</summary>
-        public void Finish()
+        /// <summary>
+        /// Kural başına toplamlar (5'i aşanlar). <paramref name="hasInode"/>: kimliğin inode'u var mı (1.9.5).
+        /// decmpfs özniteliği olup sıkıştırılmış işaretli OLMAYAN dosya UYARIDIR: okuyucu ve yazıcı sıkıştırmaya yalnız inode bayrağından
+        /// karar verir (dosya düz okunur ve yazılır; öznitelik olduğu gibi kalır, silinince inode'la gider) ve sahada macOS'un yazdığı
+        /// diskte görüldü (yarım kalmış sıkıştırma izi). Sahibinin inode'u HİÇ yoksa başka kural yakalamıyor: hata kalır.
+        /// </summary>
+        public void Finish(Func<ulong, bool> hasInode)
         {
             foreach (ulong id in _compressed)
                 if (!_decmpfs.Contains(id)) Report("Check.CompressedNoDecmpfs", CoreText.T("Check.CompressedNoDecmpfs", label, id));
+            int warned = 0;
             foreach (ulong id in _decmpfs)
-                if (!_compressed.Contains(id)) Report("Check.DecmpfsNotCompressed", CoreText.T("Check.DecmpfsNotCompressed", label, id));
+            {
+                if (_compressed.Contains(id)) continue;
+                string text = CoreText.T("Check.DecmpfsNotCompressed", label, id);
+                if (!hasInode(id)) Report("Check.DecmpfsNotCompressed", text);
+                else if (++warned <= 5) r.Warnings.Add(text);
+            }
+            if (warned > 5) r.Warnings.Add(CoreText.T("Check.RuleTotal", label, "Check.DecmpfsNotCompressed", warned));
             foreach (var (key, n) in _counts)
                 if (n > 5) r.Error(CoreText.T("Check.RuleTotal", label, key, n));
         }

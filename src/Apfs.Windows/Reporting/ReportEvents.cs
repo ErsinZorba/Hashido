@@ -98,6 +98,19 @@ public static partial class ReportEvents
     [System.Text.RegularExpressions.GeneratedRegex(@"^[A-Za-z][A-Za-z0-9.]{0,47}$")]
     private static partial System.Text.RegularExpressions.Regex DetailPattern();
 
+    /// <summary><c>update</c> olayının tetiği (1.9.5): kullanıcı düğmeye bastı / tepsi kendiliğinden kurdu / hizmet sessiz kurdu.</summary>
+    public static readonly IReadOnlyList<string> UpdateTriggers = ["manual", "auto", "service"];
+
+    /// <summary>
+    /// Kurulumu kim başlattı (1.9.5; şemada isteğe bağlı <c>trigger</c>): beklenmedik izin penceresine "Hayır" denip denmediği
+    /// (<c>refused SetupExit2</c> + <c>auto</c>) ancak böyle ayrılır. Listede olmayan değer yazılmaz.
+    /// </summary>
+    public static JsonObject WithTrigger(this JsonObject e, string? trigger)
+    {
+        if (trigger is not null && UpdateTriggers.Contains(trigger)) e["trigger"] = trigger;
+        return e;
+    }
+
     public static JsonObject WithDuration(this JsonObject e, TimeSpan t)
     {
         e["durLog2"] = DurationLog2(t);

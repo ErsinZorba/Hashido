@@ -43,6 +43,11 @@ public sealed class AppController : IDisposable
 
     public StatusResponse? Status { get; private set; }
     public bool ServiceDown { get; private set; }
+    /// <summary>
+    /// 1.9.5: hizmete ulaşılamıyor VE WinFsp DLL'i yüklenemiyor (hizmet bu yüzden başlamıyor). Hizmet kapandığı an bir kez
+    /// sorulur (her yoklamada değil); hizmet dönünce düşer.
+    /// </summary>
+    public bool WinFspMissing { get; private set; }
     public bool Rescanning { get; private set; }
 
     /// <summary>Görünen durum değişti (yalnızca gerçekten değişince; her sorguda değil).</summary>
@@ -95,6 +100,15 @@ public sealed class AppController : IDisposable
         finally { _openDialogs--; }
     }
 
+    /// <summary>Ana pencere görünür mü (1.9.5; TrayHost verir): "status" isteğinde <see cref="Request.UiActive"/> olarak hizmete gider.</summary>
+    public Func<bool>? WindowVisible { get; set; }
+
+    /// <summary>
+    /// Kullanıcı tepsiyle uğraşıyor (1.9.5, P3.2): ana pencere görünür, bir kutu ya da parola penceresi açık. Hizmet bu sırada sessiz kurulum
+    /// yapmaz (setup tepsiyi kapatırdı).
+    /// </summary>
+    public bool UiActive => _openDialogs > 0 || _unlocking.Count > 0 || WindowVisible?.Invoke() == true;
+
     /// <summary>Açık kalıcı pencere yok; çıkarma, yazma durumu değişimi, kilit açma, yeniden tarama sürmüyor.</summary>
     public bool Idle => _openDialogs == 0 && _ejecting.Count == 0 && _switching.Count == 0 && _unlocking.Count == 0 && !Rescanning;
 
@@ -117,17 +131,18 @@ public sealed class AppController : IDisposable
         StatusResponse? asked = null;
         try
         {
-            var s = await _services.Channel.SendAsync<StatusResponse>(new Request("status", Since: Math.Max(0, _lastNotice)), TimeSpan.FromSeconds(3));
+            var s = await _services.Channel.SendAsync<StatusResponse>(new Request("status", Since: Math.Max(0, _lastNotice), UiActive: UiActive), TimeSpan.FromSeconds(3));
             if (s is null) return;
             if (ServiceRestarted(s))
             {
                 // Hizmet yeniden başladı (1.8.2): bildirim kimlikleri 1'den başladı, eski imleçle sorulan yanıt yeni
                 // hizmetin ilk bildirimlerini ("E: bağlandı") içermiyordu. Yeni hizmetin bütün bildirimleri bu tepsi için yeni.
-                s = await _services.Channel.SendAsync<StatusResponse>(new Request("status", Since: 0), TimeSpan.FromSeconds(3));
+                s = await _services.Channel.SendAsync<StatusResponse>(new Request("status", Since: 0, UiActive: UiActive), TimeSpan.FromSeconds(3));
                 if (s is null) return;
             }
             _serviceInstance = s.Instance;
             ServiceDown = false;
+            WinFspMissing = false;
             Status = s;
             // Kutulu sürücü gidince Gezgin'in o birim için bıraktığı kayıtlar (1.9.4); beklenmedik hata yoklamayı (ve zamanlayıcının
             // async void'i üzerinden tepsiyi) düşürmesin
@@ -149,6 +164,7 @@ public sealed class AppController : IDisposable
         // tepsiyi düşürüyordu
         catch (Exception e) when (PipeProtocol.IsChannelFailure(e))
         {
+            if (!ServiceDown) WinFspMissing = !_services.IsWinFspAvailable();
             ServiceDown = true;
             RaiseIfChanged();
         }
@@ -201,7 +217,7 @@ public sealed class AppController : IDisposable
 
     private void RaiseIfChanged()
     {
-        string sig = JsonSerializer.Serialize(new { ServiceDown, Rescanning, Disks = ServiceDown ? null : Status?.Disks, Ejecting = _ejecting.Order(), Switching = _switching.Order() });
+        string sig = JsonSerializer.Serialize(new { ServiceDown, WinFspMissing, Rescanning, Disks = ServiceDown ? null : Status?.Disks, Ejecting = _ejecting.Order(), Switching = _switching.Order() });
         if (sig == _signature) return;
         _signature = sig;
         // Artık bağlı olmayan harflerin alanını unut (aynı harfe başka birim bağlanırsa eski değer görünmesin)

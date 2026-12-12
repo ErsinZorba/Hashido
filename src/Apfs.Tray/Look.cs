@@ -15,7 +15,7 @@ using WpfThemeMode = System.Windows.ThemeMode;
 namespace Apfs.Tray;
 
 /// <summary>Metnin, ikonun ya da düğmenin rengi ROLDEN (<see cref="Palette"/>; sabit renk yok).</summary>
-internal enum Role { Ink, InkSoft, Hair, Alert, Writable, Caution, Link }
+internal enum Role { Ink, InkSoft, Hair, Alert, Writable, Caution, Link, SponsorSoft, SponsorSoftPointerOver, SponsorSoftPressed, SponsorSoftBorder, SponsorHeart }
 
 /// <summary>
 /// Görünüm (wpfPlan 2.1; prototip <c>Look</c>'un yaklaşımı): WPF'in .NET 10 Fluent teması (<see cref="Application.ThemeMode"/>).
@@ -66,6 +66,11 @@ internal static class Look
         Roles[Role.Writable].Color = C(p.WritableMark.ToArgb());
         Roles[Role.Caution].Color = C(p.Caution.ToArgb());
         Roles[Role.Link].Color = C(p.Link.ToArgb());
+        Roles[Role.SponsorSoft].Color = C(p.SponsorSoft.ToArgb());
+        Roles[Role.SponsorSoftPointerOver].Color = C(p.SponsorSoftPointerOver.ToArgb());
+        Roles[Role.SponsorSoftPressed].Color = C(p.SponsorSoftPressed.ToArgb());
+        Roles[Role.SponsorSoftBorder].Color = C(p.SponsorSoftBorder.ToArgb());
+        Roles[Role.SponsorHeart].Color = C(p.SponsorHeart.ToArgb());
         Paper.Color = C((p.IsDark ? p.Paper : p.Washi).ToArgb());
 
         // Ezmeler yerinde değiştirilir; yalnız artık kullanılmayan anahtar silinir (her kaynak değişimi bütün pencereleri dolaşır:
@@ -186,6 +191,40 @@ internal static class Look
         return button;
     }
 
+    /// <summary>
+    /// "Sponsor ol" düğmeleri (1.9.5; renkler <see cref="Palette"/>): şablonun okuduğu renk anahtarları bu düğmenin kendi sözlüğünde ezilir
+    /// (uygulama sözlüğündeki Hashido ezmesinden önce bulunur); stil Fluent'in kendisi, üzerine gelme ve basma geçişleri Windows'un.
+    /// <paramref name="bold"/>: Ayarlar'daki degrade (birincil düğme stili, beyaz metin; iki temada aynı → sabit fırçalar); değilse ana
+    /// penceredeki yumuşak düğme (ikincil stil, açık pembe zemin; açık/koyu değişince rol fırçalarıyla yerinde güncellenir).
+    /// </summary>
+    public static T Sponsor<T>(T button, bool bold) where T : Control
+    {
+        var p = Colors;
+        if (bold)
+        {
+            static LinearGradientBrush G((System.Drawing.Color From, System.Drawing.Color To) c)
+            {
+                var b = new LinearGradientBrush(C(c.From.ToArgb()), C(c.To.ToArgb()), 0);
+                b.Freeze();
+                return b;
+            }
+            var text = new SolidColorBrush(C(p.OnSponsorBold.ToArgb()));
+            text.Freeze();
+            foreach (var (state, fill) in new[] { ("", G(p.SponsorBold)), ("PointerOver", G(p.SponsorBoldPointerOver)), ("Pressed", G(p.SponsorBoldPressed)) })
+            {
+                button.Resources["AccentButtonBackground" + state] = fill;
+                button.Resources["AccentButtonBorderBrush" + state] = fill;
+                button.Resources["AccentButtonForeground" + state] = text;
+            }
+            return button;
+        }
+        foreach (var (state, fill) in new[] { ("", Role.SponsorSoft), ("PointerOver", Role.SponsorSoftPointerOver), ("Pressed", Role.SponsorSoftPressed) })
+        {
+            button.Resources["ButtonBackground" + state] = Bound(fill);
+            button.Resources["ButtonBorderBrush" + state] = Bound(Role.SponsorSoftBorder);
+        }
+        return button;
+    }
     // ---- Pencere ----
 
     /// <summary>

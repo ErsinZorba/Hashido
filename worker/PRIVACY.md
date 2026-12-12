@@ -1,7 +1,7 @@
 # Privacy statement / Gizlilik açıklaması
 
-Last updated: 2026-12-06. The English text is binding; the Turkish translation is for information only.
-Son güncelleme: 2026-12-06. Bağlayıcı olan İngilizce metindir; Türkçe çeviri bilgi amaçlıdır.
+Last updated: 2026-12-11. The English text is binding; the Turkish translation is for information only.
+Son güncelleme: 2026-12-11. Bağlayıcı olan İngilizce metindir; Türkçe çeviri bilgi amaçlıdır.
 
 The same text is in the README ([English](../README.md#privacy), [Türkçe](../README.tr.md#gizlilik)).
 
@@ -22,7 +22,8 @@ feature flags, volume roles, encryption type, case sensitivity, whether snapshot
 that last wrote the volume (e.g. `apfs_kext (2313.1)`), a rough file count range; for writing sessions, rough ranges of the
 number of saves, bytes and operations and how the session ended; for crashes, the error type and the names of the program's
 own functions where it happened; for updates, whether the update installed or a fixed code for why not (for example the
-permission was not given, a Mac disk was attached, or GitHub did not answer); the version being installed is not sent as a separate
+permission was not given, a Mac disk was attached, or GitHub did not answer) and whether you, the program or its service started
+it; the version being installed is not sent as a separate
 field (like every report, it carries only the program's own version). The exact list of allowed fields is [`worker/schema.json`](schema.json); the program and
 the server both reject any report with a field not in that list.
 
@@ -49,17 +50,25 @@ first starts.
 so individual reports cannot be found or deleted on request. Turning reports off stops all future reports.
 
 **Update check and updates.** Unless you turn it off in Settings › Updates, the program asks GitHub (`api.github.com`) whether
-a newer version exists: when it starts or its window opens (usually at most once an hour), once a day while it runs, an hour
-after a check that got no answer, and when you click "Check now".
-Nothing about you or your disks is sent; GitHub sees the request as described in GitHub's privacy statement. If
-"Download and install updates automatically" is on (the default), the new setup file is downloaded from the project's
-GitHub release (`github.com`), checked against the SHA-256 checksum GitHub publishes for that file and rejected if it does not
-match, and installed only while no Mac disk is attached (or, right after you sign in to Windows, while every attached Mac disk is
-read-only and no file on it is open: the disks are then safely ejected first and reattached if the update does not install) and
-only after you allow it in Windows' permission prompt (if User Account Control is set to elevate administrators
-without prompting, no prompt appears and the update installs on its own). The downloaded file is kept in `%LOCALAPPDATA%\Hashido\updates` until the update is installed. Turning the option off
-leaves only the notification. If automatic reports are on, the result of an update (installed, or why not) is sent as a report
-as described above, once per version and outcome.
+a newer version exists: when it starts, when its window opens, every few hours while it runs, after the computer wakes up, a few
+minutes after a check that got no answer, and when you click "Check now". The Hashido service, which installs updates, asks
+too, a few times a day and when the program has seen a new version. If GitHub refuses the request because too many were made
+from your network, only the address that the project's "latest release" page (`github.com`) leads to is read, to learn the
+version number. Nothing about you or your disks is sent; GitHub sees the requests as described in GitHub's privacy statement.
+The new setup file is downloaded from the project's GitHub release (`github.com`). It is installed only if it matches the
+SHA-256 checksum GitHub publishes for it, carries the developer's signature (given in the release notes and checked with a key
+built into the program), and is newer than the installed version; otherwise it is rejected. If "Install updates automatically"
+is on (the default), the service installs it in the background, as the local system account and without a permission prompt,
+only while no Mac disk is open for writing, no file on a Mac disk is open or has been used in the last 5 minutes (or no Mac disk
+is attached), and no Hashido window is in use; **Install update** installs it at once (the disks are then safely ejected first
+and reattached if the update does not install). The service keeps the downloaded file in `%ProgramData%\Hashido\updates`, which
+only administrators and the system can open, until it is installed. If the service cannot install the update (for example, it
+cannot reach GitHub), the program downloads it to `%LOCALAPPDATA%\Hashido\updates` with the same checks and installs it only
+after you allow it in Windows' permission prompt (if User Account Control is set to elevate administrators without prompting,
+no prompt appears). Automatic installation applies to the whole computer, so only an administrator can turn it off; turning
+off the new-version notification on an administrator account stops the service's checks too, while on other accounts it stops
+only that account's checks and notifications. If automatic reports are on, the result of an update (installed, or why not)
+is sent as a report as described above, once per version and outcome.
 
 **Contact.** Questions and requests: [GitHub Issues](https://github.com/ErsinZorba/Hashido/issues). Changes to this
 statement are visible in the repository history.
@@ -81,7 +90,7 @@ hata kodu ve programın sabit iç hata tanımlayıcısı (ör. `Omap.ObjectNotFo
 `apfs_kext (2313.1)`), kaba dosya sayısı aralığı; yazma oturumlarında kaydetme, bayt ve işlem sayılarının kaba aralıkları ve
 oturumun nasıl bittiği; çökmelerde hata türü ve programın kendi işlevlerinden hangisinde olduğu; güncellemelerde güncellemenin
 kurulup kurulmadığı ya da neden kurulmadığını söyleyen sabit bir kod (ör. izin verilmedi, Mac diski takılıydı, GitHub yanıt
-vermedi); kurulan sürüm ayrı bir alan olarak gönderilmez (her rapor gibi yalnız programın kendi sürümünü taşır). İzin verilen alanların tam
+vermedi) ve güncellemeyi sizin mi, programın mı, hizmetinin mi başlattığı; kurulan sürüm ayrı bir alan olarak gönderilmez (her rapor gibi yalnız programın kendi sürümünü taşır). İzin verilen alanların tam
 listesi [`worker/schema.json`](schema.json); program da sunucu da bu listede olmayan alan taşıyan raporu reddeder.
 
 **Asla gönderilmez:** dosya, klasör, birim ya da disk adları, dosya içerikleri, seri numaraları, UUID ya da başka kimlikler, tam
@@ -107,17 +116,24 @@ kadar bu klasörler ve `HKEY_CURRENT_USER\Software\Hashido` ayar anahtarı progr
 yüzden tek tek raporlar istek üzerine bulunamaz ya da silinemez. Raporları kapatmak bundan sonraki bütün raporları durdurur.
 
 **Güncelleme denetimi ve güncellemeler.** Ayarlar › Güncellemeler'den kapatmadığınız sürece program GitHub'a
-(`api.github.com`) yeni sürüm olup olmadığını sorar: açılınca ya da penceresi açılınca (genellikle en fazla saatte bir),
-çalışırken günde bir kez, yanıt alamayan bir denetimden bir saat sonra ve "Şimdi denetle"ye tıkladığınızda. Size ya da disklerinize dair hiçbir şey gönderilmez; GitHub isteği kendi gizlilik açıklamasındaki
-gibi görür. "Güncellemeleri kendiliğinden indir ve kur" açıksa (varsayılan), yeni kurulum dosyası projenin GitHub
-sürümünden (`github.com`) indirilir, GitHub'ın o dosya için yayımladığı SHA-256 sağlama değeriyle karşılaştırılır, tutmazsa
-reddedilir; yalnız takılı Mac diski yokken (ya da Windows'ta oturum açtığınız anda takılı bütün Mac diskleri salt okunurken ve
-üzerlerinde açık dosya yokken: diskler önce güvenle çıkarılır, güncelleme kurulmazsa yeniden bağlanır) ve Windows'un izin
-penceresinde siz onaylayınca kurulur (Kullanıcı Hesabı Denetimi yöneticileri
-sormadan yükseltecek biçimde ayarlıysa izin penceresi çıkmaz, güncelleme kendiliğinden kurulur). İndirilen dosya
-güncelleme kurulana dek `%LOCALAPPDATA%\Hashido\updates` klasöründe durur. Seçeneği kapatırsanız yalnız bildirim kalır.
-Otomatik raporlar açıksa güncellemenin sonucu (kuruldu ya da neden kurulmadı) yukarıda anlatıldığı gibi, sürüm ve sonuç başına
-bir kez rapor olarak gönderilir.
+(`api.github.com`) yeni sürüm olup olmadığını sorar: açılınca, penceresi açılınca, çalışırken birkaç saatte bir, bilgisayar
+uykudan uyanınca, yanıt alamayan bir denetimden birkaç dakika sonra ve "Şimdi denetle"ye tıkladığınızda. Güncellemeleri kuran
+Hashido hizmeti de sorar: günde birkaç kez ve program yeni bir sürüm gördüğünde. GitHub ağınızdan çok istek geldiği için isteği
+reddederse, sürüm numarasını öğrenmek için yalnız projenin "son sürüm" sayfasının (`github.com`) yönlendirdiği adres okunur.
+Size ya da disklerinize dair hiçbir şey gönderilmez; GitHub istekleri kendi gizlilik açıklamasındaki gibi görür. Yeni kurulum
+dosyası projenin GitHub sürümünden (`github.com`) indirilir. Yalnız GitHub'ın onun için yayımladığı SHA-256 sağlama değeriyle
+tutuyorsa, geliştiricinin imzasını taşıyorsa (imza sürüm notundadır; programa gömülü bir anahtarla denetlenir) ve kurulu
+sürümden yeniyse kurulur; değilse reddedilir. "Güncellemeleri kendiliğinden kur" açıksa (varsayılan) hizmet onu arka planda,
+yerel sistem hesabıyla ve izin penceresi olmadan kurar; yalnız yazmaya açık Mac diski yokken, Mac diskinde açık ya da son 5
+dakikada kullanılmış dosya yokken (ya da takılı Mac diski yokken) ve kullanılan bir Hashido penceresi yokken. **Güncellemeyi
+yükle** onu hemen kurar (diskler önce güvenle çıkarılır, güncelleme kurulmazsa yeniden bağlanır). Hizmet indirilen dosyayı
+kurulana dek `%ProgramData%\Hashido\updates` klasöründe tutar; bu klasörü yalnız yöneticiler ve sistem açabilir. Hizmet
+güncellemeyi kuramazsa (ör. GitHub'a ulaşamıyorsa) program onu aynı denetimlerle `%LOCALAPPDATA%\Hashido\updates` klasörüne
+indirir ve yalnız Windows'un izin penceresinde siz onaylayınca kurar (Kullanıcı Hesabı Denetimi yöneticileri sormadan
+yükseltecek biçimde ayarlıysa izin penceresi çıkmaz). Kendiliğinden kurulum bütün bilgisayarı ilgilendirdiği için onu yalnız
+yönetici kapatabilir; yönetici hesabında yeni sürüm bildirimini kapatmak hizmetin denetimlerini de durdurur, öbür hesaplarda
+ise yalnız o hesabın denetimlerini ve bildirimlerini durdurur. Otomatik raporlar açıksa güncellemenin sonucu (kuruldu ya da
+neden kurulmadı) yukarıda anlatıldığı gibi, sürüm ve sonuç başına bir kez rapor olarak gönderilir.
 
 **İletişim.** Sorular ve istekler: [GitHub Issues](https://github.com/ErsinZorba/Hashido/issues). Bu açıklamadaki
 değişiklikler depo geçmişinde görünür.

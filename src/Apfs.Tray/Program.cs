@@ -13,6 +13,7 @@ namespace Apfs.Tray;
 //   --restart [--from PID]: dil ya da tasarım değişince kendini yeniden başlatan örnek; eskisinin (PID) çıkmasını en çok 60 sn,
 //     PID'siz (eski sürüm başlattıysa) tek örnek kilidini en çok 10 sn bekler (RestartHandoff).
 //   --updated: setup güncelleme kipinin sonunda açtı (1.8.0): "güncellendi" balonu (kurulu sürüm indirilene ulaştıysa).
+//   --updated=service: hizmet sessiz güncellemeden sonra açtı (1.9.5); düğmeye basanın oturumunda --show da.
 //   --forget-passwords: kaldırıcı (parolaPlan 2.4): bu kullanıcının "Bu bilgisayarda hatırla" kayıtlarını siler ve çıkar. Tek
 //     örnek kilidinden ve arayüzden ÖNCE işlenir: açık bir tepsi örneği varken de bekleme olmadan çalışır.
 //   --shot <png> --view <ad> [--fake <senaryo>] [--lang <dil>] [--switch-theme]: görüntü düzeneği (wpfPlan 2.1); YALNIZ --pipe
@@ -79,7 +80,9 @@ internal static class Program
         var localReports = new ReportRecorder(ReportRecorder.DefaultUserDirectory);
         Crash.Install(localReports);
 
-        Run(new LaunchOptions(showEvent, show, localReports, args.Contains("--updated"), null));
+        // --updated=service (1.9.5): hizmetin sessiz kurulumundan sonra hizmet açtı
+        Run(new LaunchOptions(showEvent, show, localReports, args.Any(a => a is "--updated" or "--updated=service"), null,
+            args.Contains("--updated=service")));
         mutex.ReleaseMutex(); // yeniden başlatılan örnek beklemesin (A10)
     }
 

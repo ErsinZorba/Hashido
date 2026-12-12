@@ -29,6 +29,8 @@ public sealed class PipeChannel : ITrayChannel
 /// <param name="DriveShadowed">Harf bu oturumda başka bir aygıta (ağ, subst) bağlı mı; null = gerçek sorgu (<see cref="DriveMapping.IsShadowed"/>).</param>
 /// <param name="ReadNoticeCursor">Tepsinin gördüğü son bildirim (1.9.4); null = kayıtlı değer (<see cref="UserSettings.NoticeCursor"/>).</param>
 /// <param name="WriteNoticeCursor">Onu saklar; null = kayda (HKCU).</param>
+/// <param name="WinFspAvailable">1.9.5: WinFsp DLL'i yüklenebilir mi (hizmete ulaşılamayınca sorulur); null = gerçek yoklama
+/// (<see cref="WinFspProbe.IsAvailable"/>; geliştirme kanalında <c>APFS_DEV_WINFSP_DIR</c> kancası).</param>
 public sealed record TrayServices(
     ITrayChannel Channel,
     CredentialStore Credentials,
@@ -40,8 +42,13 @@ public sealed record TrayServices(
     Func<bool>? SessionActive = null,
     Func<string, bool>? DriveShadowed = null,
     Func<NoticeCursor?>? ReadNoticeCursor = null,
-    Action<NoticeCursor>? WriteNoticeCursor = null)
+    Action<NoticeCursor>? WriteNoticeCursor = null,
+    Func<bool>? WinFspAvailable = null)
 {
+    /// <summary>WinFsp DLL'i bu makinede yüklenebilir mi (yalnız hizmete ulaşılamadığında, durum değişince bir kez sorulur).</summary>
+    public bool IsWinFspAvailable() =>
+        WinFspAvailable?.Invoke() ?? WinFspProbe.IsAvailable(dev: PipeProtocol.PipeName != PipeProtocol.DefaultPipeName);
+
     /// <summary>Tepsinin gördüğü son bildirim (açılışta bir kez okunur).</summary>
     public NoticeCursor? LoadNoticeCursor() => ReadNoticeCursor is { } read ? read() : UserSettings.NoticeCursor;
 
@@ -96,6 +103,9 @@ public sealed record TrayServices(
 /// <param name="UpdatesDirectory">İndirilen setup'ların klasörü.</param>
 /// <param name="StartProcess">Setup'ı başlatır (yol, argümanlar); başlatılamazsa istisna.</param>
 /// <param name="OpenPage">Release sayfasını varsayılan tarayıcıda açar.</param>
+/// <param name="ServiceRequest">1.9.5: hizmete güncelleme isteği (<c>update-nudge</c>, <c>update-install</c>, <c>update-config</c> + Enable);
+/// null = yok (testler; eski davranış).</param>
+/// <param name="ReleaseKeys">1.9.5: yayın imzasının açık anahtarları (null = gömülü, <see cref="ReleaseSignature.EmbeddedKeys"/>).</param>
 public sealed record UpdateServices(
     Func<ReportRecorder, SentLog, ReportClient?> NewReportClient,
     Func<Version> CurrentVersion,
@@ -106,7 +116,9 @@ public sealed record UpdateServices(
     Func<bool> AnySetupRunning,
     Func<string, string, Process?> StartProcess,
     Action<string> Log,
-    Action<Uri> OpenPage)
+    Action<Uri> OpenPage,
+    Func<string, bool, Task<UnlockResponse?>>? ServiceRequest = null,
+    IReadOnlyList<string>? ReleaseKeys = null)
 {
     public static UpdateServices Default { get; } = new(
         (local, sent) => new ReportClient(() => UserSettings.ReportsConsent, local, new ServiceReportSource(),
@@ -123,5 +135,7 @@ public sealed record UpdateServices(
         UpdatePolicy.AnySetupRunning,
         (path, args) => Process.Start(new ProcessStartInfo(path, args) { UseShellExecute = true }),
         ServiceLog.Write,
-        page => AppController.TryStart(new ProcessStartInfo(page.ToString()) { UseShellExecute = true }, Process.Start, ServiceLog.Write));
+        page => AppController.TryStart(new ProcessStartInfo(page.ToString()) { UseShellExecute = true }, Process.Start, ServiceLog.Write),
+        // update-install hizmette 30 sn'ye dek karar bekler
+        (op, enable) => PipeProtocol.SendAsync<UnlockResponse>(new Request(op, Enable: enable), TimeSpan.FromSeconds(op == "update-install" ? 45 : 5)));
 }

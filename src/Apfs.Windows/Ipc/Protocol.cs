@@ -47,7 +47,25 @@ public sealed record Notice(long Id, string Level, string Text, DateTime Time, b
 /// <param name="Instance">Hizmet sürecinin bu çalışmaya özgü kimliği (1.8.2): hizmet yeniden başlayınca bildirim kimlikleri
 /// 1'den başlar; değiştiğini gören tepsi bildirim imlecini sıfırlar (yoksa yeni hizmetin ilk "bağlandı" balonları kayboluyordu).
 /// Eski hizmette null.</param>
-public sealed record StatusResponse(List<DiskStatus> Disks, List<Notice> Notices, long LastNoticeId, string? Instance = null);
+/// <param name="Update">Hizmetin sessiz güncelleme durumu (1.9.5, surum195Plan P3.2); eski hizmette null (tepsi kendi UAC'li yolunu kullanır).</param>
+public sealed record StatusResponse(List<DiskStatus> Disks, List<Notice> Notices, long LastNoticeId, string? Instance = null,
+    ServiceUpdateStatus? Update = null);
+
+/// <summary>
+/// Hizmetin sessiz güncellemesi (1.9.5, P3.2/P3.3): hizmet yeni sürümü KENDİSİ denetler, indirir, imzasıyla doğrular ve SYSTEM olarak
+/// kurar. <see cref="Phase"/>: <see cref="Off"/> (yönetici kapattı), <see cref="Idle"/> (bilinen yeni sürüm yok), <see cref="Downloading"/>
+/// (<see cref="Percent"/>), <see cref="Ready"/> (doğrulanmış setup elde, kurulum anını bekliyor), <see cref="Installing"/>,
+/// <see cref="Unavailable"/> (bu sürüm sessiz kurulamaz: <see cref="Reason"/> = <c>NoSignature</c>, <c>BadSignature</c>, <c>NoKey</c>,
+/// <c>Held</c>, <c>TooManyFailures</c>, <c>Network</c>…; tepsi UAC'li yolunu kullanır). Bilinmeyen değeri tepsi <see cref="Unavailable"/> sayar.
+/// </summary>
+public sealed record ServiceUpdateStatus(string? Version, string Phase, int? Percent = null, string? Reason = null)
+{
+    public const string Off = "off", Idle = "idle", Downloading = "downloading", Ready = "ready", Waiting = "waiting",
+        Installing = "installing", Unavailable = "unavailable";
+
+    /// <summary>Hizmet bu sürüm için sessiz yolu sunuyor (yalnız bilinen evreler; <see cref="Off"/> ve <see cref="Unavailable"/> değil).</summary>
+    public bool Offers => Phase is Idle or Downloading or Ready or Waiting or Installing;
+}
 
 /// <param name="Busy">Yalnızca "eject": diskte açık dosya/kopyalama var, hiçbir şey yapılmadı; kullanıcı onaylarsa Force ile tekrar.</param>
 /// <param name="Code">Yalnızca "unlock" hatası: <c>ApfsErrorCode</c> adı (ör. "WrongPassword"; tepsi kayıtlı parolayı buna göre siler).
@@ -73,9 +91,14 @@ public sealed record ReportsResponse(List<QueuedReport>? Reports, bool More = fa
 /// isteğe ve konsol oturumundan geliyorsa varsayılana uygulanır. Eski tepside yok → hizmetin kendi kültürü (sistem yereli).
 /// ReportLease (1.9.0): "reports-pull"/"reports-ack"te tepsinin kira simgesi (<see cref="Reporting.ReportLease"/>): kuyruğu aynı anda
 /// tek tepsi çeker. Eski tepside yok → kiraya bakılmaz (önceki davranış).
+/// Güncelleme (1.9.5, P3.2; hiçbiri yol, adres, sürüm ya da özet TAŞIMAZ): "update-nudge" (hizmet kendi denetimini yapsın; 10 dk'da en çok
+/// bir), "update-install" (hazırsa şimdi kur; kullanıcı düğmeye bastı), "update-config" (Enable; yalnız Yöneticiler grubundaki arayan).
+/// UiActive (1.9.5, "status"ta): tepsinin ana penceresi görünür ya da bir kutusu/parola penceresi açık — hizmet bu sırada kendiliğinden
+/// kurmaz (tepsiyi kapatırdı). Eski tepside yok → false.
 /// </summary>
 public sealed record Request(string Op, long Since = 0, string? Disk = null, int Volume = 0, string? Password = null, bool Force = false, bool Enable = false,
-    int Container = 0, string? Lang = null, long ReportAfter = 0, string? Culture = null, string? ReportLease = null, bool RecycleBin = false);
+    int Container = 0, string? Lang = null, long ReportAfter = 0, string? Culture = null, string? ReportLease = null, bool RecycleBin = false,
+    bool UiActive = false);
 
 /// <summary>
 /// Adlandırılmış kanal: her bağlantıda tek satır JSON istek, tek satır JSON yanıt. Erişim listesi yalnızca SYSTEM, Yöneticiler ve

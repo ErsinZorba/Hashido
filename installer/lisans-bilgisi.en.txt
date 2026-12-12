@@ -5,9 +5,9 @@ This program is free and open-source software, distributed under the GNU General
 
 The program comes with no warranty. We recommend backing up your Mac disks before letting it write to them.
 
-What this setup does on your computer: it copies the program to the Program Files folder, installs the WinFsp driver if it is missing, installs and starts the background service "Hashido" (LocalSystem), starts the tray icon at every sign-in for every user, adds Hashido to the Start menu and registers the program with the WinFsp Launcher. Uninstalling removes all of this; WinFsp and the log are kept.
+What this setup does on your computer: it copies the program to the Program Files folder, installs the WinFsp driver if it is missing, installs and starts the background service "Hashido" (LocalSystem), starts the tray icon at every sign-in for every user, adds Hashido to the Start menu and registers the program with the WinFsp Launcher. The service keeps the program up to date: it installs new versions signed by the developer by itself, without asking (Settings › Updates). Uninstalling removes all of this; WinFsp and the log are kept.
 
-Privacy: anonymous reports are sent only if you agree when the program first starts. The program asks GitHub whether a new version exists; you can turn this off in Settings › Updates. Privacy statement: https://hashido.zorba.dev/privacy/
+Privacy: anonymous reports are sent only if you agree when the program first starts. The program and its service ask GitHub whether a new version exists; an administrator can turn this off in Settings › Updates. Privacy statement: https://hashido.zorba.dev/privacy/
 
 Source code: https://github.com/ErsinZorba/Hashido
 

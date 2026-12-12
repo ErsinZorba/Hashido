@@ -539,7 +539,8 @@ public static partial class FullCheck
         if (counted != allocCount)
         {
             string msg = CoreText.T("Check.AllocCount", label, allocCount, counted);
-            if (unsupported) r.Warnings.Add(CoreText.T("Check.AllocCountMaybeUnchecked", msg)); else r.Error(msg);
+            // Alt kod yön (1.9.5): sayılan fazla = sayaç düşük ("Over"), az = sayaç yüksek ("Under"); sahada yönü ayırmak için
+            if (unsupported) r.Warnings.Add(CoreText.T("Check.AllocCountMaybeUnchecked", msg)); else r.Error(msg, counted > allocCount ? "Over" : "Under");
         }
 
         if (vol is null)
@@ -615,16 +616,6 @@ public static partial class FullCheck
         if (ids.Count > 5) r.Error(CoreText.T("Check.FlagTotal", label, what, ids.Count));
     }
 
-    private sealed class InodeFacts(Inode ino)
-    {
-        public Inode Inode { get; } = ino;
-        public int Drecs;
-        public int Children;
-        /// <summary>Anahtar sırasıyla ilk dizin girdisinin üstü ve adı (temizlenebilir klasördeki girdi sayılmaz).</summary>
-        public ulong FirstParent;
-        public string? FirstName;
-    }
-
     /// <summary>Sert bağın bir kardeşi: dizin girdisi ve kardeş kaydı aynı (üst, ad)'ı göstermeli; kardeş haritası inode'u.</summary>
     private sealed class SiblingFacts
     {
@@ -640,16 +631,17 @@ public static partial class FullCheck
         }
     }
 
+    /// <summary>
+    /// Dosya sistemi ağacının kayıtları (inode, dizin girdisi, kardeş, dstream, extent, öznitelik). 1.9.5: kayıtlar
+    /// <see cref="FsTables"/>'ın düz dizilerinde tutulur (1 milyon dolu dosyada nesne başına ~320 B; önce ~1 100 B); kurallar ve raporun metni/sırası aynı.
+    /// </summary>
     private static void CheckFsTree(ApfsContainer c, ApfsVolume v, string label, List<(ulong Paddr, ulong Len, int Refcnt)> phys, CheckReport r)
     {
         int badCrypto = 0, cryptoStates = 0;
         bool tweakRules = v.IsEncrypted && (v.IncompatibleFeatures & ApfsConstants.ApfsIncompatEncRolled) == 0;
         ulong blockSize = c.BlockSize;
-        var inodes = new Dictionary<ulong, InodeFacts>();
-        var drecs = new List<(ulong Parent, DirEntry Entry, ulong SiblingId)>();
+        var t = new FsTables();
         var siblings = new Dictionary<ulong, SortedDictionary<ulong, SiblingFacts>>(); // inode → kardeş kimliği → bilgiler
-        var dstreamRefs = new Dictionary<ulong, uint>();
-        var extents = new Dictionary<ulong, List<(ulong Logical, ulong Len, ulong Phys)>>();
         var xattrStreams = new List<(ulong Owner, ulong StreamId, ulong Size, ulong Alloc)>();
         ulong maxId = 0;
         var blockers = new List<(string Key, string Text)>(); // anahtar başına bir kez, ilk görülme sırasıyla
@@ -664,10 +656,27 @@ public static partial class FullCheck
             switch (type)
             {
                 case JType.Inode:
-                    inodes[id] = new InodeFacts(Inode.Parse(id, e.Value));
-                    if ((inodes[id].Inode.InternalFlags & 0x2) != 0) Block("Check.LabelDirStats", CoreText.T("Check.LabelDirStats"));
-                    rules.Inode(id, inodes[id].Inode, e.Value);
-                    maxId = Math.Max(maxId, inodes[id].Inode.ParentId); // üst de kullanılan kimliktir (apfsck check_inode_ids)
+                    var ino = Inode.Parse(id, e.Value);
+                    byte[] nameRaw = ino.Name is null ? [] : InodeNameBytes(e.Value);
+                    var rec = new InodeRec
+                    {
+                        ParentId = ino.ParentId,
+                        PrivateId = ino.PrivateId,
+                        DataSize = ino.DataSize,
+                        AllocatedSize = ino.AllocatedSize,
+                        NameAt = t.Names.Add(nameRaw),
+                        NameLength = (ushort)nameRaw.Length,
+                        ChildrenOrLinks = ino.ChildrenOrLinks,
+                        FirstDrec = -1,
+                        Mode = ino.Mode,
+                        HasDataStream = ino.HasDataStream,
+                        HasName = ino.Name is not null,
+                    };
+                    int at = t.InodeIds.GetOrAdd(id, out bool added); // aynı kimlik ikinci kez gelirse sonuncusu geçerli
+                    if (added) t.Inodes.Add(rec); else t.Inodes[at] = rec;
+                    if ((ino.InternalFlags & 0x2) != 0) Block("Check.LabelDirStats", CoreText.T("Check.LabelDirStats"));
+                    rules.Inode(id, ino, e.Value);
+                    maxId = Math.Max(maxId, ino.ParentId); // üst de kullanılan kimliktir (apfsck check_inode_ids)
                     break;
                 case JType.DirStats:
                     Block("Check.LabelDirStats", CoreText.T("Check.LabelDirStats"));
@@ -682,7 +691,17 @@ public static partial class FullCheck
                     else if (!ValidUtf8Name(e.Key)) r.Error(CoreText.T("Check.DirEntryNameNotUtf8", label, id));
                     // Temizlenebilir dosya girdisi (üst 7; 1.9.3): yazıcı bu girdileri dosya değişince/silinince güncel tutamaz
                     if (id == PurgeableDirId) Block("Check.LabelPurgeable", CoreText.T("Check.LabelPurgeable"));
-                    drecs.Add((id, de, DrecSiblingId(e.Value)));
+                    ulong siblingId = DrecSiblingId(e.Value);
+                    var raw = RawEntryName(e.Key);
+                    int k = t.Drecs.Add(new DrecRec
+                    {
+                        Parent = id,
+                        FileId = de.FileId,
+                        NameAt = t.Names.Add(raw),
+                        NameLength = (ushort)raw.Length,
+                        Type = de.Type,
+                    });
+                    if (siblingId != 0) t.DrecSiblings[k] = siblingId;
                     maxId = Math.Max(maxId, de.FileId);
                     int hashedLen = (int)(Bin.U32(e.Key, 8) & 0x3FF);
                     if (12 + hashedLen == e.Key.Length && ApfsNames.Hash(de.Name, v.IsCaseInsensitive) != Bin.U32(e.Key, 8) >> 10)
@@ -700,7 +719,7 @@ public static partial class FullCheck
                     break;
                 case JType.DstreamId:
                     if (e.Value.Length < 4) { r.Error(CoreText.T("Check.DstreamRecordShort", label, id)); break; }
-                    dstreamRefs[id] = Bin.U32(e.Value, 0);
+                    t.DstreamRefs.Set(id, Bin.U32(e.Value, 0));
                     break;
                 case JType.CryptoState:
                     rules.CryptoState(id);
@@ -719,8 +738,7 @@ public static partial class FullCheck
                     }
                     if (len == 0 || len % blockSize != 0) r.Error(CoreText.T("Check.ExtentLength", label, id, len));
                     rules.Extent(id, e.Value);
-                    if (!extents.TryGetValue(id, out var list)) extents[id] = list = [];
-                    list.Add((Bin.U64(e.Key, 8), len, Bin.U64(e.Value, 8)));
+                    t.AddExtent(id, new ExtRec { Logical = Bin.U64(e.Key, 8), Len = len, Phys = Bin.U64(e.Value, 8) });
                     break;
                 case JType.Xattr:
                     rules.Xattr(id, e.Key, e.Value);
@@ -733,96 +751,121 @@ public static partial class FullCheck
             }
         }
 
-        rules.Finish();
+        rules.Finish(t.InodeIds.Contains);
         if (cryptoStates > 0 && (v.FsFlags & ApfsConstants.ApfsFsOneKey) != 0)
             r.Error(CoreText.T("Check.PerFileKeysOnOneKey", label, cryptoStates));
         foreach (var (bkey, btext) in blockers) r.Blocker($"{label}: {btext}", bkey);
-        if (!inodes.ContainsKey(Inode.RootDirId)) r.Error(CoreText.T("Check.RootDirMissing", label));
+        if (!t.InodeIds.Contains(Inode.RootDirId)) r.Error(CoreText.T("Check.RootDirMissing", label));
 
         // Dizin girdileri → inode
-        foreach (var (parent, de, siblingId) in drecs)
+        for (int k = 0; k < t.Drecs.Count; k++)
         {
+            var d = t.Drecs[k];
             // Temizlenebilir (purgeable) dosyaların girdileri inode'u olmayan sanal klasörde (7) durur (1.9.3; apfsck dir.c
             // parse_dentry_record): üst inode aranmaz, çocuk ve bağlantı sayısına katılmaz, tür alanı dosyanın türü değildir
             // (macOS orada 4 ya da 5 tutar). Önce "klasörü yok" hatası veriliyor, sağlam disk yazmaya "tutarsız" diye açılmıyordu.
             // Yalnız muafiyet: bayrak ↔ üst eşitliği ve ad biçimi bilerek DENETLENMEZ (macOS'un geçerli diskini reddetmemek için).
-            bool purgeable = parent == PurgeableDirId;
+            bool purgeable = d.Parent == PurgeableDirId;
             // Kök klasör ve özel klasörün girdileri, inode'u olmayan sanal üstte (1) durur
             if (purgeable) { /* üst inode yok, aranmaz */ }
-            else if (parent != Inode.RootDirParent)
+            else if (d.Parent != Inode.RootDirParent)
             {
-                if (!inodes.TryGetValue(parent, out var p)) { r.Error(CoreText.T("Check.EntryParentMissing", label, de.Name, parent)); continue; }
-                if (!p.Inode.IsDirectory) r.Error(CoreText.T("Check.EntryParentNotDir", label, de.Name));
-                p.Children++;
+                if (!t.InodeIds.TryGet(d.Parent, out int p)) { r.Error(CoreText.T("Check.EntryParentMissing", label, t.DrecName(k), d.Parent)); continue; }
+                if (!t.Inodes[p].IsDirectory) r.Error(CoreText.T("Check.EntryParentNotDir", label, t.DrecName(k)));
+                t.Inodes[p].Children++;
             }
-            else if (de.FileId is not (Inode.RootDirId or PrivateDirId)) r.Error(CoreText.T("Check.EntryVirtualParentNotRoot", label, de.Name));
-            if (!inodes.TryGetValue(de.FileId, out var t)) { r.Error(CoreText.T("Check.EntryInodeMissing", label, de.Name, de.FileId)); continue; }
+            else if (d.FileId is not (Inode.RootDirId or PrivateDirId)) r.Error(CoreText.T("Check.EntryVirtualParentNotRoot", label, t.DrecName(k)));
+            if (!t.InodeIds.TryGet(d.FileId, out int ti)) { r.Error(CoreText.T("Check.EntryInodeMissing", label, t.DrecName(k), d.FileId)); continue; }
+            ref var target = ref t.Inodes[ti];
             // Temizlenebilir girdi inode'un adı/üstü ve bağlantısı sayılmaz; SIBLING_ID taşıyorsa kardeş kaydıyla eşleşir (apfsck aynı)
             if (!purgeable)
             {
-                t.Drecs++;
-                if (t.FirstName is null) { t.FirstName = de.Name; t.FirstParent = parent; }
+                target.Drecs++;
+                if (target.FirstDrec < 0) target.FirstDrec = k;
             }
-            if (siblingId != 0) Sibling(siblings, de.FileId, siblingId).SetOrCheck(parent, de.Name, link: false);
-            if (!purgeable && ExpectedType(t.Inode) != de.Type) r.Error(CoreText.T("Check.EntryTypeMismatch", label, de.Name));
+            if (t.DrecSiblings.TryGetValue(k, out ulong sid)) Sibling(siblings, d.FileId, sid).SetOrCheck(d.Parent, t.DrecName(k), link: false);
+            if (!purgeable && ExpectedType(target.Mode) != d.Type) r.Error(CoreText.T("Check.EntryTypeMismatch", label, t.DrecName(k)));
         }
 
-        CheckParentChains(inodes, label, r);
-        CheckNames(inodes, siblings, v.NextObjId, label, r);
+        CheckParentChains(t, label, r);
+        CheckNames(t, siblings, v.NextObjId, label, r);
 
         long files = 0, dirs = 0, symlinks = 0, others = 0;
-        var owners = new Dictionary<ulong, uint>();
-        foreach (var (id, f) in inodes)
+        for (int i = 0; i < t.Inodes.Count; i++)
         {
-            var ino = f.Inode;
+            ulong id = t.InodeIds.KeyAt(i);
+            var ino = t.Inodes[i];
             if (ino.IsDirectory)
             {
                 if (id != Inode.RootDirId && id != PrivateDirId) dirs++;
-                if (ino.ChildrenOrLinks != f.Children) r.Error(CoreText.T("Check.DirChildCount", label, id, ino.ChildrenOrLinks, f.Children));
-                if (id != Inode.RootDirId && id != PrivateDirId && f.Drecs != 1) r.Error(CoreText.T("Check.DirMultiplyReferenced", label, id, f.Drecs));
+                if (ino.ChildrenOrLinks != ino.Children) r.Error(CoreText.T("Check.DirChildCount", label, id, ino.ChildrenOrLinks, ino.Children));
+                if (id != Inode.RootDirId && id != PrivateDirId && ino.Drecs != 1) r.Error(CoreText.T("Check.DirMultiplyReferenced", label, id, ino.Drecs));
             }
             else
             {
                 if (ino.IsRegularFile) files++;
                 else if (ino.IsSymlink) symlinks++;
                 else others++;
-                if (ino.ChildrenOrLinks != f.Drecs) r.Error(CoreText.T("Check.InodeLinkCount", label, id, ino.ChildrenOrLinks, f.Drecs));
+                if (ino.ChildrenOrLinks != ino.Drecs) r.Error(CoreText.T("Check.InodeLinkCount", label, id, ino.ChildrenOrLinks, ino.Drecs));
             }
             if (ino.HasDataStream)
             {
                 if (!ino.IsRegularFile) r.Error(CoreText.T("Check.InodeNotFileHasStream", label, id));
-                owners[ino.PrivateId] = owners.GetValueOrDefault(ino.PrivateId) + 1;
-                CheckStream(label, $"inode {id}", extents.GetValueOrDefault(ino.PrivateId), ino.DataSize, ino.AllocatedSize, r);
+                t.Owners.Increment(ino.PrivateId);
+                CheckStream(t, label, $"inode {id}", ino.PrivateId, ino.DataSize, ino.AllocatedSize, r);
             }
         }
+        t.ReleaseInodes();
         // Başvuru sayıları: dosya veri akışlarının dstream_id kaydı vardır ve sayısı sahiplerle aynıdır (klonlarda 2+).
-        foreach (var (sid, n) in owners)
+        for (int i = 0; i < t.Owners.Count; i++)
         {
-            if (dstreamRefs.TryGetValue(sid, out uint refcnt)) { if (refcnt != n) r.Error(CoreText.T("Check.DstreamRefcnt", label, sid, refcnt, n)); }
-            else if (extents.ContainsKey(sid)) r.Error(CoreText.T("Check.DstreamNoRefRecord", label, sid));
+            ulong sid = t.Owners.KeyAt(i);
+            uint n = t.Owners.ValueAt(i);
+            if (t.DstreamRefs.TryGet(sid, out uint refcnt)) { if (refcnt != n) r.Error(CoreText.T("Check.DstreamRefcnt", label, sid, refcnt, n)); }
+            else if (t.StreamIds.Contains(sid)) r.Error(CoreText.T("Check.DstreamNoRefRecord", label, sid));
         }
         // Öznitelik veri akışları paylaşılamaz ve dstream_id kaydı taşımaz (apfsck: "xattrs can't be cloned")
         var xattrOwners = new Dictionary<ulong, int>();
         foreach (var (owner, sid, size, alloc) in xattrStreams)
         {
             xattrOwners[sid] = xattrOwners.GetValueOrDefault(sid) + 1;
-            if (owners.ContainsKey(sid)) r.Error(CoreText.T("Check.StreamFileAndXattr", label, sid));
-            if (dstreamRefs.ContainsKey(sid)) r.Error(CoreText.T("Check.XattrStreamHasRefRecord", label, sid));
-            CheckStream(label, CoreText.T("Check.LabelXattrStream", sid, owner), extents.GetValueOrDefault(sid), size, alloc, r);
+            if (t.Owners.Contains(sid)) r.Error(CoreText.T("Check.StreamFileAndXattr", label, sid));
+            if (t.DstreamRefs.Contains(sid)) r.Error(CoreText.T("Check.XattrStreamHasRefRecord", label, sid));
+            CheckStream(t, label, CoreText.T("Check.LabelXattrStream", sid, owner), sid, size, alloc, r);
         }
         foreach (var (sid, n) in xattrOwners)
             if (n != 1) r.Error(CoreText.T("Check.XattrStreamShared", label, sid, n));
-        foreach (var sid in dstreamRefs.Keys)
-            if (!owners.ContainsKey(sid)) r.Error(CoreText.T("Check.OrphanDstreamRecord", label, sid));
-        foreach (var sid in extents.Keys)
-            if (!owners.ContainsKey(sid) && !xattrOwners.ContainsKey(sid)) r.Error(CoreText.T("Check.OrphanExtents", label, sid));
+        for (int i = 0; i < t.DstreamRefs.Count; i++)
+            if (!t.Owners.Contains(t.DstreamRefs.KeyAt(i))) r.Error(CoreText.T("Check.OrphanDstreamRecord", label, t.DstreamRefs.KeyAt(i)));
+        for (int s = 0; s < t.Streams.Count; s++)
+        {
+            ulong sid = t.StreamIds.KeyAt(s);
+            if (!t.Owners.Contains(sid) && !xattrOwners.ContainsKey(sid)) r.Error(CoreText.T("Check.OrphanExtents", label, sid));
+        }
+        t.ReleaseCounts();
 
-        CheckPhysicalExtents(label, extents, phys, blockSize, r);
+        CheckPhysicalExtents(label, t, phys, blockSize, r);
 
         if (files != (long)v.NumFiles || dirs != (long)v.NumDirectories || symlinks != (long)v.NumSymlinks || others != (long)v.NumOtherFsObjects)
             r.Error(CoreText.T("Check.Counters", label, v.NumFiles, v.NumDirectories, v.NumSymlinks, v.NumOtherFsObjects, files, dirs, symlinks, others));
         if (v.NextObjId <= maxId) r.Error(CoreText.T("Check.NextObjId", label, v.NextObjId, maxId));
-        r.Info.Add(CoreText.T("Check.FsSummary", label, files, dirs, symlinks, extents.Count, phys.Count));
+        r.Info.Add(CoreText.T("Check.FsSummary", label, files, dirs, symlinks, t.Streams.Count, phys.Count));
+    }
+
+    /// <summary>Inode değerindeki son NAME alanının baytları (<see cref="Inode.Parse"/> da sonuncuyu alır).</summary>
+    private static byte[] InodeNameBytes(byte[] v)
+    {
+        byte[] name = [];
+        if (v.Length > 92)
+            foreach (var (type, data) in XFields.Parse(v, 92))
+                if (type == InodeXField.Name) name = data;
+        return name;
+    }
+    /// <summary>Dizin girdisi anahtarındaki ad baytları (NUL dahil), <see cref="ApfsVolume.ParseDirRec"/>'in okuduğu dilim.</summary>
+    private static ReadOnlySpan<byte> RawEntryName(byte[] key)
+    {
+        int hashedLen = (int)(Bin.U32(key, 8) & 0x3FF);
+        return 12 + hashedLen == key.Length ? key.AsSpan(12) : key.AsSpan(10);
     }
 
     /// <summary>
@@ -832,29 +875,30 @@ public static partial class FullCheck
     /// (apfsck: "Root inode record: bad parent id"). Sonuçlar belleklenir (O(n)); hata zincirin koptuğu klasörde BİR kez yazılır,
     /// altındakiler ayrıca yazılmaz.
     /// </summary>
-    private static void CheckParentChains(Dictionary<ulong, InodeFacts> inodes, string label, CheckReport r)
+    private static void CheckParentChains(FsTables t, string label, CheckReport r)
     {
-        var ok = new Dictionary<ulong, bool>();
-        var path = new List<ulong>();
-        var onPath = new HashSet<ulong>();
-        foreach (var (start, facts) in inodes)
+        const byte Good = 1, Bad = 2, OnPath = 3; // 0: bilinmiyor
+        var state = new byte[t.Inodes.Count]; // inode sırasına göre
+        var path = new List<int>();
+        for (int start = 0; start < t.Inodes.Count; start++)
         {
-            if (!facts.Inode.IsDirectory || ok.ContainsKey(start)) continue;
+            if (!t.Inodes[start].IsDirectory || state[start] is Good or Bad) continue;
             path.Clear();
-            onPath.Clear();
-            ulong id = start;
+            int i = start;
             bool result;
             while (true)
             {
-                if (ok.TryGetValue(id, out result)) break;              // zincirin kalanı zaten biliniyor (kötüyse orada yazıldı)
-                if (!onPath.Add(id))                                     // döngü
+                if (state[i] is Good or Bad) { result = state[i] == Good; break; } // zincirin kalanı zaten biliniyor (kötüyse orada yazıldı)
+                ulong id = t.InodeIds.KeyAt(i);
+                ulong parent = t.Inodes[i].ParentId;
+                if (state[i] == OnPath)                                            // döngü
                 {
-                    r.Error(CoreText.T("Check.DirParentChain", label, id, inodes[id].Inode.ParentId));
+                    r.Error(CoreText.T("Check.DirParentChain", label, id, parent));
                     result = false;
                     break;
                 }
-                path.Add(id);
-                ulong parent = inodes[id].Inode.ParentId;
+                state[i] = OnPath;
+                path.Add(i);
                 bool special = id is Inode.RootDirId or PrivateDirId;
                 if (special || parent == Inode.RootDirParent)
                 {
@@ -862,15 +906,15 @@ public static partial class FullCheck
                     if (!result) r.Error(CoreText.T("Check.DirParentChain", label, id, parent));
                     break;
                 }
-                if (!inodes.TryGetValue(parent, out var p) || !p.Inode.IsDirectory)
+                if (!t.InodeIds.TryGet(parent, out int p) || !t.Inodes[p].IsDirectory)
                 {
                     r.Error(CoreText.T("Check.DirParentChain", label, id, parent));
                     result = false;
                     break;
                 }
-                id = parent;
+                i = p;
             }
-            foreach (ulong d in path) ok[d] = result;
+            foreach (int d in path) state[d] = result ? Good : Bad;
         }
     }
 
@@ -924,20 +968,22 @@ public static partial class FullCheck
     /// Klasörün yanlış üstü yazıcının "kendi altına taşıma" denetimini atlatıyordu; eksik kardeş kaydı yanlış birincil
     /// adı yazdırıyordu.
     /// </summary>
-    private static void CheckNames(Dictionary<ulong, InodeFacts> inodes, Dictionary<ulong, SortedDictionary<ulong, SiblingFacts>> siblings,
+    private static void CheckNames(FsTables t, Dictionary<ulong, SortedDictionary<ulong, SiblingFacts>> siblings,
         ulong nextObjId, string label, CheckReport r)
     {
         foreach (var (inode, list) in siblings)
-            if (!inodes.ContainsKey(inode)) r.Error(CoreText.T("Check.SiblingInodeMissing", label, inode));
-        foreach (var (id, f) in inodes)
+            if (!t.InodeIds.Contains(inode)) r.Error(CoreText.T("Check.SiblingInodeMissing", label, inode));
+        for (int i = 0; i < t.Inodes.Count; i++)
         {
-            var ino = f.Inode;
-            if (ino.Name is null) { r.Error(CoreText.T("Check.InodeNoName", label, id)); continue; }
-            if (f.FirstName is null) continue; // girdisiz inode: bağlantı/çocuk sayısı denetimleri yazar
+            ulong id = t.InodeIds.KeyAt(i);
+            var ino = t.Inodes[i];
+            if (!ino.HasName) { r.Error(CoreText.T("Check.InodeNoName", label, id)); continue; }
+            if (ino.FirstDrec < 0) continue; // girdisiz inode: bağlantı/çocuk sayısı denetimleri yazar
+            var first = t.Drecs[ino.FirstDrec];
             siblings.TryGetValue(id, out var sibs);
             if (sibs is { Count: > 0 })
             {
-                if (f.FirstParent == PrivateDirId) { r.Error(CoreText.T("Check.OrphanHasSiblings", label, id)); continue; }
+                if (first.Parent == PrivateDirId) { r.Error(CoreText.T("Check.OrphanHasSiblings", label, id)); continue; }
                 foreach (var (sid, s) in sibs)
                 {
                     if (sid < MinUserId || sid >= nextObjId) r.Error(CoreText.T("Check.SiblingIdInvalid", label, id, sid));
@@ -946,7 +992,7 @@ public static partial class FullCheck
                     if (!s.Mapped) r.Error(CoreText.T("Check.SiblingNoMap", label, id, sid));
                 }
                 var (primaryId, primary) = sibs.First();
-                if (!string.Equals(ino.Name, primary.Name, StringComparison.Ordinal))
+                if (!string.Equals(t.InodeName(i), primary.Name, StringComparison.Ordinal))
                     r.Error(CoreText.T("Check.PrimaryLinkName", label, id, primaryId, primary.Name ?? ""));
                 if (ino.ParentId != primary.Parent) r.Error(CoreText.T("Check.PrimaryLinkParent", label, id, ino.ParentId, primary.Parent));
                 if (sibs.Count != ino.ChildrenOrLinks && !ino.IsDirectory)
@@ -954,11 +1000,11 @@ public static partial class FullCheck
             }
             else
             {
-                if (f.FirstParent == PrivateDirId) continue; // özel klasöre taşınan dosya eski adını ve üstünü korur
+                if (first.Parent == PrivateDirId) continue; // özel klasöre taşınan dosya eski adını ve üstünü korur
                 if (!ino.IsDirectory && ino.ChildrenOrLinks > 1) r.Error(CoreText.T("Check.SiblingCount", label, id, ino.ChildrenOrLinks, 0));
-                if (!string.Equals(ino.Name, f.FirstName, StringComparison.Ordinal))
-                    r.Error(CoreText.T("Check.OnlyLinkName", label, id, f.FirstName));
-                if (ino.ParentId != f.FirstParent) r.Error(CoreText.T("Check.OnlyLinkParent", label, id, ino.ParentId, f.FirstParent));
+                if (!t.InodeNameEqualsDrec(i, ino.FirstDrec))
+                    r.Error(CoreText.T("Check.OnlyLinkName", label, id, t.DrecName(ino.FirstDrec)));
+                if (ino.ParentId != first.Parent) r.Error(CoreText.T("Check.OnlyLinkParent", label, id, ino.ParentId, first.Parent));
             }
         }
     }
@@ -987,7 +1033,7 @@ public static partial class FullCheck
     /// <summary>Özel klasör (private-dir): sert bağlantılar ve silinmeyi bekleyen dosyalar için.</summary>
     private const ulong PrivateDirId = 3;
 
-    private static DirEntryType ExpectedType(Inode i) => (i.Mode & Inode.ModeTypeMask) switch
+    private static DirEntryType ExpectedType(ushort mode) => (mode & Inode.ModeTypeMask) switch
     {
         Inode.ModeDir => DirEntryType.Directory,
         Inode.ModeRegular => DirEntryType.Regular,
@@ -999,14 +1045,16 @@ public static partial class FullCheck
         _ => DirEntryType.Unknown,
     };
 
-    private static void CheckStream(string label, string what, List<(ulong Logical, ulong Len, ulong Phys)>? list, ulong size, ulong alloc, CheckReport r)
+    /// <summary>Veri akışının extent'leri (mantıksal ofset sırasıyla) 0'dan boşluksuz ve ayrılan boya eşit; boy ayrılanı aşmaz.</summary>
+    private static void CheckStream(FsTables t, string label, string what, ulong streamId, ulong size, ulong alloc, CheckReport r)
     {
         ulong next = 0;
-        if (list is not null)
+        if (t.StreamIds.TryGet(streamId, out int s))
         {
-            list.Sort((a, b) => a.Logical.CompareTo(b.Logical));
-            foreach (var x in list)
+            t.SortStream(s);
+            for (int j = 0, n = t.ExtentCount(s); j < n; j++)
             {
+                var x = t.ExtentAt(s, j);
                 if (x.Logical != next) { r.Error(CoreText.T("Check.StreamGapOrOverlap", label, what, x.Logical, next)); break; }
                 next += x.Len;
             }
@@ -1019,18 +1067,24 @@ public static partial class FullCheck
     /// Her dosya extent'i bir fiziksel extent kaydının içinde olmalı ve her fiziksel extent'in her bloğunu tam olarak başvuru
     /// sayısı kadar dosya extent'i göstermeli (klonlarda 2+).
     /// </summary>
-    private static void CheckPhysicalExtents(string label, Dictionary<ulong, List<(ulong Logical, ulong Len, ulong Phys)>> extents,
-        List<(ulong Paddr, ulong Len, int Refcnt)> phys, ulong blockSize, CheckReport r)
+    private static void CheckPhysicalExtents(string label, FsTables t, List<(ulong Paddr, ulong Len, int Refcnt)> phys, ulong blockSize, CheckReport r)
     {
-        // Dosya extent'lerinin kapsama sayısı: süpürme çizgisi
-        var events = new List<(ulong Pos, int Delta)>();
-        foreach (var list in extents.Values)
-            foreach (var x in list)
+        // Dosya extent'lerinin kapsama sayısı: süpürme çizgisi (olayların sırası önemsiz: sıralama tam anahtarla, eşitler özdeş)
+        int placed = 0;
+        for (int s = 0; s < t.Streams.Count; s++)
+            for (int j = 0, n = t.ExtentCount(s); j < n; j++)
+                if (t.ExtentAt(s, j).Phys != 0) placed++;
+        var events = new List<(ulong Pos, int Delta)>(placed * 2);
+        for (int s = 0; s < t.Streams.Count; s++)
+            for (int j = 0, n = t.ExtentCount(s); j < n; j++)
+            {
+                var x = t.ExtentAt(s, j);
                 if (x.Phys != 0)
                 {
                     events.Add((x.Phys, +1));
                     events.Add((x.Phys + x.Len / blockSize, -1));
                 }
+            }
         events.Sort((a, b) => a.Pos != b.Pos ? a.Pos.CompareTo(b.Pos) : a.Delta.CompareTo(b.Delta));
         var segments = new List<(ulong Start, ulong End, int Count)>();
         int cur = 0;

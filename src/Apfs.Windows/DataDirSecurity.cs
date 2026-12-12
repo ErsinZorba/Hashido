@@ -39,6 +39,16 @@ public static class DataDirSecurity
     /// <summary>Rapor kuyruğunun ve onayının bilinen dosyaları (<c>reports</c> altında; <c>ReportRecorder</c>, <c>ReportQueue</c>).</summary>
     private static readonly string[] ReportFiles = ["config.json", "queue.jsonl", "queue.jsonl.tmp", "queue.jsonl.id"];
 
+    /// <summary>
+    /// Hizmetin sessiz güncellemesinin klasörü (1.9.5, surum195Plan P3.3; <c>ServiceUpdater</c>): indirilen setup, imzası, seçim ve sayaç.
+    /// Kökle aynı kurallar, ama Kullanıcılar'a OKUMA BİLE yok (yalnız SYSTEM + Yöneticiler). Bilinen dosyaları <see cref="UpdateFiles"/>;
+    /// setup dosyaları genel yürüyüşle güvenceye alınır (bağ ve sabit bağ silinir).
+    /// </summary>
+    public const string UpdatesFolder = "updates";
+
+    /// <summary>Güncelleme klasörünün bilinen dosyaları (<c>ServiceUpdater</c>: seçim, sayaç).</summary>
+    private static readonly string[] UpdateFiles = ["config.json", "state.json"];
+
     /// <summary>Yeni kopyası çıkarılacak bilinen dosyanın en büyük boyu; üstündeki içerik kopyalanmaz (dosya boş başlar).</summary>
     private const long MaxCopyBytes = 64L << 20;
 
@@ -49,8 +59,9 @@ public static class DataDirSecurity
     /// Genel yürüyüşün sınırları (derinlik, öğe sayısı) yalnız süreyi bağlar, güveni etkilemez. <paramref name="MovedAside"/>: kirli
     /// bulunup kenara taşınan klasörler.
     /// </summary>
+    /// <param name="UpdatesTrusted">1.9.5: <see cref="UpdatesFolder"/> güvenceye alındı (yalnız istendiyse; istenmediyse false).</param>
     public sealed record Result(int Secured, int LinksRemoved, string? FirstError, bool LogTrusted = true, bool ReportsTrusted = true,
-        IReadOnlyList<string>? MovedAside = null);
+        IReadOnlyList<string>? MovedAside = null, bool UpdatesTrusted = false);
 
     private static SecurityIdentifier Sid(WellKnownSidType t) => new(t, null);
 
@@ -68,7 +79,7 @@ public static class DataDirSecurity
         {
             using var privileges = Privileges.Enable("SeTakeOwnershipPrivilege", "SeRestorePrivilege", "SeBackupPrivilege");
             var admins = Sid(WellKnownSidType.BuiltinAdministratorsSid);
-            return Secure(dir, admins, [Sid(WellKnownSidType.LocalSystemSid), admins], Sid(WellKnownSidType.BuiltinUsersSid));
+            return Secure(dir, admins, [Sid(WellKnownSidType.LocalSystemSid), admins], Sid(WellKnownSidType.BuiltinUsersSid), withUpdates: true);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or Win32Exception or ArgumentException)
         {
@@ -182,7 +193,9 @@ public static class DataDirSecurity
     /// bilinen dosya aynı klasörde yeni kopyasıyla değiştirilir (POSIX anlamlı yeniden adlandırma): izinler değişmeden önce yazma
     /// erişimiyle açılmış bir tanıtıcı adı olmayan eski kopyaya yazar; değiştirilemezse o alan güvenilmez.
     /// </remarks>
-    internal static Result Secure(string dir, SecurityIdentifier owner, IReadOnlyList<SecurityIdentifier> full, SecurityIdentifier readers)
+    /// <param name="withUpdates">1.9.5: <see cref="UpdatesFolder"/>'ı da aç/güvenceye al (okuyucusuz izinle).</param>
+    internal static Result Secure(string dir, SecurityIdentifier owner, IReadOnlyList<SecurityIdentifier> full, SecurityIdentifier readers,
+        bool withUpdates = false)
     {
         var state = new State(owner, full, readers);
         dir = Path.GetFullPath(dir);
@@ -211,12 +224,31 @@ public static class DataDirSecurity
             {
                 state.Fail(e.Message.StartsWith(reportsPath, StringComparison.Ordinal) ? e.Message : $"{reportsPath}: {e.Message}");
             }
+            // Güncelleme klasörü (1.9.5): ayrı, okuyucusuz izin; sayaçlar ve ilk hata ana durumda toplanır
+            bool updatesTrusted = false;
+            SafeFileHandle? updates = null;
+            var privateState = new State(owner, full, readers: null);
+            string updatesPath = Path.Combine(dir, UpdatesFolder);
+            if (withUpdates)
+                try
+                {
+                    updates = SecureSubfolder(root, dir, UpdatesFolder, privateState);
+                    updatesTrusted = SecureKnownFiles(updates, updatesPath, UpdateFiles, keepTaintedContent: false, privateState);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException or Win32Exception)
+                {
+                    privateState.Fail(e.Message.StartsWith(updatesPath, StringComparison.Ordinal) ? e.Message : $"{updatesPath}: {e.Message}");
+                }
             using (reports)
+            using (updates)
             {
-                Walk(root, dir, 1, state, skip: reports is null ? null : "reports");
+                Walk(root, dir, 1, state, skip: reports is null ? null : "reports", skip2: updates is null ? null : UpdatesFolder);
                 if (reports is not null) Walk(reports, reportsPath, 2, state, skip: null);
+                if (updates is not null) Walk(updates, updatesPath, 2, privateState, skip: null);
             }
-            return new Result(state.Secured, state.LinksRemoved, state.FirstError, logTrusted, reportsTrusted, state.Aside);
+            if (privateState.FirstError is not null) updatesTrusted = false;
+            state.Merge(privateState);
+            return new Result(state.Secured, state.LinksRemoved, state.FirstError, logTrusted, reportsTrusted, state.Aside, updatesTrusted);
         }
     }
 
@@ -396,7 +428,7 @@ public static class DataDirSecurity
     /// <summary>Test kancası: genel yürüyüş bir klasörün içine inmeden hemen önce (klasör bu arada bağa çevrilebilir).</summary>
     internal static Action<string>? BeforeDescend { get; set; }
 
-    private static void Walk(SafeFileHandle dir, string dirPath, int depth, State state, string? skip)
+    private static void Walk(SafeFileHandle dir, string dirPath, int depth, State state, string? skip, string? skip2 = null)
     {
         if (depth > MaxDepth) { state.Fail(WinText.T("DataDir.DepthLimit", dirPath)); return; }
         List<(string Name, FileAttributes Attributes)> entries;
@@ -404,7 +436,7 @@ public static class DataDirSecurity
         catch (Win32Exception e) { state.Fail($"{dirPath}: {e.Message}"); return; }
         foreach (var (name, _) in entries)
         {
-            if (name is "." or ".." || string.Equals(name, skip, StringComparison.Ordinal)) continue;
+            if (name is "." or ".." || string.Equals(name, skip, StringComparison.Ordinal) || string.Equals(name, skip2, StringComparison.Ordinal)) continue;
             if (state.Secured + state.LinksRemoved >= MaxItems) { state.Fail(WinText.T("DataDir.ItemLimit", dirPath)); return; }
             string path = Path.Combine(dirPath, name);
             try
@@ -502,9 +534,11 @@ public static class DataDirSecurity
         var dacl = new DiscretionaryAcl(isContainer, false, state.Full.Count + 1);
         foreach (var sid in state.Full)
             dacl.AddAccess(AccessControlType.Allow, sid, (int)FileSystemRights.FullControl, inherit, PropagationFlags.None);
-        // SYNCHRONIZE da: okuyan programlar (.NET, Not Defteri) onu da ister; yalnız ReadAndExecute ile "Günlüğü aç" reddedilir
-        dacl.AddAccess(AccessControlType.Allow, state.Readers, (int)(FileSystemRights.ReadAndExecute | FileSystemRights.Synchronize),
-            inherit, PropagationFlags.None);
+        // SYNCHRONIZE da: okuyan programlar (.NET, Not Defteri) onu da ister; yalnız ReadAndExecute ile "Günlüğü aç" reddedilir.
+        // Okuyucusuz durum (1.9.5, güncelleme klasörü): yalnız tam yetkililer
+        if (state.Readers is { } readers)
+            dacl.AddAccess(AccessControlType.Allow, readers, (int)(FileSystemRights.ReadAndExecute | FileSystemRights.Synchronize),
+                inherit, PropagationFlags.None);
         var sd = new CommonSecurityDescriptor(isContainer, false,
             ControlFlags.DiscretionaryAclPresent | ControlFlags.DiscretionaryAclProtected | ControlFlags.SelfRelative,
             state.Owner, null, null, dacl);
@@ -696,16 +730,25 @@ public static class DataDirSecurity
 
     private readonly record struct FileInfoByHandle(FileAttributes Attributes, uint Links);
 
-    private sealed class State(SecurityIdentifier owner, IReadOnlyList<SecurityIdentifier> full, SecurityIdentifier readers)
+    private sealed class State(SecurityIdentifier owner, IReadOnlyList<SecurityIdentifier> full, SecurityIdentifier? readers)
     {
         public SecurityIdentifier Owner { get; } = owner;
         public IReadOnlyList<SecurityIdentifier> Full { get; } = full;
-        public SecurityIdentifier Readers { get; } = readers;
+        public SecurityIdentifier? Readers { get; } = readers;
         public HashSet<SecurityIdentifier> Trusted { get; } = TrustedSet([owner, .. full]);
         public List<string> Aside { get; } = [];
         public int Secured, LinksRemoved;
         public string? FirstError;
         public void Fail(string message) => FirstError ??= message;
+
+        /// <summary>Başka durumun sayaçlarını, ilk hatasını ve kenara taşınanlarını ekler.</summary>
+        public void Merge(State other)
+        {
+            Secured += other.Secured;
+            LinksRemoved += other.LinksRemoved;
+            if (other.FirstError is { } e) Fail(e);
+            Aside.AddRange(other.Aside);
+        }
     }
 
     /// <summary>Süreç belirtecinde yetkileri açar; Dispose önceki hâline döndürür. Yetki belirteçte yoksa sessizce geçilir.</summary>

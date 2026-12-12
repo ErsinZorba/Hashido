@@ -50,6 +50,23 @@ public sealed record Palette(Color Paper, Color Washi, Color Ink, Color InkSoft,
             Accent: accent.Light2, OnAccent: Hex(0x000000), Link: accent.Light3, IsDark: true, Design: AppDesign.Windows);
     }
 
+    // "Sponsor ol" (1.9.5, kullanıcı 2026-12-12: göz alıcı olsun; iki seçenek arasından): Ayarlar'da DEGRADE (pembeden mercana, beyaz metin,
+    // iki tasarımda ve iki temada aynı), ana penceredeki bir kezlik satırda YUMUŞAK (açık pembe zemin, pembe kenar, pembe kalp, metin mürekkep;
+    // koyu temada mürdüm). Üzerine gelince ve basınca koyulaşır (saydamlık değil: metin her durumda ≥ 4,5 kalsın; PaletteTests).
+
+    /// <summary>Degrade (Ayarlar): uçlar [başlangıç, bitiş]; üzerine gelince ve basınca koyu uçlar. Üstündeki metin <see cref="OnSponsorBold"/>.</summary>
+    public (Color From, Color To) SponsorBold => (Hex(0xB8326F), Hex(0xC8473A));
+    public (Color From, Color To) SponsorBoldPointerOver => (Hex(0xA62C64), Hex(0xB53F33));
+    public (Color From, Color To) SponsorBoldPressed => (Hex(0x942758), Hex(0xA1382D));
+    public Color OnSponsorBold => Hex(0xFFFFFF);
+
+    /// <summary>Yumuşak (ana pencere): zemin, üzerine gelince, basınca, kenar ve kalp; metin <see cref="Ink"/>.</summary>
+    public Color SponsorSoft => IsDark ? Hex(0x3A2030) : Hex(0xFCEAF3);
+    public Color SponsorSoftPointerOver => IsDark ? Hex(0x452538) : Hex(0xF9DCEB);
+    public Color SponsorSoftPressed => IsDark ? Hex(0x4F2A40) : Hex(0xF5CFE3);
+    public Color SponsorSoftBorder => IsDark ? Hex(0x7A3D60) : Hex(0xEBB3D0);
+    public Color SponsorHeart => IsDark ? Hex(0xF07BB8) : Hex(0xBF3989);
+
     public static Color Hex(int rgb) => Color.FromArgb(255, Color.FromArgb(rgb));
 
     /// <summary>
