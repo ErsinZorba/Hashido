@@ -2,9 +2,11 @@
 
 **Windows'ta APFS diskleri okuyun ve yazın** · eski adıyla *APFS for Windows*
 
+<p align="left"><a href="https://github.com/ErsinZorba/Hashido/releases/latest"><b>Windows için indir</b></a> · <a href="https://hashido.zorba.dev/tr/">Web sitesi</a><br><a href="https://github.com/ErsinZorba/Hashido/releases/latest"><img src="https://img.shields.io/github/v/release/ErsinZorba/Hashido?label=release" alt="Son sürüm"></a> <a href="https://github.com/ErsinZorba/Hashido/releases"><img src="https://img.shields.io/github/downloads/ErsinZorba/Hashido/total" alt="Toplam indirme"></a> <a href="LICENSE"><img src="https://img.shields.io/github/license/ErsinZorba/Hashido" alt="Lisans"></a></p>
+
 [English](README.md) | **Türkçe**
 
-Mac'te biçimlendirilmiş **APFS** diskleri Windows 11'de normal bir sürücü gibi açmanızı sağlayan açık kaynaklı, hafif bir araç.
+Mac'te biçimlendirilmiş **APFS** diskleri Windows 10 ve 11'de normal bir sürücü gibi açmanızı sağlayan açık kaynaklı, hafif bir araç.
 Diski takarsınız, birkaç saniye içinde Dosya Gezgini'nde sürücü harfi olarak belirir; dosyaları açar, kopyalarsınız.
 
 > **Önce salt okunur.** Diskler her zaman salt okunur bağlanır; program kendiliğinden diske hiçbir şey yazmaz. Bir diske yazmak
@@ -267,12 +269,10 @@ neden kurulmadı) yukarıda anlatıldığı gibi, sürüm ve sonuç başına bir
 **İletişim.** Sorular ve istekler: [GitHub Issues](https://github.com/ErsinZorba/Hashido/issues). Bu açıklamadaki
 değişiklikler depo geçmişinde görünür.
 
-## Kod imzalama politikası
-Ücretsiz kod imzası [SignPath.io](https://about.signpath.io/) tarafından, sertifika [SignPath Foundation](https://signpath.org/) tarafından sağlanır.
-**Durum:** SignPath Foundation başvurusu sürüyor; şimdiki sürümler henüz imzalı değil.
-
-- Commit yazanlar ve gözden geçirenler: [ErsinZorba](https://github.com/ErsinZorba)
-- Onaylayanlar: [ErsinZorba](https://github.com/ErsinZorba)
+## Kod imzalama
+Sürümler henüz kod imzalı değil; bu yüzden kurulumu çalıştırdığınızda Windows bir SmartScreen uyarısı ("Windows kişisel bilgisayarınızı korudu") gösterir.
+[SignPath Foundation](https://signpath.org/)'ın açık kaynak projelere yönelik ücretsiz kod imzalama programına başvurmak planlanıyor. O zamana
+dek indirdiğiniz dosyayı [Releases](https://github.com/ErsinZorba/Hashido/releases) sayfasında her sürümle yayımlanan SHA-256 özetiyle karşılaştırabilirsiniz.
 
 ## Kaynaktan derleme
 ```

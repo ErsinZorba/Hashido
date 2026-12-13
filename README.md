@@ -2,9 +2,11 @@
 
 **Read & write APFS drives on Windows** · formerly *APFS for Windows*
 
+<p align="left"><a href="https://github.com/ErsinZorba/Hashido/releases/latest"><b>Download for Windows</b></a> · <a href="https://hashido.zorba.dev">Website</a><br><a href="https://github.com/ErsinZorba/Hashido/releases/latest"><img src="https://img.shields.io/github/v/release/ErsinZorba/Hashido?label=release" alt="Latest release"></a> <a href="https://github.com/ErsinZorba/Hashido/releases"><img src="https://img.shields.io/github/downloads/ErsinZorba/Hashido/total" alt="Total downloads"></a> <a href="LICENSE"><img src="https://img.shields.io/github/license/ErsinZorba/Hashido" alt="License"></a></p>
+
 **English** | [Türkçe](README.tr.md)
 
-A lightweight, open-source tool that lets you open Mac-formatted **APFS** disks on Windows 11 like any other drive.
+A lightweight, open-source tool that lets you open Mac-formatted **APFS** disks on Windows 10 and 11 like any other drive.
 Plug the disk in and within a few seconds it shows up in File Explorer with a drive letter; open and copy your files.
 
 > **Read-only first.** Disks are always mounted read-only; the program never writes to a disk on its own. If you want to write to
@@ -276,12 +278,10 @@ is sent as a report as described above, once per version and outcome.
 **Contact.** Questions and requests: [GitHub Issues](https://github.com/ErsinZorba/Hashido/issues). Changes to this
 statement are visible in the repository history.
 
-## Code signing policy
-Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
-**Status:** the application to SignPath Foundation is pending; current releases are not signed yet.
-
-- Committers and reviewers: [ErsinZorba](https://github.com/ErsinZorba)
-- Approvers: [ErsinZorba](https://github.com/ErsinZorba)
+## Code signing
+Releases are not code-signed yet, so Windows shows a SmartScreen warning ("Windows protected your PC") when you run the setup. An application to
+[SignPath Foundation](https://signpath.org/)'s free code signing program for open-source projects is planned. Until then you can check your
+download against the SHA-256 published with each release on the [Releases](https://github.com/ErsinZorba/Hashido/releases) page.
 
 ## Building from source
 ```

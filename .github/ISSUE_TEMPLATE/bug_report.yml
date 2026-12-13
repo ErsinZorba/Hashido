@@ -1,0 +1,66 @@
+name: Bug report
+description: Something went wrong, or a disk did not open.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report this. The answers below help to reproduce the problem.
+        If this is a security issue, please do not open a public issue: see the security policy instead.
+  - type: input
+    id: version
+    attributes:
+      label: Hashido version
+      description: Shown in Settings › About.
+      placeholder: "1.9.5"
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version and build
+      description: Press Win+R, type winver and press Enter.
+      placeholder: "Windows 11 24H2, build 26100"
+    validations:
+      required: true
+  - type: textarea
+    id: disk
+    attributes:
+      label: The disk
+      description: |
+        How it is connected (USB, SATA, NVMe), its size, whether the volume is encrypted, and which macOS version formatted it (if you know).
+      placeholder: |
+        USB 3 enclosure, 2 TB HDD, not encrypted, formatted on macOS 15
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Was the drive read-only or writable?
+      options:
+        - Read-only (the default)
+        - Writable (Allow writing was on)
+        - Not mounted / did not appear
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Plug in the disk
+        2. ...
+  - type: textarea
+    id: log
+    attributes:
+      label: Log excerpt
+      description: |
+        The service log is C:\ProgramData\Hashido\log.txt (Settings › About › Open log); the tray program's own log is %LOCALAPPDATA%\Hashido\log.txt.
+        Please paste only the lines around the problem and remove the names of your personal files and folders first.
+      render: text
