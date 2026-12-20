@@ -15,7 +15,7 @@ using WpfThemeMode = System.Windows.ThemeMode;
 namespace Apfs.Tray;
 
 /// <summary>Metnin, ikonun ya da düğmenin rengi ROLDEN (<see cref="Palette"/>; sabit renk yok).</summary>
-internal enum Role { Ink, InkSoft, Hair, Alert, Writable, Caution, Link, SponsorSoft, SponsorSoftPointerOver, SponsorSoftPressed, SponsorSoftBorder, SponsorHeart }
+internal enum Role { Ink, InkSoft, Hair, Alert, Writable, Caution, Link, Eject, SponsorSoft, SponsorSoftPointerOver, SponsorSoftPressed, SponsorSoftBorder, SponsorHeart }
 
 /// <summary>
 /// Görünüm (wpfPlan 2.1; prototip <c>Look</c>'un yaklaşımı): WPF'in .NET 10 Fluent teması (<see cref="Application.ThemeMode"/>).
@@ -66,6 +66,7 @@ internal static class Look
         Roles[Role.Writable].Color = C(p.WritableMark.ToArgb());
         Roles[Role.Caution].Color = C(p.Caution.ToArgb());
         Roles[Role.Link].Color = C(p.Link.ToArgb());
+        Roles[Role.Eject].Color = C(p.Eject.ToArgb());
         Roles[Role.SponsorSoft].Color = C(p.SponsorSoft.ToArgb());
         Roles[Role.SponsorSoftPointerOver].Color = C(p.SponsorSoftPointerOver.ToArgb());
         Roles[Role.SponsorSoftPressed].Color = C(p.SponsorSoftPressed.ToArgb());

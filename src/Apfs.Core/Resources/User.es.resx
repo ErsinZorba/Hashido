@@ -19,10 +19,10 @@
     <value>Ya existe un archivo o una carpeta con este nombre.</value>
   </data>
   <data name="Error.ChecksumMismatch" xml:space="preserve">
-    <value>Un bloque del disco no superó la suma de comprobación; esta parte puede estar dañada. No se escribió nada en el disco.</value>
+    <value>Un bloque del disco no superó la suma de comprobación; esta parte del disco puede estar dañada. No se escribió nada en el disco. Copie a otro lugar los archivos que aún pueda leer y compruebe el disco en un Mac con Utilidad de Discos → Primera ayuda.</value>
   </data>
   <data name="Error.Corrupt" xml:space="preserve">
-    <value>Una estructura del disco parece estar dañada. No se pudo leer esta parte; no se escribió nada en el disco.</value>
+    <value>Una estructura del disco parece estar dañada. No se pudo leer esta parte; no se escribió nada en el disco. Copie a otro lugar los archivos que aún pueda leer y compruebe el disco en un Mac con Utilidad de Discos → Primera ayuda.</value>
   </data>
   <data name="Error.DirectoryNotEmpty" xml:space="preserve">
     <value>La carpeta no está vacía.</value>
@@ -40,7 +40,7 @@
     <value>No se pudo leer el disco. Es posible que se haya quitado o que esté averiado.</value>
   </data>
   <data name="Error.NoValidCheckpoint" xml:space="preserve">
-    <value>Ninguno de los puntos de control del contenedor APFS está intacto. Es posible que el disco esté gravemente dañado. No se escribió nada en el disco.</value>
+    <value>Ninguno de los puntos de control del disco está intacto. Es posible que el disco esté gravemente dañado. No se escribió nada en el disco. Compruebe el disco en un Mac con Utilidad de Discos → Primera ayuda.</value>
   </data>
   <data name="Error.NotApfs" xml:space="preserve">
     <value>Este disco o archivo no tiene formato APFS.</value>

@@ -90,6 +90,12 @@
   <data name="Action.Sponsor" xml:space="preserve">
     <value>Sponsor ol</value>
   </data>
+  <data name="Action.StartService" xml:space="preserve">
+    <value>Hizmeti başlat</value>
+  </data>
+  <data name="Action.StartingService" xml:space="preserve">
+    <value>Başlatılıyor…</value>
+  </data>
   <data name="Action.Unlock" xml:space="preserve">
     <value>Kilidi aç</value>
   </data>
@@ -100,7 +106,7 @@
     <value>Açılamadı</value>
   </data>
   <data name="Card.HardwareEncrypted" xml:space="preserve">
-    <value>Bu Mac'in kendi çipiyle şifrelenmiş; Windows'ta açılamaz</value>
+    <value>Diski kullanan Mac'in çipiyle şifrelenmiş; Windows'ta açılamaz</value>
   </data>
   <data name="Card.Free" xml:space="preserve">
     <value>{0} boş</value>
@@ -124,7 +130,7 @@
     <value>yazılabilir (deneysel)</value>
   </data>
   <data name="Card.WriteRefused" xml:space="preserve">
-    <value>Yazmaya açılamadı: {0}</value>
+    <value>Yazmaya açılamadı: {0} Disk salt okunur açık kalır.</value>
   </data>
   <data name="Consent.Heading" xml:space="preserve">
     <value>{0} programını geliştirmemize yardım eder misiniz?</value>
@@ -180,22 +186,22 @@
     <value>Kopyalama sürüyor gibi görünüyor</value>
   </data>
   <data name="Eject.Detached" xml:space="preserve">
-    <value>Birimler ayrıldı.</value>
+    <value>Disk bırakıldı.</value>
   </data>
   <data name="Eject.Ejected" xml:space="preserve">
     <value>Disk güvenle çıkarıldı.</value>
   </data>
   <data name="Eject.Failed" xml:space="preserve">
-    <value>Disk çıkarılamadı.</value>
+    <value>Disk çıkarılamadı. Diski kullanan programları kapatıp yeniden deneyin.</value>
   </data>
   <data name="Eject.Remounting" xml:space="preserve">
     <value>{0} Disk yeniden bağlanıyor.</value>
   </data>
   <data name="Error.OperationFailed" xml:space="preserve">
-    <value>İşlem yapılamadı.</value>
+    <value>İşlem yapılamadı. Yeniden deneyin; sürerse Ayarlar'dan günlüğü açın.</value>
   </data>
   <data name="Error.ServiceUnreachable" xml:space="preserve">
-    <value>Hizmete ulaşılamadı.</value>
+    <value>Hizmete ulaşılamadı. Birkaç saniye sonra yeniden deneyin; sürerse bilgisayarı yeniden başlatın.</value>
   </data>
   <data name="Error.Unknown" xml:space="preserve">
     <value>Bilinmeyen hata.</value>
@@ -208,6 +214,9 @@
   </data>
   <data name="List.Connecting" xml:space="preserve">
     <value>Bağlanıyor…</value>
+  </data>
+  <data name="List.HfsPlus" xml:space="preserve">
+    <value>Bu Mac diski APFS değil (HFS+). {0} yalnız APFS diskleri açar.</value>
   </data>
   <data name="List.NoDiskBody" xml:space="preserve">
     <value>Mac diskinizi takın; birkaç saniye içinde burada görünür. Diskiniz önce salt okunur açılır; yazmak isterseniz "Yazmaya izin ver" düğmesiyle ayrıca izin verirsiniz.</value>
@@ -243,10 +252,10 @@
     <value>{0}: son değişikliklerin bir kısmı diske yazılamadı (disk çıkarılmış olabilir). Disk bir önceki kayıtlı hâliyle açılır. Ayrıntı: {1}</value>
   </data>
   <data name="Notice.ContainerOpenFailed" xml:space="preserve">
-    <value>{0}: APFS kapsayıcısı açılamadı. {1}</value>
+    <value>{0} açılamadı. {1}</value>
   </data>
   <data name="Notice.Detached" xml:space="preserve">
-    <value>{0} birimleri ayrıldı. Bu disk çıkarılabilir bir aygıt olarak görünmüyor; yeniden bağlamak için "Yeniden tara".</value>
+    <value>{0} bırakıldı; Hashido artık bu diski kullanmıyor. Yeniden bağlamak için "Yeniden tara".</value>
   </data>
   <data name="Notice.DiskMounted" xml:space="preserve">
     <value>{0}: {1} sürücüleri bağlandı (salt okunur).</value>
@@ -288,7 +297,7 @@
     <value>Parola bu bilgisayarda hatırlanamadı; bir dahaki sefere yine sorulacak.</value>
   </data>
   <data name="Password.Prompt" xml:space="preserve">
-    <value>Bu birim şifreli. Açmak için Mac'te kullandığınız parolayı girin.</value>
+    <value>Bu birim şifreli. Açmak için, diski Mac'te şifrelerken belirlediğiniz parolayı girin.</value>
   </data>
   <data name="Password.Reassurance" xml:space="preserve">
     <value>Disk yalnızca okunur; parola siz istemedikçe kaydedilmez.</value>
@@ -318,7 +327,7 @@
     <value>çıkarıldı</value>
   </data>
   <data name="Release.SafeToRemove" xml:space="preserve">
-    <value>güvenli kaldırma için ayrıldı; artık diski çıkarabilirsiniz</value>
+    <value>güvenli kaldırma için ayrıldı; kabloyu şimdi çekebilirsiniz</value>
   </data>
   <data name="Release.ServiceStopped" xml:space="preserve">
     <value>hizmet durdurulduğu için ayrıldı</value>
@@ -381,7 +390,7 @@
     <value>Bildirimleri tamamen kapat</value>
   </data>
   <data name="Settings.NotifyOffNote" xml:space="preserve">
-    <value>Uyarılar ve sizin başlattığınız işlerin sonucu da gösterilmez; yalnız güncelleme kurulurken Windows izin penceresinden hemen önceki haber kalır. Olanlar yine günlüğe yazılır.</value>
+    <value>Uyarılar ve sizin başlattığınız işlerin sonucu da gösterilmez; yalnız Windows kurulum için izin isteyecekse ondan hemen önceki haber kalır. Olanlar yine günlüğe yazılır.</value>
   </data>
   <data name="Settings.PasswordsHeading" xml:space="preserve">
     <value>Hatırlanan parolalar</value>
@@ -426,7 +435,7 @@
     <value>Güncellemeleri kendiliğinden kur</value>
   </data>
   <data name="Settings.UpdateAutoNote" xml:space="preserve">
-    <value>Güncellemeler arka planda, sormadan kurulur. Kullanılan diskler asla kesilmez.</value>
+    <value>Güncellemeler arka planda, izin penceresi açmadan kurulur. Kullanılan diskler hiç kesilmez.</value>
   </data>
   <data name="Settings.UpdateNotify" xml:space="preserve">
     <value>Yeni sürüm çıkınca haber ver</value>
@@ -477,7 +486,7 @@
     <value>Kilit açılamadı.</value>
   </data>
   <data name="Unlock.MountFailed" xml:space="preserve">
-    <value>Bağlanamadı.</value>
+    <value>Birim bağlanamadı. Diski çıkarıp yeniden takın.</value>
   </data>
   <data name="Unlock.Mounted" xml:space="preserve">
     <value>"{0}" {1} olarak bağlandı.</value>
@@ -497,6 +506,9 @@
   <data name="Update.ConfirmText" xml:space="preserve">
     <value>Takılı Mac diskleri önce güvenle çıkarılır. Windows kurulum için izin isteyecek.</value>
   </data>
+  <data name="Update.ConfirmTextService" xml:space="preserve">
+    <value>Takılı Mac diskleri önce güvenle çıkarılır. Kurulum bitince harici diski yeniden takın.</value>
+  </data>
   <data name="Update.Downloading" xml:space="preserve">
     <value>{0} sürümü indiriliyor… %{1}</value>
   </data>
@@ -513,7 +525,7 @@
     <value>{0} sürümü çıktı</value>
   </data>
   <data name="Update.Ready" xml:space="preserve">
-    <value>{0} {1} hazır. Buraya tıklayın, sonra Güncellemeyi yükle'yi seçin.</value>
+    <value>{0} {1} hazır. Buraya tıklayın, sonra "Güncellemeyi yükle" düğmesini seçin.</value>
   </data>
   <data name="Update.Updated" xml:space="preserve">
     <value>{0} {1} sürümüne güncellendi.</value>
@@ -525,7 +537,7 @@
     <value>macOS iç birimi ({0})</value>
   </data>
   <data name="Volume.HardwareEncrypted" xml:space="preserve">
-    <value>Bu birim, onu kullanan Mac'in kendi güvenlik çipiyle (T2 ya da Apple çipi) şifrelenmiş. Anahtarı diskte değil, o Mac'in içinde; bu yüzden birim Windows'ta açılamaz. Diskiniz hasarlı değil. Diskinize hiçbir şey yazılmadı.</value>
+    <value>Bu birim, onu kullanan Mac'in kendi güvenlik çipiyle (T2 ya da Apple çipi) şifrelenmiş. Anahtarı diskte değil, o Mac'in içinde; bu yüzden birim Windows'ta açılamaz. Diskiniz hasarlı değil. Diskinize hiçbir şey yazılmadı. Dosyalarınıza ulaşmak için diski o Mac'e takın.</value>
   </data>
   <data name="Write.AlreadyReadOnly" xml:space="preserve">
     <value>Bu bölüm zaten salt okunur.</value>
@@ -562,7 +574,7 @@ Yazma özelliği DENEYSELDİR. Önemli dosyalarınızın bir yedeği olsun.
 • İstediğiniz an "Salt okunura dön" diyebilirsiniz; yaptığınız değişiklikler kaydedilir.</value>
   </data>
   <data name="Write.EnableFailed" xml:space="preserve">
-    <value>Yazmaya açılamadı: {0}</value>
+    <value>Yazmaya açılamadı: {0} Disk salt okunur açık kalır; dosyalarınızı okuyup kopyalayabilirsiniz.</value>
   </data>
   <data name="Write.EnableFailedTitle" xml:space="preserve">
     <value>Yazmaya açılamadı</value>

@@ -90,6 +90,12 @@
   <data name="Action.Sponsor" xml:space="preserve">
     <value>Tornar-se patrocinador</value>
   </data>
+  <data name="Action.StartService" xml:space="preserve">
+    <value>Iniciar o serviço</value>
+  </data>
+  <data name="Action.StartingService" xml:space="preserve">
+    <value>Iniciando…</value>
+  </data>
   <data name="Action.Unlock" xml:space="preserve">
     <value>Desbloquear</value>
   </data>
@@ -100,7 +106,7 @@
     <value>Não foi possível abrir</value>
   </data>
   <data name="Card.HardwareEncrypted" xml:space="preserve">
-    <value>Criptografado pelo chip do próprio Mac · não pode ser aberto no Windows</value>
+    <value>Criptografado pelo chip do Mac que usa o disco · não pode ser aberto no Windows</value>
   </data>
   <data name="Card.Free" xml:space="preserve">
     <value>{0} livres</value>
@@ -124,7 +130,7 @@
     <value>gravável (experimental)</value>
   </data>
   <data name="Card.WriteRefused" xml:space="preserve">
-    <value>Não foi possível ativar a gravação: {0}</value>
+    <value>Não foi possível ativar a gravação: {0} O disco continua aberto somente para leitura.</value>
   </data>
   <data name="Consent.Heading" xml:space="preserve">
     <value>Quer ajudar a melhorar o {0}?</value>
@@ -180,22 +186,22 @@
     <value>Parece que há uma cópia em andamento</value>
   </data>
   <data name="Eject.Detached" xml:space="preserve">
-    <value>Volumes desmontados.</value>
+    <value>Disco liberado.</value>
   </data>
   <data name="Eject.Ejected" xml:space="preserve">
     <value>O disco foi ejetado com segurança.</value>
   </data>
   <data name="Eject.Failed" xml:space="preserve">
-    <value>Não foi possível ejetar o disco.</value>
+    <value>Não foi possível ejetar o disco. Feche os programas que o estão usando e tente novamente.</value>
   </data>
   <data name="Eject.Remounting" xml:space="preserve">
     <value>{0} O disco está sendo montado novamente.</value>
   </data>
   <data name="Error.OperationFailed" xml:space="preserve">
-    <value>Não foi possível concluir a operação.</value>
+    <value>Não foi possível concluir a operação. Tente novamente; se continuar, abra o log em Configurações.</value>
   </data>
   <data name="Error.ServiceUnreachable" xml:space="preserve">
-    <value>Não foi possível acessar o serviço.</value>
+    <value>Não foi possível acessar o serviço. Tente novamente em alguns segundos; se continuar, reinicie o computador.</value>
   </data>
   <data name="Error.Unknown" xml:space="preserve">
     <value>Erro desconhecido.</value>
@@ -208,6 +214,9 @@
   </data>
   <data name="List.Connecting" xml:space="preserve">
     <value>Conectando…</value>
+  </data>
+  <data name="List.HfsPlus" xml:space="preserve">
+    <value>Este disco de Mac não é APFS (é HFS+). O {0} abre apenas discos APFS.</value>
   </data>
   <data name="List.NoDiskBody" xml:space="preserve">
     <value>Conecte seu disco do Mac; ele aparecerá aqui em alguns segundos. Seu disco é aberto primeiro como somente leitura; se quiser gravar nele, permita isso separadamente com o botão "Permitir gravação".</value>
@@ -243,10 +252,10 @@
     <value>{0}: algumas das alterações mais recentes não puderam ser gravadas no disco (ele pode ter sido removido). O disco será aberto no estado salvo anteriormente. Detalhes: {1}</value>
   </data>
   <data name="Notice.ContainerOpenFailed" xml:space="preserve">
-    <value>{0}: não foi possível abrir o contêiner APFS. {1}</value>
+    <value>Não foi possível abrir {0}. {1}</value>
   </data>
   <data name="Notice.Detached" xml:space="preserve">
-    <value>Os volumes de {0} foram desmontados. Este disco não aparece como um dispositivo removível; para montá-lo novamente, use "Procurar novamente".</value>
+    <value>O {0} foi liberado; o Hashido não usa mais este disco. Para montá-lo novamente, use "Procurar novamente".</value>
   </data>
   <data name="Notice.DiskMounted" xml:space="preserve">
     <value>{0}: as unidades {1} foram montadas (somente leitura).</value>
@@ -288,10 +297,10 @@
     <value>Não foi possível lembrar a senha neste computador; ela será pedida novamente na próxima vez.</value>
   </data>
   <data name="Password.Prompt" xml:space="preserve">
-    <value>Este volume está criptografado. Para abri-lo, digite a senha que você usa no Mac.</value>
+    <value>Este volume está criptografado. Para abri-lo, digite a senha que você definiu ao criptografar o disco no Mac.</value>
   </data>
   <data name="Password.Reassurance" xml:space="preserve">
-    <value>O disco é apenas lido; a senha só é salva se você pedir.</value>
+    <value>O disco é aberto somente para leitura; a senha só é salva se você pedir.</value>
   </data>
   <data name="Password.Remember" xml:space="preserve">
     <value>Lembrar neste computador</value>
@@ -318,7 +327,7 @@
     <value>foi removido</value>
   </data>
   <data name="Release.SafeToRemove" xml:space="preserve">
-    <value>foi desmontado para remoção segura; você já pode remover o disco</value>
+    <value>foi desmontado para remoção segura; você já pode desconectar o cabo</value>
   </data>
   <data name="Release.ServiceStopped" xml:space="preserve">
     <value>foi desmontado porque o serviço parou</value>
@@ -426,7 +435,7 @@
     <value>Instalar atualizações automaticamente</value>
   </data>
   <data name="Settings.UpdateAutoNote" xml:space="preserve">
-    <value>As atualizações são instaladas em segundo plano, sem perguntar. Discos em uso nunca são interrompidos.</value>
+    <value>As atualizações são instaladas em segundo plano, sem abrir uma janela de permissão. Discos em uso nunca são interrompidos.</value>
   </data>
   <data name="Settings.UpdateNotify" xml:space="preserve">
     <value>Avisar quando uma nova versão for lançada</value>
@@ -477,7 +486,7 @@
     <value>Não foi possível desbloquear.</value>
   </data>
   <data name="Unlock.MountFailed" xml:space="preserve">
-    <value>Não foi possível montar.</value>
+    <value>Não foi possível montar o volume. Ejete o disco e conecte-o novamente.</value>
   </data>
   <data name="Unlock.Mounted" xml:space="preserve">
     <value>"{0}" foi montado como unidade {1}.</value>
@@ -496,6 +505,9 @@
   </data>
   <data name="Update.ConfirmText" xml:space="preserve">
     <value>Os discos do Mac conectados são ejetados com segurança primeiro. O Windows pedirá permissão para instalar.</value>
+  </data>
+  <data name="Update.ConfirmTextService" xml:space="preserve">
+    <value>Os discos Mac conectados são ejetados com segurança primeiro. Quando a instalação terminar, conecte o disco externo novamente.</value>
   </data>
   <data name="Update.Downloading" xml:space="preserve">
     <value>Baixando a versão {0}… {1}%</value>
@@ -525,7 +537,7 @@
     <value>Volume interno do macOS ({0})</value>
   </data>
   <data name="Volume.HardwareEncrypted" xml:space="preserve">
-    <value>Este volume é criptografado pelo chip de segurança do próprio Mac (T2 ou chip da Apple). A chave não está no disco, e sim dentro desse Mac; por isso o volume não pode ser aberto no Windows. Seu disco não está danificado. Nada foi gravado no seu disco.</value>
+    <value>Este volume é criptografado pelo chip de segurança do próprio Mac (T2 ou chip da Apple). A chave não está no disco, e sim dentro desse Mac; por isso o volume não pode ser aberto no Windows. Seu disco não está danificado. Nada foi gravado no seu disco. Para acessar seus arquivos, conecte o disco a esse Mac.</value>
   </data>
   <data name="Write.AlreadyReadOnly" xml:space="preserve">
     <value>Esta partição já está como somente leitura.</value>
@@ -562,7 +574,7 @@ A gravação é EXPERIMENTAL. Verifique se você tem um backup dos seus arquivos
 • Você pode escolher "Voltar a somente leitura" a qualquer momento; suas alterações são salvas.</value>
   </data>
   <data name="Write.EnableFailed" xml:space="preserve">
-    <value>Não foi possível ativar a gravação: {0}</value>
+    <value>Não foi possível ativar a gravação: {0} O disco continua aberto somente para leitura; você ainda pode ler e copiar seus arquivos.</value>
   </data>
   <data name="Write.EnableFailedTitle" xml:space="preserve">
     <value>Não foi possível ativar a gravação</value>

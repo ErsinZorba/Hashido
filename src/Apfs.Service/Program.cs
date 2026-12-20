@@ -103,7 +103,7 @@ internal sealed class ApfsService(IReadOnlyList<string>? images, ReportRecorder 
     {
         ServiceLog.Write(images is null ? WinText.T("Svc.Started") : WinText.T("Svc.StartedDev", images.Count));
         _manager = new MountManager(images, reports);
-        TakeKeyHandover(_manager); // taramadan ve SCM'ye "çalışıyor" demeden önce (setup'ın net start'ı bunu bekler)
+        TakeKeyHandover(_manager); // taramadan ve SCM'ye "çalışıyor" demeden önce; sessiz kurulumun setup'ı "devri okudum" işaretini bekler (1.9.6)
         _manager.ScanRequested += () => ScheduleScan(TimeSpan.FromSeconds(1));
         _updater = CreateUpdater(_manager);
         _pipe = new PipeServer(_manager, reports, _updater);
@@ -152,23 +152,62 @@ internal sealed class ApfsService(IReadOnlyList<string>? images, ReportRecorder 
     /// Güncellemeden hemen sonra (1.9.5): geçerli kurulum izi varsa önceki hizmetin bellekte devrettiği anahtarlar alınır (<see cref="KeyHandover"/>;
     /// iz burada yalnız OKUNUR, silmesi <see cref="RestartTrays"/>'te). İz yoksa (olağan açılış) devir okunmaz. Kurulu hizmette nesnenin sahibi
     /// SYSTEM olmalı; geliştirme kipinde (testler) bu kullanıcı ve <c>Local\</c> ad.
+    /// 1.9.6: iz varken devir boş kalırsa nedeni teknik günlükte; okuma HER çıkış yolunda bitince "devri okudum" işareti yazılır
+    /// (<see cref="SignalHandoverDone"/>; tepsileri açan iş izi silmeden önce, çünkü bu metot OnStart'ta ondan önce biter): sessiz kurulumun
+    /// setup'ı (nesnenin tek tutucusu) onu bekleyip öyle çıkar.
     /// </summary>
     private void TakeKeyHandover(MountManager manager)
     {
+        bool dev = ServiceLog.EchoToConsole;
+        string pipe = Apfs.Windows.Ipc.PipeProtocol.PipeName;
+        string? raw = null;
         try
         {
-            bool dev = ServiceLog.EchoToConsole;
             using var me = System.Security.Principal.WindowsIdentity.GetCurrent();
             if (!dev && (images is not null || !me.IsSystem)) return;
-            string pipe = Apfs.Windows.Ipc.PipeProtocol.PipeName;
-            string? raw = dev ? ReadDevPending(pipe) : PeekPending();
-            if (ServiceUpdatePolicy.Parse(raw, ServiceUpdateHost.WallClock()) is not { } p) return;
+            raw = dev ? ReadDevPending(pipe) : PeekPending();
+            if (raw is null) return; // olağan açılış
+            if (ServiceUpdatePolicy.Parse(raw, ServiceUpdateHost.WallClock()) is not { } p)
+            {
+                ServiceLog.Write(WinText.T("Svc.KeyHandoverEmpty", "trace-stale-or-invalid"));
+                return;
+            }
             var owner = dev ? me.User! : new System.Security.Principal.SecurityIdentifier(System.Security.Principal.WellKnownSidType.LocalSystemSid, null);
-            manager.AcceptHandover(KeyHandover.Take(KeyHandover.NameFor(p.AtUtc, dev ? pipe : null), owner));
+            var keys = KeyHandover.Take(KeyHandover.NameFor(p.AtUtc, dev ? pipe : null), owner, out string? why);
+            if (keys.Count == 0) ServiceLog.Write(WinText.T("Svc.KeyHandoverEmpty", why ?? "-"));
+            manager.AcceptHandover(keys);
         }
         catch (Exception e) // en iyi çaba: devir olmazsa parola sorulur
         {
             ServiceLog.Write(WinText.T("Svc.KeyHandoverFailed", e.GetType().Name));
+        }
+        finally
+        {
+            SignalHandoverDone(dev, pipe, raw);
+        }
+    }
+
+    /// <summary>
+    /// "Devri okudum" işareti: izin <c>at=</c> alanının ham dizesi HKLM'ye (<see cref="ServiceUpdatePolicy.HandoverDoneValueName"/>; yalnız
+    /// SYSTEM ve Yöneticiler yazar) ya da geliştirme kipinde iz dosyasının yanına. Alan bulunamazsa yazılmaz (setup da bulamaz, beklemez).
+    /// </summary>
+    private static void SignalHandoverDone(bool dev, string pipe, string? raw)
+    {
+        if (ServiceUpdatePolicy.RawAt(raw) is not { } at) return;
+        try
+        {
+            if (dev)
+            {
+                File.WriteAllText(ServiceUpdatePolicy.DevHandoverDonePath(pipe), at);
+                return;
+            }
+            using var hklm = Microsoft.Win32.RegistryKey.OpenBaseKey(Microsoft.Win32.RegistryHive.LocalMachine, Microsoft.Win32.RegistryView.Registry64);
+            using var key = hklm.CreateSubKey(TrayRestart.KeyPath, writable: true);
+            key.SetValue(ServiceUpdatePolicy.HandoverDoneValueName, at, Microsoft.Win32.RegistryValueKind.String);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            ServiceLog.Write(WinText.T("Update.StateWriteFailed", e.Message));
         }
     }
 

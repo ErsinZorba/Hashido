@@ -36,6 +36,18 @@ public sealed record VolumeStatus(int Index, string Name, string State, string? 
 /// bölüm başına neden <see cref="VolumeStatus.WriteBlockReason"/>'da).</param>
 public sealed record DiskStatus(string Id, string Device, string Description, List<VolumeStatus> Volumes, bool Writable = false, string? WriteBlockReason = null);
 
+/// <summary>
+/// APFS'siz, ama Mac'in eski biçimiyle (HFS+) biçimlendirilmiş takılı disk (1.9.6): tepside yalnız bilgi satırı (Hashido onu
+/// açmaz). <see cref="StatusResponse.Disks"/>'e GİRMEZ: tepside <c>Disks</c> "takılı Mac diski var" demek (güncelleme, çıkarma, menü).
+/// </summary>
+/// <param name="Description">Disk başlığı (<see cref="DiskStatus.Description"/> gibi).</param>
+/// <param name="Size">Bayt.</param>
+/// <param name="Kind">Biçim: bugün yalnız <see cref="HfsPlus"/>.</param>
+public sealed record OtherDiskStatus(string Id, string Description, long Size, string Kind)
+{
+    public const string HfsPlus = "hfs+";
+}
+
 /// <summary>Kullanıcıya gösterilecek bildirim. Parola veya dosya içeriği asla içermez.</summary>
 /// <param name="Requested">Kullanıcının istediği işin sonucu (Güvenle çıkar, yazmaya aç/kapat; 1.8.0): tepsi "yalnız önemli
 /// bildirimler"de de gösterir. Eski hizmette yok → false.</param>
@@ -48,8 +60,9 @@ public sealed record Notice(long Id, string Level, string Text, DateTime Time, b
 /// 1'den başlar; değiştiğini gören tepsi bildirim imlecini sıfırlar (yoksa yeni hizmetin ilk "bağlandı" balonları kayboluyordu).
 /// Eski hizmette null.</param>
 /// <param name="Update">Hizmetin sessiz güncelleme durumu (1.9.5, surum195Plan P3.2); eski hizmette null (tepsi kendi UAC'li yolunu kullanır).</param>
+/// <param name="Others">APFS'siz HFS+ diskler (1.9.6); eski hizmette null (= boş), eski tepsi görmez.</param>
 public sealed record StatusResponse(List<DiskStatus> Disks, List<Notice> Notices, long LastNoticeId, string? Instance = null,
-    ServiceUpdateStatus? Update = null);
+    ServiceUpdateStatus? Update = null, List<OtherDiskStatus>? Others = null);
 
 /// <summary>
 /// Hizmetin sessiz güncellemesi (1.9.5, P3.2/P3.3): hizmet yeni sürümü KENDİSİ denetler, indirir, imzasıyla doğrular ve SYSTEM olarak
@@ -143,6 +156,9 @@ public static class PipeProtocol
 
     /// <summary>"status" yanıtındaki metinlerin en çok uzunluğu (karakter; 1.9.1): birim adı, birim iletisi, disk başlığı.</summary>
     public const int MaxVolumeNameChars = 255, MaxVolumeMessageChars = 1024, MaxDiskDescriptionChars = 256;
+
+    /// <summary>Yanıttaki HFS+ disk satırlarının en çok sayısı (1.9.6; hizmet 64 fiziksel diske bakar).</summary>
+    public const int MaxOtherDisks = 64;
 
     /// <summary>Birim adı yanıtta: denetim/yön karakterleri gösterilmez (<see cref="Apfs.Util.TextSafety.ForDisplay"/>), en çok
     /// <see cref="MaxVolumeNameChars"/> karakter (vekil çifti bölünmez).</summary>
@@ -351,6 +367,7 @@ public static class PipeProtocol
             Disks = s.Disks.OfType<DiskStatus>().Select(d => d.Volumes is null || d.Volumes.Contains(null!)
                 ? d with { Volumes = d.Volumes?.OfType<VolumeStatus>().ToList() ?? [] } : d).ToList(),
             Notices = s.Notices?.OfType<Notice>().ToList() ?? [],
+            Others = s.Others?.OfType<OtherDiskStatus>().Where(o => o.Id is not null && o.Description is not null).ToList() ?? [],
         };
     }
 

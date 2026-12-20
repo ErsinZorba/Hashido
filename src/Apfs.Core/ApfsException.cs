@@ -39,6 +39,12 @@ public sealed class ApfsException : Exception
     /// </summary>
     public string? DetailKey { get; }
 
+    /// <summary>
+    /// Hata Windows'tan geldiyse yerel hata numarası (Win32, ör. 1167 = aygıt bağlı değil; 1.9.6): ham disk G/Ç'si doldurur.
+    /// Rapora <c>code</c> olarak "Win&lt;numara&gt;" gider (iletisi değil); yoksa null.
+    /// </summary>
+    public int? NativeError { get; init; }
+
     public ApfsException(ApfsErrorCode code, string? detail = null, Exception? inner = null)
         : base(Describe(code, detail), inner)
     {

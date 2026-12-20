@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
 using Apfs.Container;
 using Apfs.Crypto;
@@ -33,6 +34,12 @@ internal sealed class MountManager : IDisposable
     private readonly RecentKeys _recentQueued = new();  // AddNotice queueKey → kuyruk seyreltmesi
     private readonly IReadOnlyList<string>? _imageSources;
     private readonly HashSet<string> _released = new(StringComparer.OrdinalIgnoreCase); // güvenli kaldırma sonrası yeniden bağlanmasın
+    /// <summary>
+    /// APFS'siz ama HFS+ (Mac'in eski biçimi) olan takılı diskler (1.9.6; <see cref="_gate"/> altında): yalnız tepside bilgi satırı
+    /// (durum yanıtının <see cref="StatusResponse.Others"/> listesi, <c>Disks</c>'e GİRMEZ). Her taramada yeniden kurulur; aygıt açık
+    /// tutulmaz. Rapor olayı ve bildirim yok (K6).
+    /// </summary>
+    private Dictionary<string, OtherDisk> _others = new(StringComparer.OrdinalIgnoreCase);
     private long _noticeId;
     /// <summary>Bu hizmet çalışmasının kimliği ("status" yanıtında): tepsi hizmetin yeniden başladığını buradan anlar.</summary>
     private readonly string _instance = Guid.NewGuid().ToString("N");
@@ -99,11 +106,18 @@ internal sealed class MountManager : IDisposable
         public string Fingerprint { get; set; } = "";
         /// <summary>Takıldığındaki boyut (aygıt bırakıldıktan sonra da başlık yazılabilsin).</summary>
         private readonly long _length = device.Length;
+        public long Length => _length;
+        /// <summary>Aygıtın anlamlı adı (<see cref="DiskName.Meaningful"/>; 1.9.6): izlenmeye başlarken BİR kez okunur (ara sıra
+        /// okunamayan ad başlığı iki metin arasında gezdirmesin); yoksa null.</summary>
+        public string? Model { get; init; }
+        /// <summary>Takılı başka bir diskle aynı ad + boyut: ikisi de numaralı başlığa döner (<see cref="RefreshNameClashes"/>).</summary>
+        public volatile bool NameClash;
         /// <summary>
-        /// Disk başlığı ("Disk 2 (1,81 TB)"; tepsi, menü, bildirimler, yanıtlar). Kullanıldığı ANDA üretilir (1.8.2): o anki
-        /// arayüz dili ve sayı biçimiyle — istek sürerken isteyeninki, kendiliğinden işte varsayılan (<see cref="ServiceLanguage"/>).
+        /// Disk başlığı ("KIOXIA EXCERIA PLUS G2 (931 GB)" ya da "Disk 2 (1,81 TB)"; tepsi, menü, bildirimler, yanıtlar). Kullanıldığı ANDA
+        /// üretilir (1.8.2): o anki arayüz dili ve sayı biçimiyle — istek sürerken isteyeninki, kendiliğinden işte varsayılan
+        /// (<see cref="ServiceLanguage"/>). Raporlara GİRMEZ.
         /// </summary>
-        public string Description => DescribeDisk(Key, _length);
+        public string Description => DescribeDisk(Key, _length, NameClash ? null : Model);
         /// <summary>APFS bölüm sırası → salt okunur açılmış kapsayıcı (yazmaya açık bölümde yok; onu oturum tutar).</summary>
         public Dictionary<int, ApfsContainer> Containers { get; } = [];
         public List<TrackedVolume> Volumes { get; } = [];
@@ -268,6 +282,7 @@ internal sealed class MountManager : IDisposable
 
     private void RescanCore()
     {
+        var others = new Dictionary<string, OtherDisk>(StringComparer.OrdinalIgnoreCase);
         foreach (var (key, open) in EnumerateSources())
         {
             lock (_gate)
@@ -280,9 +295,11 @@ internal sealed class MountManager : IDisposable
             {
                 device = open();
                 if (device is null) { ForgetUnreadable(key); continue; }
-                if (PartitionLocator.FindApfsPartitions(device).Count == 0)
+                var survey = PartitionLocator.Survey(device);
+                if (survey.Apfs.Count == 0)
                 {
                     ForgetUnreadable(key);
+                    if (survey.HfsPlus) others[key] = new OtherDisk(key, device.Length, ModelOf(device), OtherDiskStatus.HfsPlus);
                     device.Dispose();
                     continue;
                 }
@@ -303,8 +320,56 @@ internal sealed class MountManager : IDisposable
                 device?.Dispose();
             }
         }
+        PublishOthers(others);
         CheckForRemovedDisks();
     }
+
+    /// <summary>APFS'siz HFS+ disk (1.9.6): durum yanıtında yalnız bilgi satırı. <see cref="NameClash"/> <see cref="_gate"/> altında yazılır.</summary>
+    private sealed record OtherDisk(string Key, long Length, string? Model, string Kind)
+    {
+        public bool NameClash { get; set; }
+        public string Description => DescribeDisk(Key, Length, NameClash ? null : Model);
+    }
+
+    /// <summary>
+    /// Bu taramada bulunan HFS+ diskleri yayımlar: yenisi teknik günlüğe BİR kez yazılır (takılı kaldıkça yeniden değil), artık
+    /// bulunmayan listeden düşer.
+    /// </summary>
+    private void PublishOthers(Dictionary<string, OtherDisk> found)
+    {
+        List<OtherDisk> added;
+        lock (_gate)
+        {
+            if (_disposed) return;
+            // Aynı disk (aynı anahtar, boyut ve ad) günlüğe yazılmış kaydıyla kalır; yerine başka disk takılmışsa yeni sayılır
+            foreach (var (key, old) in _others)
+                if (found.TryGetValue(key, out var now) && now.Length == old.Length && now.Model == old.Model) found[key] = old;
+            added = [.. found.Values.Where(o => !_others.TryGetValue(o.Key, out var old) || !ReferenceEquals(old, o))];
+            _others = found;
+            RefreshNameClashes();
+        }
+        foreach (var o in added) ServiceLog.Write(WinText.T("Svc.HfsPlusDisk", o.Key));
+    }
+
+    /// <summary>Aygıtın anlamlı adı; geliştirme modunda görüntülerin adı <c>APFS_DEV_DISK_MODEL</c>'den (hepsine aynı).</summary>
+    private string? ModelOf(IBlockDevice device) => DiskName.Meaningful(device is RawDiskDevice raw ? raw.Model
+        : _imageSources is not null ? Environment.GetEnvironmentVariable("APFS_DEV_DISK_MODEL") : null);
+
+    /// <summary>
+    /// Takılı iki diskin başlığı aynı olmasın: aynı ad + boyutlu diskler (APFS ya da HFS+) numaralı başlığa döner.
+    /// <see cref="_gate"/> altında; disk listesi her değiştiğinde.
+    /// </summary>
+    private void RefreshNameClashes()
+    {
+        var counts = _disks.Values.Select(d => (d.Model, d.Length)).Concat(_others.Values.Select(o => (o.Model, o.Length)))
+            .Where(k => k.Model is not null).GroupBy(k => k).ToDictionary(g => g.Key, g => g.Count());
+        foreach (var d in _disks.Values) d.NameClash = d.Model is not null && counts[(d.Model, d.Length)] > 1;
+        foreach (var o in _others.Values) o.NameClash = o.Model is not null && counts[(o.Model, o.Length)] > 1;
+    }
+
+    /// <summary>Henüz listeye girmemiş disk, takılı birinin adını ve boyutunu taşıyor mu (<see cref="_gate"/> altında).</summary>
+    private bool ClashesWithTracked(string? model, long length) => model is not null
+        && (_disks.Values.Any(d => d.Model == model && d.Length == length) || _others.Values.Any(o => o.Model == model && o.Length == length));
 
     /// <summary>
     /// Takılan diskin aygıtı birkaç saniye hazır olmayabilir (ARM sanal makinesinde her takışta "Var olmayan bir aygıt", disk
@@ -394,7 +459,8 @@ internal sealed class MountManager : IDisposable
     /// çağıran bırakır).</returns>
     private bool AttachDisk(string key, IBlockDevice device)
     {
-        var disk = new TrackedDisk(key, device) { Fingerprint = PartitionLocator.Fingerprint(device) };
+        var disk = new TrackedDisk(key, device) { Fingerprint = PartitionLocator.Fingerprint(device), Model = ModelOf(device) };
+        lock (_gate) disk.NameClash = ClashesWithTracked(disk.Model, disk.Length); // bağlanırken çıkan bildirimler için
         int count = PartitionLocator.FindApfsPartitions(device).Count;
         disk.Facts = new DiskFacts(device is RawDiskDevice r ? ReportEvents.BusToken(r.QueryBusType() ?? -1) : "image", device.SectorSize,
             PartitionLocator.LooksLikeContainer(device, 0) ? "none" : "gpt", count);
@@ -421,6 +487,7 @@ internal sealed class MountManager : IDisposable
             if (!stopping)
             {
                 _disks[key] = disk;
+                RefreshNameClashes();
                 mounted = [.. disk.Volumes.Where(v => v.State == VolumeStatus.Mounted && v.Mount is not null)
                     .OrderBy(v => v.ContainerIndex).ThenBy(v => v.Index)];
             }
@@ -894,6 +961,23 @@ internal sealed class MountManager : IDisposable
     }
 
     /// <summary>
+    /// Yalnız geliştirme modu (testler): kaydederek kapatmanın başarısız olması (ör. disk bu sırada çekildi). <c>APFS_DEV_CLOSE_FAIL</c>:
+    /// "1" anahtarsız G/Ç hatası (1.6.5'ten beri), "key" kaynak anahtarlı hata, "win32" Windows hata numaralı hata (1.9.6).
+    /// </summary>
+    private void DevCloseFail()
+    {
+        if (_imageSources is null) return;
+        switch (Environment.GetEnvironmentVariable("APFS_DEV_CLOSE_FAIL"))
+        {
+            case "1": throw new ApfsException(ApfsErrorCode.IoError, "APFS_DEV_CLOSE_FAIL");
+            case "key": throw new ApfsException(ApfsErrorCode.IoError, WinText.T("Raw.WriteTimedOut", "APFS_DEV_CLOSE_FAIL", 30));
+            case "win32":
+                const int errorDeviceNotConnected = 1167;
+                throw new ApfsException(ApfsErrorCode.IoError, "APFS_DEV_CLOSE_FAIL") { NativeError = errorDeviceNotConnected };
+        }
+    }
+
+    /// <summary>
     /// Yalnız geliştirme modu (testler, <c>--image</c>): ortam değişkeninde ms verilmişse günlüğe değişkenin adını yazıp o kadar bekler
     /// (test o satırı görünce yarışan isteği gönderir).
     /// </summary>
@@ -982,12 +1066,14 @@ internal sealed class MountManager : IDisposable
             target = dev.Find(0);
 
         // Yalnız denetlenen disk nesnesi (ikinci bakış sırasında çekilip yeniden takılan diskin yerine geçen yeni nesne değil)
-        if (!ReleaseDisk(diskKey, "", rememberReleased: true, notify: false, closeKind: "eject", expected: disk))
+        var saveFailed = new StrongBox<bool>();
+        if (!ReleaseDisk(diskKey, "", rememberReleased: true, notify: false, closeKind: "eject", expected: disk, saveFailed: saveFailed))
             return new UnlockResponse(false, WinText.U("Disk.Gone"));
         if (target is not { Removable: true })
         {
             _reports?.Record(() => Event("eject", "detached", disk, null));
-            AddNotice("bilgi", WinText.U("Notice.Detached", disk.Description), requested: true);
+            // Kayıt düştüyse yalnız "kaydedilemedi" uyarısı kalır: yanında "bırakıldı" iki ayrı sonuç gibi okunuyordu
+            if (!saveFailed.Value) AddNotice("bilgi", WinText.U("Notice.Detached", disk.Description), requested: true);
             return new UnlockResponse(true, WinText.U("Eject.Detached"));
         }
         // Windows aygıtta başkasının açık tanıtıcısı varken reddeder (ölçüldü: aynı diskte Windows'un bağladığı başka bölümde açık
@@ -1005,6 +1091,7 @@ internal sealed class MountManager : IDisposable
                 Thread.Sleep(EjectRetryMs);
             }
             result = _ejector.Eject(target);
+            if (result.AlreadyRemoved) ServiceLog.Write(WinText.T("Svc.EjectAlreadyRemoved", diskKey));
             if (result.Ok) break;
             ServiceLog.Write(WinText.T("Svc.EjectRefused", diskKey, result.Error));
         }
@@ -1438,6 +1525,7 @@ internal sealed class MountManager : IDisposable
             var stats = volumes.Select(v => v.WritableMount?.FileSystem.Stats).OfType<WriteStats>()
                 .Aggregate(new WriteCounters(0, 0, 0), (a, b) => new WriteCounters(a.Commits + b.Commits, a.Bytes + b.Bytes, a.Operations + b.Operations));
             bool closeFailed = false;
+            string? failCode = null, failDetail = null;
             // Terk etmede önce BÜTÜN sürücüler durur (commit zamanlayıcısı ve Flush artık yazmaz), sonra ayrılır: tek tek
             // yapılınca ayrılmayı bekleyen kardeş sürücünün zamanlayıcısı arada oturumu commit edebilirdi
             if (abandon)
@@ -1471,17 +1559,24 @@ internal sealed class MountManager : IDisposable
             }
             else
             {
+                // Teknik günlük için kapanışın hangi adımda düştüğü (1.9.6): oturum zaten arızalıydı / bekleyen değişiklikler
+                // kaydediliyordu / yalnız son kaydın doğrulanması ve blok 0 kalmıştı
+                string step;
+                lock (write.Session.SyncRoot)
+                    step = write.Session.IsFaulted ? "faulted" : write.Session.HasUncommittedChanges ? "commit" : "final";
                 try
                 {
-                    // Yalnız geliştirme modu (testler): kaydederek kapatmanın başarısız olması (ör. disk bu sırada çekildi)
-                    if (_imageSources is not null && Environment.GetEnvironmentVariable("APFS_DEV_CLOSE_FAIL") == "1")
-                        throw new ApfsException(ApfsErrorCode.IoError, "APFS_DEV_CLOSE_FAIL");
+                    DevCloseFail();
                     write.Session.Close();
                     ServiceLog.Write(WinText.T("Svc.WriteSessionClosed", disk.Key, container, write.Session.CommittedXid));
                 }
                 catch (Exception e)
                 {
                     closeFailed = true;
+                    (failCode, failDetail) = ReportEvents.Failure(e, write.Session.FaultCause);
+                    var cause = write.Session.FaultCause ?? e;
+                    ServiceLog.Write(WinText.T("Svc.WriteSessionCloseFailed", disk.Key, container, closeKind, step,
+                        e.GetType().Name, e.Message, cause == e ? (e.InnerException?.Message ?? "-") : $"{cause.GetType().Name}: {cause.Message}"));
                     // Kayıt uyku kapısına takıldı (uyku tam kaydederken geldi; 1.9.1, inceleme): uyku kararının bildirimi (çağıran verir)
                     if (write.Gate?.Frozen == true) sleep = SleepNotSaved;
                     else AddNotice("hata", WinText.U("Notice.CloseWriteFailed", disk.Description, e.Message));
@@ -1493,8 +1588,11 @@ internal sealed class MountManager : IDisposable
                     write.Session.Dispose();
                 }
             }
+            // Kaydederek kapatma düşerse kapanışı kimin istediği kalır (read-only, eject…; 1.9.6: önceden "failed"e eziliyordu),
+            // sonuç "fail", kod ve kaynak anahtarı hatadan
             _reports?.Record(() => Event("write-session", closeFailed ? "fail" : abandon ? "abandoned" : "ok", disk, container)
-                .WithWrite(closeFailed ? "failed" : closeKind, stats)
+                .WithWrite(closeKind, stats)
+                .WithCode(failCode).WithDetail(failDetail)
                 .WithDuration(write.Age.Elapsed));
             // Yalnız geliştirme modu (testler): Close ile kimlik tazeleme arasındaki pencereyi genişletir
             if (_imageSources is not null && int.TryParse(Environment.GetEnvironmentVariable("APFS_DEV_CLOSE_DELAY_MS"), out int delay))
@@ -1744,7 +1842,7 @@ internal sealed class MountManager : IDisposable
     /// <param name="closeKind">Yazma oturumu varsa raporda kapanış biçimi (bkz. <see cref="CloseWrite"/>).</param>
     /// <returns>true: disk bu çağrıyla bırakıldı; false: listede yoktu ya da <paramref name="expected"/> değildi.</returns>
     private bool ReleaseDisk(string key, string reason, bool rememberReleased, bool notify = true, bool abandonWrites = false,
-        TrackedDisk? expected = null, bool contentChanged = false, string closeKind = "removed")
+        TrackedDisk? expected = null, bool contentChanged = false, string closeKind = "removed", StrongBox<bool>? saveFailed = null)
     {
         TrackedDisk? disk;
         lock (_gate)
@@ -1752,6 +1850,7 @@ internal sealed class MountManager : IDisposable
             if (!_disks.TryGetValue(key, out disk) || (expected is not null && !ReferenceEquals(disk, expected))) return false;
             _disks.Remove(key);
             if (rememberReleased) _released.Add(key);
+            RefreshNameClashes();
         }
         disk.Released.Cancel(); // süren kilit açma (PBKDF2) sıradaki kayda geçmeden dursun
         bool abandoned, lostChanges = false;
@@ -1767,7 +1866,9 @@ internal sealed class MountManager : IDisposable
             }
             foreach (int p in writes)
             {
-                CloseWrite(disk, p, abandonWrites, contentChanged ? "changed" : closeKind, out bool closed, out bool lost, out int sleep);
+                bool saved = CloseWrite(disk, p, abandonWrites, contentChanged ? "changed" : closeKind, out bool closed, out bool lost, out int sleep);
+                // Kaydederek kapatma düştü (bildirimini CloseWrite verdi; 1.9.6): çağıran "bırakıldı" demesin
+                if (closed && !saved && !abandonWrites && sleep == SleepNone && saveFailed is not null) saveFailed.Value = true;
                 lostChanges |= lost;
                 if (sleep != SleepNone) sleepOutcome = WorseSleep(sleepOutcome, sleep);
                 else if (closed) plainWrites++;
@@ -2032,9 +2133,12 @@ internal sealed class MountManager : IDisposable
     {
         List<DiskStatus> all;
         List<Notice> notices;
+        List<OtherDiskStatus> others;
         long lastId;
         lock (_gate)
         {
+            others = [.. _others.Values.OrderBy(o => o.Key, StringComparer.OrdinalIgnoreCase).Take(PipeProtocol.MaxOtherDisks)
+                .Select(o => new OtherDiskStatus(o.Key, PipeProtocol.ClampDiskDescription(o.Description), o.Length, o.Kind))];
             // Diskten gelen metinler sınırlı ve gösterilebilir (1.9.1): ad ≤ 255, ileti ≤ 1 024, başlık ≤ 256 karakter
             all = _disks.Values.Select(d => new DiskStatus(d.Key, d.Key, PipeProtocol.ClampDiskDescription(d.Description),
                 d.Volumes.OrderBy(v => v.ContainerIndex).ThenBy(v => v.Index)
@@ -2053,7 +2157,7 @@ internal sealed class MountManager : IDisposable
         var disks = PipeProtocol.DisksWithinBudget(all, out int omitted);
         if (omitted > 0 && Interlocked.Exchange(ref _statusTrimLogged, 1) == 0)
             ServiceLog.Write(WinText.T("Svc.StatusTrimmed", omitted));
-        return new StatusResponse(disks, PipeProtocol.NewestWithinBudget(notices), lastId, _instance);
+        return new StatusResponse(disks, PipeProtocol.NewestWithinBudget(notices), lastId, _instance, Others: others);
     }
 
     /// <param name="throttleKey">Aynı ileti (ör. bozuk bir dosyaya tekrar tekrar erişim) bir dakikada bir kez yazılır: hem
@@ -2097,9 +2201,11 @@ internal sealed class MountManager : IDisposable
     /// (<see cref="SizeText"/>; 1.7.1'e dek ondalıktı: 1 TB disk "1000,2 GB", birim satırı "931 GB"). Sayı biçimi isteyenin bölge
     /// ayarı (önceden hizmetin sistem yereli: birim satırı "1,81 TB" iken başlık "1.81 TB" olabiliyordu).
     /// </summary>
-    private static string DescribeDisk(string key, long length)
+    /// <param name="model">Aygıtın anlamlı adı (1.9.6): verildiyse "&lt;ad&gt; (&lt;boyut&gt;)", yoksa numaralı başlık.</param>
+    private static string DescribeDisk(string key, long length, string? model = null)
     {
         string size = SizeText.Format(length, ServiceLanguage.Format);
+        if (model is not null) return $"{model} ({size})";
         return key.StartsWith("PhysicalDrive", StringComparison.OrdinalIgnoreCase) ? WinText.U("Disk.PhysicalName", key[13..], size) : $"{Path.GetFileName(key)} ({size})";
     }
 

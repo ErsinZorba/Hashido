@@ -90,6 +90,12 @@
   <data name="Action.Sponsor" xml:space="preserve">
     <value>Sponsor werden</value>
   </data>
+  <data name="Action.StartService" xml:space="preserve">
+    <value>Dienst starten</value>
+  </data>
+  <data name="Action.StartingService" xml:space="preserve">
+    <value>Wird gestartet …</value>
+  </data>
   <data name="Action.Unlock" xml:space="preserve">
     <value>Entsperren</value>
   </data>
@@ -100,7 +106,7 @@
     <value>Konnte nicht geöffnet werden</value>
   </data>
   <data name="Card.HardwareEncrypted" xml:space="preserve">
-    <value>Mit dem eigenen Chip des Mac verschlüsselt · unter Windows nicht zu öffnen</value>
+    <value>Mit dem Chip des Mac verschlüsselt, der den Datenträger verwendet · unter Windows nicht zu öffnen</value>
   </data>
   <data name="Card.Free" xml:space="preserve">
     <value>{0} frei</value>
@@ -124,7 +130,7 @@
     <value>beschreibbar (experimentell)</value>
   </data>
   <data name="Card.WriteRefused" xml:space="preserve">
-    <value>Schreiben konnte nicht aktiviert werden: {0}</value>
+    <value>Schreiben konnte nicht aktiviert werden: {0} Der Datenträger bleibt schreibgeschützt geöffnet.</value>
   </data>
   <data name="Consent.Heading" xml:space="preserve">
     <value>Möchten Sie helfen, {0} zu verbessern?</value>
@@ -180,22 +186,22 @@
     <value>Offenbar läuft gerade ein Kopiervorgang</value>
   </data>
   <data name="Eject.Detached" xml:space="preserve">
-    <value>Volumes getrennt.</value>
+    <value>Datenträger freigegeben.</value>
   </data>
   <data name="Eject.Ejected" xml:space="preserve">
     <value>Der Datenträger wurde sicher ausgeworfen.</value>
   </data>
   <data name="Eject.Failed" xml:space="preserve">
-    <value>Der Datenträger konnte nicht ausgeworfen werden.</value>
+    <value>Der Datenträger konnte nicht ausgeworfen werden. Schließen Sie die Programme, die den Datenträger verwenden, und versuchen Sie es erneut.</value>
   </data>
   <data name="Eject.Remounting" xml:space="preserve">
     <value>{0} Der Datenträger wird erneut eingebunden.</value>
   </data>
   <data name="Error.OperationFailed" xml:space="preserve">
-    <value>Der Vorgang konnte nicht abgeschlossen werden.</value>
+    <value>Der Vorgang konnte nicht abgeschlossen werden. Versuchen Sie es erneut; falls das Problem weiterhin besteht, öffnen Sie in den Einstellungen das Protokoll.</value>
   </data>
   <data name="Error.ServiceUnreachable" xml:space="preserve">
-    <value>Der Dienst ist nicht erreichbar.</value>
+    <value>Der Dienst ist nicht erreichbar. Versuchen Sie es in einigen Sekunden erneut; falls das Problem weiterhin besteht, starten Sie den Computer neu.</value>
   </data>
   <data name="Error.Unknown" xml:space="preserve">
     <value>Unbekannter Fehler.</value>
@@ -208,6 +214,9 @@
   </data>
   <data name="List.Connecting" xml:space="preserve">
     <value>Verbindung wird hergestellt…</value>
+  </data>
+  <data name="List.HfsPlus" xml:space="preserve">
+    <value>Dieser Mac-Datenträger ist nicht APFS (sondern HFS+). {0} öffnet nur APFS-Datenträger.</value>
   </data>
   <data name="List.NoDiskBody" xml:space="preserve">
     <value>Schließen Sie Ihren Mac-Datenträger an; er erscheint innerhalb weniger Sekunden hier. Ihr Datenträger wird zunächst schreibgeschützt geöffnet; wenn Sie darauf schreiben möchten, erlauben Sie das separat über die Schaltfläche "Schreiben erlauben".</value>
@@ -243,10 +252,10 @@
     <value>{0}: Einige der letzten Änderungen konnten nicht auf den Datenträger geschrieben werden (er wurde möglicherweise entfernt). Der Datenträger wird im zuletzt gespeicherten Zustand geöffnet. Details: {1}</value>
   </data>
   <data name="Notice.ContainerOpenFailed" xml:space="preserve">
-    <value>{0}: Der APFS-Container konnte nicht geöffnet werden. {1}</value>
+    <value>{0} konnte nicht geöffnet werden. {1}</value>
   </data>
   <data name="Notice.Detached" xml:space="preserve">
-    <value>Die Volumes von {0} wurden getrennt. Dieser Datenträger wird nicht als Wechselmedium angezeigt; um ihn erneut einzubinden, verwenden Sie "Erneut scannen".</value>
+    <value>{0} wurde freigegeben; Hashido verwendet diesen Datenträger nicht mehr. Um ihn erneut einzubinden, verwenden Sie "Erneut scannen".</value>
   </data>
   <data name="Notice.DiskMounted" xml:space="preserve">
     <value>{0}: Die Laufwerke {1} wurden eingebunden (schreibgeschützt).</value>
@@ -288,10 +297,10 @@
     <value>Das Passwort konnte auf diesem Computer nicht gespeichert werden; Sie werden beim nächsten Mal erneut danach gefragt.</value>
   </data>
   <data name="Password.Prompt" xml:space="preserve">
-    <value>Dieses Volume ist verschlüsselt. Um es zu öffnen, geben Sie das Passwort ein, das Sie auf dem Mac verwenden.</value>
+    <value>Dieses Volume ist verschlüsselt. Um es zu öffnen, geben Sie das Passwort ein, das Sie beim Verschlüsseln des Datenträgers am Mac festgelegt haben.</value>
   </data>
   <data name="Password.Reassurance" xml:space="preserve">
-    <value>Der Datenträger wird nur gelesen; das Passwort wird nur gespeichert, wenn Sie es wünschen.</value>
+    <value>Der Datenträger wird schreibgeschützt geöffnet; das Passwort wird nur gespeichert, wenn Sie es wünschen.</value>
   </data>
   <data name="Password.Remember" xml:space="preserve">
     <value>Auf diesem Computer merken</value>
@@ -318,7 +327,7 @@
     <value>wurde entfernt</value>
   </data>
   <data name="Release.SafeToRemove" xml:space="preserve">
-    <value>wurde für das sichere Entfernen getrennt; Sie können den Datenträger jetzt entfernen</value>
+    <value>wurde für das sichere Entfernen getrennt; Sie können das Kabel jetzt abziehen</value>
   </data>
   <data name="Release.ServiceStopped" xml:space="preserve">
     <value>wurde getrennt, weil der Dienst beendet wurde</value>
@@ -426,7 +435,7 @@
     <value>Updates automatisch installieren</value>
   </data>
   <data name="Settings.UpdateAutoNote" xml:space="preserve">
-    <value>Updates werden im Hintergrund installiert, ohne nachzufragen. Datenträger, die gerade benutzt werden, werden nie unterbrochen.</value>
+    <value>Updates werden im Hintergrund installiert, ohne Berechtigungsabfrage. Datenträger, die gerade benutzt werden, werden nie unterbrochen.</value>
   </data>
   <data name="Settings.UpdateNotify" xml:space="preserve">
     <value>Mich benachrichtigen, wenn eine neue Version erscheint</value>
@@ -477,7 +486,7 @@
     <value>Entsperren fehlgeschlagen.</value>
   </data>
   <data name="Unlock.MountFailed" xml:space="preserve">
-    <value>Konnte nicht eingebunden werden.</value>
+    <value>Das Volume konnte nicht eingebunden werden. Werfen Sie den Datenträger aus und schließen Sie ihn erneut an.</value>
   </data>
   <data name="Unlock.Mounted" xml:space="preserve">
     <value>"{0}" wurde als {1} eingebunden.</value>
@@ -496,6 +505,9 @@
   </data>
   <data name="Update.ConfirmText" xml:space="preserve">
     <value>Angeschlossene Mac-Datenträger werden zuerst sicher ausgeworfen. Windows fragt nach der Berechtigung zur Installation.</value>
+  </data>
+  <data name="Update.ConfirmTextService" xml:space="preserve">
+    <value>Angeschlossene Mac-Datenträger werden zuerst sicher ausgeworfen. Wenn das Setup abgeschlossen ist, schließen Sie den externen Datenträger wieder an.</value>
   </data>
   <data name="Update.Downloading" xml:space="preserve">
     <value>Version {0} wird heruntergeladen… {1} %</value>
@@ -525,7 +537,7 @@
     <value>macOS-internes Volume ({0})</value>
   </data>
   <data name="Volume.HardwareEncrypted" xml:space="preserve">
-    <value>Dieses Volume ist mit dem eigenen Sicherheitschip seines Mac (T2 oder Apple Silicon) verschlüsselt. Der Schlüssel liegt nicht auf dem Datenträger, sondern in diesem Mac, daher kann das Volume unter Windows nicht geöffnet werden. Ihr Datenträger ist nicht beschädigt. Es wurde nichts auf Ihren Datenträger geschrieben.</value>
+    <value>Dieses Volume ist mit dem eigenen Sicherheitschip seines Mac (T2 oder Apple Silicon) verschlüsselt. Der Schlüssel liegt nicht auf dem Datenträger, sondern in diesem Mac, daher kann das Volume unter Windows nicht geöffnet werden. Ihr Datenträger ist nicht beschädigt. Es wurde nichts auf Ihren Datenträger geschrieben. Um auf Ihre Dateien zuzugreifen, schließen Sie den Datenträger an diesen Mac an.</value>
   </data>
   <data name="Write.AlreadyReadOnly" xml:space="preserve">
     <value>Diese Partition ist bereits schreibgeschützt.</value>
@@ -562,7 +574,7 @@ Das Schreiben ist EXPERIMENTELL. Stellen Sie sicher, dass Sie eine Sicherung Ihr
 • Sie können jederzeit "Schreibschutz aktivieren" wählen; Ihre Änderungen werden gespeichert.</value>
   </data>
   <data name="Write.EnableFailed" xml:space="preserve">
-    <value>Schreiben konnte nicht aktiviert werden: {0}</value>
+    <value>Schreiben konnte nicht aktiviert werden: {0} Der Datenträger bleibt schreibgeschützt geöffnet; Sie können Ihre Dateien weiterhin lesen und kopieren.</value>
   </data>
   <data name="Write.EnableFailedTitle" xml:space="preserve">
     <value>Schreiben konnte nicht aktiviert werden</value>

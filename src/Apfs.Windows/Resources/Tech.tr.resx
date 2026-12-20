@@ -387,6 +387,12 @@ Seçenekler: --volume N (birim sırası, varsayılan 0), --partition N (APFS bö
   <data name="Svc.EjectRefused" xml:space="preserve">
     <value>{0}: çıkarma reddedildi: {1}</value>
   </data>
+  <data name="Svc.EjectAlreadyRemoved" xml:space="preserve">
+    <value>{0}: çıkarma: aygıt zaten çıkarılmış (Windows böyle bildirdi); çıkarıldı sayılıyor.</value>
+  </data>
+  <data name="Svc.HfsPlusDisk" xml:space="preserve">
+    <value>{0}: HFS+ disk (APFS değil); tepside gösterilir, bağlanmaz</value>
+  </data>
   <data name="Svc.KeyHandoverFailed" xml:space="preserve">
     <value>Kilidi açık birimlerin anahtarları yeni sürüme devredilemedi ({0}); yeni sürüm parola soracak.</value>
   </data>
@@ -404,6 +410,9 @@ Seçenekler: --volume N (birim sırası, varsayılan 0), --partition N (APFS bö
   </data>
   <data name="Svc.KeyHandoverWritten" xml:space="preserve">
     <value>Kilidi açık {0} birimin anahtarı yeni sürüme bellekte devredildi (diske yazılmadı).</value>
+  </data>
+  <data name="Svc.KeyHandoverEmpty" xml:space="preserve">
+    <value>Güncelleme izi var ama önceki sürümden birim anahtarı devralınmadı ({0}): ya kilidi açık şifreli birim yoktu ya da devir artık tutulmuyordu; kilidi açık olan birim parola soracak.</value>
   </data>
   <data name="Svc.Mounted" xml:space="preserve">
     <value>{0}: "{1}" {2} olarak bağlandı.</value>
@@ -560,6 +569,15 @@ Seçenekler: --volume N (birim sırası, varsayılan 0), --partition N (APFS bö
   </data>
   <data name="Svc.WriteSessionClosed" xml:space="preserve">
     <value>{0}: bölüm {1} yazma oturumu kapatıldı (son kayıt xid {2}).</value>
+  </data>
+  <data name="Svc.WriteSessionCloseFailed" xml:space="preserve">
+    <value>{0}: bölüm {1}: yazma oturumu kaydedilerek kapatılamadı (kapanış: {2}, adım: {3}, {4}): {5} | neden: {6}</value>
+  </data>
+  <data name="Tray.ServiceStartFailed" xml:space="preserve">
+    <value>hizmet başlatılamadı (sc.exe çıkış kodu {0})</value>
+  </data>
+  <data name="Tray.ServiceStartNoAnswer" xml:space="preserve">
+    <value>hizmet başlatıldı ama {0} sn içinde yanıt vermedi</value>
   </data>
   <data name="Tray.StartFailed" xml:space="preserve">
     <value>{0} başlatılamadı ({1}).</value>

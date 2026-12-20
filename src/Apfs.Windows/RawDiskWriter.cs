@@ -97,8 +97,8 @@ public sealed class RawDiskWriter : IWritableBlockDevice
         int err = Marshal.GetLastPInvokeError();
         handle.Dispose();
         throw err == 5
-            ? new ApfsException(ApfsErrorCode.AccessDenied, WinText.T("Raw.WriteAdminRequired", path))
-            : new ApfsException(ApfsErrorCode.IoError, $"{path}: {new Win32Exception(err).Message}");
+            ? new ApfsException(ApfsErrorCode.AccessDenied, WinText.T("Raw.WriteAdminRequired", path)) { NativeError = err }
+            : new ApfsException(ApfsErrorCode.IoError, $"{path}: {new Win32Exception(err).Message}") { NativeError = err };
     }
 
     public string Path { get; }
@@ -218,7 +218,8 @@ public sealed class RawDiskWriter : IWritableBlockDevice
             if (!state.Done.Wait(TimeSpan.FromMilliseconds(OverlappedIo.CancelGraceMs))) RawDiskDevice.MarkStalled(Path, write: true);
             throw WriteTimedOut();
         }
-        if (state.Error != 0) throw new ApfsException(ApfsErrorCode.IoError, $"{Path}: {new Win32Exception(state.Error).Message}");
+        if (state.Error != 0)
+            throw new ApfsException(ApfsErrorCode.IoError, $"{Path}: {new Win32Exception(state.Error).Message}") { NativeError = state.Error };
     }
 
     private ApfsException WriteTimedOut() =>

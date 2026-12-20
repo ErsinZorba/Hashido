@@ -50,6 +50,60 @@ public sealed class AppController : IDisposable
     public bool WinFspMissing { get; private set; }
     public bool Rescanning { get; private set; }
 
+    // ---------------- Hizmeti başlat (1.9.6) ----------------
+
+    /// <summary>Son yoklamada (hizmet kapalıyken) başlatılabilir göründü; başlatma sürüyor; başlatıldı ama kanal gelmedi.</summary>
+    private bool _startable, _starting, _startFailed;
+
+    /// <summary>Başlattıktan sonra kanalın gelmesi için en uzun bekleme.</summary>
+    public static readonly TimeSpan ServiceStartWait = TimeSpan.FromSeconds(15);
+
+    /// <summary>Hizmet kapalı ekranının düğmesi (WinFsp eksikken hiç).</summary>
+    public ServiceStart ServiceStart =>
+        !ServiceDown || WinFspMissing ? ServiceStart.None
+        : _starting ? ServiceStart.Starting
+        : _startFailed ? ServiceStart.Failed
+        : _startable ? ServiceStart.Startable
+        : ServiceStart.None;
+
+    /// <summary>
+    /// "Hizmeti başlat": <c>sc.exe start</c> UAC ile; sonra en çok <see cref="ServiceStartWait"/> kanal yoklanır. UAC reddi sessiz geçer
+    /// (düğme yine durur); sc.exe başlatamazsa ya da kanal gelmezse ekran "Günlüğü aç" der. Kanal gelince bildiğimiz liste.
+    /// </summary>
+    public async Task StartServiceAsync()
+    {
+        if (_starting || ServiceStart != ServiceStart.Startable) return;
+        _starting = true;
+        RaiseIfChanged();
+        try
+        {
+            int code = await _services.StartServiceAsync();
+            if (code == ServiceControl.Cancelled) return;
+            if (code is not 0 and not ServiceControl.AlreadyRunning)
+            {
+                _services.Log(WinText.T("Tray.ServiceStartFailed", code));
+                _startFailed = true;
+                return;
+            }
+            var until = _time.GetUtcNow() + ServiceStartWait;
+            while (ServiceDown && _time.GetUtcNow() < until)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(1), _time);
+                await PollAsync();
+            }
+            if (ServiceDown)
+            {
+                _services.Log(WinText.T("Tray.ServiceStartNoAnswer", (int)ServiceStartWait.TotalSeconds));
+                _startFailed = true;
+            }
+        }
+        finally
+        {
+            _starting = false;
+            RaiseIfChanged();
+        }
+    }
+
     /// <summary>Görünen durum değişti (yalnızca gerçekten değişince; her sorguda değil).</summary>
     public event Action? Changed;
 
@@ -143,6 +197,7 @@ public sealed class AppController : IDisposable
             _serviceInstance = s.Instance;
             ServiceDown = false;
             WinFspMissing = false;
+            _startable = _startFailed = false;
             Status = s;
             // Kutulu sürücü gidince Gezgin'in o birim için bıraktığı kayıtlar (1.9.4); beklenmedik hata yoklamayı (ve zamanlayıcının
             // async void'i üzerinden tepsiyi) düşürmesin
@@ -166,6 +221,8 @@ public sealed class AppController : IDisposable
         {
             if (!ServiceDown) WinFspMissing = !_services.IsWinFspAvailable();
             ServiceDown = true;
+            // Her yoklamada (2 sn): kurulum bitince ya da hizmet devre dışından çıkınca düğme gelsin
+            _startable = !WinFspMissing && _services.CanStartService();
             RaiseIfChanged();
         }
         finally
@@ -217,7 +274,8 @@ public sealed class AppController : IDisposable
 
     private void RaiseIfChanged()
     {
-        string sig = JsonSerializer.Serialize(new { ServiceDown, WinFspMissing, Rescanning, Disks = ServiceDown ? null : Status?.Disks, Ejecting = _ejecting.Order(), Switching = _switching.Order() });
+        string sig = JsonSerializer.Serialize(new { ServiceDown, WinFspMissing, Rescanning, Disks = ServiceDown ? null : Status?.Disks,
+            Others = ServiceDown ? null : Status?.Others, Start = ServiceStart, Ejecting = _ejecting.Order(), Switching = _switching.Order() });
         if (sig == _signature) return;
         _signature = sig;
         // Artık bağlı olmayan harflerin alanını unut (aynı harfe başka birim bağlanırsa eski değer görünmesin)

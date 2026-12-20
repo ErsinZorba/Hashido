@@ -17,9 +17,27 @@ public enum VolumeAction { Open, Unlock, Details }
 /// <summary>Metnin rengi ROLDEN: soluk mürekkep, yazılabilir işareti, sorun.</summary>
 public enum TextRole { Soft, Writable, Alert }
 
+/// <summary>
+/// Hizmet kapalıyken başlatma düğmesinin durumu (1.9.6). <see cref="Startable"/>: hizmet kurulu, devre dışı değil, kurulum
+/// sürmüyor; <see cref="Failed"/>: başlatıldı ama 15 sn içinde kanal gelmedi.
+/// </summary>
+public enum ServiceStart { None, Startable, Starting, Failed }
+
+/// <summary>Boş ekranın tek eylemi (1.9.6).</summary>
+public enum ListActionKind { StartService, OpenLog }
+
+/// <param name="Context">Erişilebilirlik adının bağlamı (<c>A11y.ForItem</c>).</param>
+public sealed record ListActionModel(ListActionKind Kind, string Text, string BusyText, bool Busy, string Context);
+
 /// <summary>Listenin bütünü. Boş ekranda <see cref="Heading"/>/<see cref="Body"/> dolu, <see cref="Disks"/> boş.</summary>
 /// <param name="Dashed">Boş ekranın büyük işareti kesik çizgili (hizmet kapalı); öbürlerinde soluk düz işaret.</param>
-public sealed record ListModel(ListScreen Screen, string Heading, string Body, bool Dashed, IReadOnlyList<DiskModel> Disks);
+/// <param name="Others">APFS'siz HFS+ diskler (1.9.6): başlık + tek bilgi satırı; düğmesiz. Yalnız böyle disk varsa da ekran "Diskler".</param>
+/// <param name="Action">Boş ekranın eylemi (hizmeti başlat / günlüğü aç); yoksa null.</param>
+public sealed record ListModel(ListScreen Screen, string Heading, string Body, bool Dashed, IReadOnlyList<DiskModel> Disks,
+    IReadOnlyList<OtherDiskModel> Others, ListActionModel? Action = null);
+
+/// <summary>APFS'siz HFS+ disk (1.9.6): başlık ("Disk 2 (931 GB)") ve neden açılmadığı.</summary>
+public sealed record OtherDiskModel(OtherDiskStatus Disk, string Title, string Line);
 
 /// <summary>Bir diskin kaydı: başlık + "Güvenle çıkar", bölümler, alttaki göstergeler.</summary>
 /// <param name="Placeholder">Görünen birimi yoksa tek satır ("Disk denetleniyor…" / "Birim yok"); varsa null.</param>
@@ -32,7 +50,10 @@ public sealed record DiskModel(DiskStatus Disk, string Title, string EjectText, 
 /// <summary>Bir APFS bölümü (birimleri hizmetin sırasıyla).</summary>
 /// <param name="RefusedText">Yazma kapısı bölümü reddettiyse "Yazmaya açılamadı: …"; yoksa null.</param>
 /// <param name="Toggle">"Yazmaya izin ver" / "Salt okunura dön"; bölümde bağlı birim yoksa null.</param>
-public sealed record PartitionModel(int Container, IReadOnlyList<VolumeModel> Volumes, string? RefusedText, WriteToggleModel? Toggle);
+/// <param name="Names">Çok bölümlü diskte düğmenin hangi birimlere ait olduğu (1.9.6): bölümün birim adları, virgülle; tek bölümde
+/// ve düğmesiz bölümde null.</param>
+public sealed record PartitionModel(int Container, IReadOnlyList<VolumeModel> Volumes, string? RefusedText, WriteToggleModel? Toggle,
+    string? Names = null);
 
 /// <summary>Birim satırı: işaret, ad + harf, durum, tek düğme.</summary>
 /// <param name="Drive">Bağlı birimin harfi (doluluk çubuğu da buna göre); değilse null.</param>
@@ -43,7 +64,7 @@ public sealed record VolumeModel(VolumeStatus Volume, VolumeGlyph Glyph, string?
 /// <summary>Bölümün yazma düğmesi.</summary>
 /// <param name="Enable">Basınca yazmaya açar (true) ya da salt okunura döner (false).</param>
 /// <param name="Caution">"Yazmaya izin ver" dikkatli eylem tonunda; "Salt okunura dön" nötr.</param>
-/// <param name="Label">Onay penceresindeki ad: tek bölüm + tek bağlı birim → disk; çok bölüm ya da ≥2 bağlı birim → disk · "A", "B".</param>
+/// <param name="Label">Onay penceresindeki ad: disk · "A", "B" (bölümde yazılacak bağlı birimler; 1.9.6: tek birimde de).</param>
 public sealed record WriteToggleModel(int Container, bool Enable, string Text, string BusyText, bool Caution, bool Busy, bool Enabled, string Label);
 
 /// <summary>
@@ -53,21 +74,39 @@ public sealed record WriteToggleModel(int Container, bool Enable, string Text, s
 /// </summary>
 public static class DiskViewModel
 {
-    public static ListModel From(AppController app) => Build(app.Status, app.ServiceDown, app.Ejecting, app.Switching, app.WinFspMissing);
+    public static ListModel From(AppController app) =>
+        Build(app.Status, app.ServiceDown, app.Ejecting, app.Switching, app.WinFspMissing, app.ServiceStart);
 
     /// <param name="ejecting">Çıkarılmakta olan diskler.</param>
     /// <param name="switching">Yazma durumu değişen bölümler ("disk#bölüm").</param>
     /// <param name="winFspMissing">Hizmet kapalıyken nedeni WinFsp (1.9.5): genel "hizmet çalışmıyor" yerine ne yapılacağı söylenir.</param>
+    /// <param name="start">Hizmet kapalıyken başlatma düğmesi (1.9.6); WinFsp eksik ekranı değişmez.</param>
     public static ListModel Build(StatusResponse? status, bool serviceDown, IReadOnlySet<string> ejecting, IReadOnlySet<string> switching,
-        bool winFspMissing = false)
+        bool winFspMissing = false, ServiceStart start = ServiceStart.None)
     {
         if (serviceDown && winFspMissing)
             return new(ListScreen.WinFspMissing, WinText.U("List.WinFspMissingHeading"),
-                WinText.U("List.WinFspMissingBody", Branding.ProductName), true, []);
-        if (serviceDown) return new(ListScreen.ServiceDown, WinText.U("List.ServiceDownHeading"), WinText.U("List.ServiceDownBody"), true, []);
-        if (status is null) return new(ListScreen.Connecting, WinText.U("List.Connecting"), "", false, []);
-        if (status.Disks.Count == 0) return new(ListScreen.NoDisk, WinText.U("List.NoDiskHeading"), WinText.U("List.NoDiskBody"), false, []);
-        return new(ListScreen.Disks, "", "", false, status.Disks.Select(d => Disk(d, ejecting, switching)).ToList());
+                WinText.U("List.WinFspMissingBody", Branding.ProductName), true, [], []);
+        if (serviceDown)
+            return new(ListScreen.ServiceDown, WinText.U("List.ServiceDownHeading"), WinText.U("List.ServiceDownBody"), true, [], [], StartAction(start));
+        if (status is null) return new(ListScreen.Connecting, WinText.U("List.Connecting"), "", false, [], []);
+        var others = (status.Others ?? []).Select(o => new OtherDiskModel(o, o.Description, WinText.U("List.HfsPlus", Branding.ProductName))).ToList();
+        if (status.Disks.Count == 0 && others.Count == 0)
+            return new(ListScreen.NoDisk, WinText.U("List.NoDiskHeading"), WinText.U("List.NoDiskBody"), false, [], []);
+        return new(ListScreen.Disks, "", "", false, status.Disks.Select(d => Disk(d, ejecting, switching)).ToList(), others);
+    }
+
+    /// <summary>Hizmet kapalı ekranının düğmesi: başlatılabilir → "Hizmeti başlat" (başlarken meşgul); başlatılamadı → "Günlüğü aç".</summary>
+    private static ListActionModel? StartAction(ServiceStart start)
+    {
+        string context = WinText.U("List.ServiceDownHeading");
+        return start switch
+        {
+            ServiceStart.Startable or ServiceStart.Starting => new(ListActionKind.StartService, WinText.U("Action.StartService"),
+                WinText.U("Action.StartingService"), start == ServiceStart.Starting, context),
+            ServiceStart.Failed => new(ListActionKind.OpenLog, WinText.U("Action.OpenLog"), WinText.U("Action.OpenLog"), false, context),
+            _ => null,
+        };
     }
 
     private static DiskModel Disk(DiskStatus d, IReadOnlySet<string> ejecting, IReadOnlySet<string> switching)
@@ -90,7 +129,10 @@ public static class DiskViewModel
                 volumes.Add(Volume(v, ejectingDisk, switchingDisk, dotted: !first));
                 first = false;
             }
-            partitions.Add(new PartitionModel(g.Key, volumes, RefusedText(d, g, multi), Toggle(d, g, multi, ejectingDisk, switching)));
+            var toggle = Toggle(d, g, ejectingDisk, switching);
+            // Çok bölümde düğmenin üstünde hangi birimlere ait olduğu: bölümün görünen birimleri
+            string? names = multi && toggle is not null ? string.Join(", ", g.Select(v => v.Name)) : null;
+            partitions.Add(new PartitionModel(g.Key, volumes, RefusedText(d, g, multi), toggle, names));
         }
         // Denetlenen bölümün birimleri o sırada listede olmaz: düğmesi meşgul olarak dursun (aynı anda birden çoğu için de tek gösterge)
         bool checking = AppController.SwitchingContainersOf(switching, d.Id).Any(c => groups.All(g => g.Key != c));
@@ -113,13 +155,14 @@ public static class DiskViewModel
     };
 
     /// <summary>Bölümün "Yazmaya izin ver" / "Salt okunura dön" düğmesi; bağlı (açılabilmiş) birimi yoksa null.</summary>
-    private static WriteToggleModel? Toggle(DiskStatus d, IGrouping<int, VolumeStatus> g, bool multi, bool ejectingDisk, IReadOnlySet<string> switching)
+    private static WriteToggleModel? Toggle(DiskStatus d, IGrouping<int, VolumeStatus> g, bool ejectingDisk, IReadOnlySet<string> switching)
     {
         if (!g.Any(v => v.State == VolumeStatus.Mounted)) return null;
         bool writable = g.Any(v => v.Writable);
-        // Onayda bölümde yazılacak (bağlı) birimler sayılır: kilitli birim dokunulmadan kalır (1.7.0)
+        // Onayda bölümde yazılacak (bağlı) birimler sayılır: kilitli birim dokunulmadan kalır (1.7.0). 1.9.6: tek birimde de —
+        // başlık aygıtın adını taşıyabilir, onay hangi birimin yazılacağını her zaman söyler
         var names = g.Where(v => v.State == VolumeStatus.Mounted).Select(v => $"\"{v.Name}\"").ToList();
-        string label = multi || names.Count > 1 ? $"{d.Description} · {string.Join(", ", names)}" : d.Description;
+        string label = $"{d.Description} · {string.Join(", ", names)}";
         return new WriteToggleModel(g.Key, !writable,
             writable ? WinText.U("Action.BackToReadOnly") : WinText.U("Action.AllowWriting"),
             writable ? WinText.U("Action.Saving") : WinText.U("Action.Checking"),

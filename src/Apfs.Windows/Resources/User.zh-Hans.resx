@@ -90,6 +90,12 @@
   <data name="Action.Sponsor" xml:space="preserve">
     <value>成为赞助者</value>
   </data>
+  <data name="Action.StartService" xml:space="preserve">
+    <value>启动服务</value>
+  </data>
+  <data name="Action.StartingService" xml:space="preserve">
+    <value>正在启动…</value>
+  </data>
   <data name="Action.Unlock" xml:space="preserve">
     <value>解锁</value>
   </data>
@@ -100,7 +106,7 @@
     <value>无法打开</value>
   </data>
   <data name="Card.HardwareEncrypted" xml:space="preserve">
-    <value>由 Mac 自身的芯片加密 · 无法在 Windows 中打开</value>
+    <value>由使用该磁盘的 Mac 的芯片加密 · 无法在 Windows 中打开</value>
   </data>
   <data name="Card.Free" xml:space="preserve">
     <value>{0} 可用</value>
@@ -124,7 +130,7 @@
     <value>可写（实验性）</value>
   </data>
   <data name="Card.WriteRefused" xml:space="preserve">
-    <value>无法启用写入：{0}</value>
+    <value>无法启用写入：{0} 该磁盘仍以只读方式打开。</value>
   </data>
   <data name="Consent.Heading" xml:space="preserve">
     <value>愿意帮助改进 {0} 吗？</value>
@@ -180,22 +186,22 @@
     <value>似乎正在复制</value>
   </data>
   <data name="Eject.Detached" xml:space="preserve">
-    <value>已卸载卷。</value>
+    <value>磁盘已释放。</value>
   </data>
   <data name="Eject.Ejected" xml:space="preserve">
     <value>已安全弹出磁盘。</value>
   </data>
   <data name="Eject.Failed" xml:space="preserve">
-    <value>无法弹出磁盘。</value>
+    <value>无法弹出磁盘。请关闭正在使用该磁盘的程序后重试。</value>
   </data>
   <data name="Eject.Remounting" xml:space="preserve">
     <value>{0}正在重新装载磁盘。</value>
   </data>
   <data name="Error.OperationFailed" xml:space="preserve">
-    <value>无法完成该操作。</value>
+    <value>无法完成该操作。请重试；如果问题仍然存在，请在“设置”中打开日志。</value>
   </data>
   <data name="Error.ServiceUnreachable" xml:space="preserve">
-    <value>无法连接到服务。</value>
+    <value>无法连接到服务。请几秒钟后重试；如果问题仍然存在，请重新启动计算机。</value>
   </data>
   <data name="Error.Unknown" xml:space="preserve">
     <value>未知错误。</value>
@@ -208,6 +214,9 @@
   </data>
   <data name="List.Connecting" xml:space="preserve">
     <value>正在连接…</value>
+  </data>
+  <data name="List.HfsPlus" xml:space="preserve">
+    <value>此 Mac 磁盘不是 APFS（而是 HFS+）。{0} 只能打开 APFS 磁盘。</value>
   </data>
   <data name="List.NoDiskBody" xml:space="preserve">
     <value>请插入你的 Mac 磁盘；几秒钟内它就会显示在这里。磁盘会先以只读方式打开；如果想写入，请使用"允许写入"按钮另行允许。</value>
@@ -243,10 +252,10 @@
     <value>{0}：最近的部分更改未能写入磁盘（磁盘可能已被移除）。磁盘将以上次保存的状态打开。详细信息：{1}</value>
   </data>
   <data name="Notice.ContainerOpenFailed" xml:space="preserve">
-    <value>{0}：无法打开 APFS 容器。{1}</value>
+    <value>无法打开 {0}。{1}</value>
   </data>
   <data name="Notice.Detached" xml:space="preserve">
-    <value>已卸载 {0} 的卷。此磁盘不显示为可移动设备；要重新装载，请使用 "重新扫描"。</value>
+    <value>已释放 {0}；Hashido 不再使用此磁盘。要重新装载，请使用 "重新扫描"。</value>
   </data>
   <data name="Notice.DiskMounted" xml:space="preserve">
     <value>{0}：已装载驱动器 {1}（只读）。</value>
@@ -288,10 +297,10 @@
     <value>无法在此电脑上记住密码；下次仍会要求输入。</value>
   </data>
   <data name="Password.Prompt" xml:space="preserve">
-    <value>此卷已加密。要打开它，请输入你在 Mac 上使用的密码。</value>
+    <value>此卷已加密。要打开它，请输入你在 Mac 上加密该磁盘时设置的密码。</value>
   </data>
   <data name="Password.Reassurance" xml:space="preserve">
-    <value>只会读取磁盘；只有在您要求时才会保存密码。</value>
+    <value>磁盘以只读方式打开；只有在你要求时才会保存密码。</value>
   </data>
   <data name="Password.Remember" xml:space="preserve">
     <value>在此电脑上记住</value>
@@ -318,7 +327,7 @@
     <value>已被移除</value>
   </data>
   <data name="Release.SafeToRemove" xml:space="preserve">
-    <value>已卸载以便安全移除；现在可以拔下磁盘了</value>
+    <value>已卸载以便安全移除；现在可以拔下线缆了</value>
   </data>
   <data name="Release.ServiceStopped" xml:space="preserve">
     <value>因服务已停止而被卸载</value>
@@ -381,7 +390,7 @@
     <value>完全关闭通知</value>
   </data>
   <data name="Settings.NotifyOffNote" xml:space="preserve">
-    <value>警告和你的操作结果也不会显示；只有安装更新时 Windows 请求权限之前的提示仍会显示。所有内容仍会写入日志。</value>
+    <value>警告和你所启动操作的结果也不会显示；只有当 Windows 需要请求权限来安装更新时，才会保留其之前的那条提示。所有内容仍会写入日志。</value>
   </data>
   <data name="Settings.PasswordsHeading" xml:space="preserve">
     <value>记住的密码</value>
@@ -426,7 +435,7 @@
     <value>自动安装更新</value>
   </data>
   <data name="Settings.UpdateAutoNote" xml:space="preserve">
-    <value>更新会在后台自动安装，不会询问。正在使用的磁盘绝不会被中断。</value>
+    <value>更新会在后台安装，不会弹出权限提示。正在使用的磁盘绝不会被中断。</value>
   </data>
   <data name="Settings.UpdateNotify" xml:space="preserve">
     <value>有新版本发布时通知我</value>
@@ -477,7 +486,7 @@
     <value>无法解锁。</value>
   </data>
   <data name="Unlock.MountFailed" xml:space="preserve">
-    <value>无法装载。</value>
+    <value>无法装载该卷。请弹出磁盘后重新插入。</value>
   </data>
   <data name="Unlock.Mounted" xml:space="preserve">
     <value>已将 "{0}" 装载为 {1}。</value>
@@ -496,6 +505,9 @@
   </data>
   <data name="Update.ConfirmText" xml:space="preserve">
     <value>将先安全弹出已连接的 Mac 磁盘。Windows 会请求安装许可。</value>
+  </data>
+  <data name="Update.ConfirmTextService" xml:space="preserve">
+    <value>已连接的 Mac 磁盘会先被安全弹出。安装完成后，请重新插入外接磁盘。</value>
   </data>
   <data name="Update.Downloading" xml:space="preserve">
     <value>正在下载版本 {0}… {1}%</value>
@@ -525,7 +537,7 @@
     <value>macOS 内部卷（{0}）</value>
   </data>
   <data name="Volume.HardwareEncrypted" xml:space="preserve">
-    <value>此卷由其 Mac 自身的安全芯片（T2 或 Apple 芯片）加密。密钥不在磁盘上，而在那台 Mac 内部，因此无法在 Windows 中打开。你的磁盘没有损坏。没有向你的磁盘写入任何内容。</value>
+    <value>此卷由其 Mac 自身的安全芯片（T2 或 Apple 芯片）加密。密钥不在磁盘上，而在那台 Mac 内部，因此无法在 Windows 中打开。你的磁盘没有损坏。没有向你的磁盘写入任何内容。要访问其中的文件，请将磁盘连接到那台 Mac。</value>
   </data>
   <data name="Write.AlreadyReadOnly" xml:space="preserve">
     <value>此分区已是只读。</value>
@@ -562,7 +574,7 @@
 • 你可以随时选择 "恢复只读"；你所做的更改会被保存。</value>
   </data>
   <data name="Write.EnableFailed" xml:space="preserve">
-    <value>无法启用写入：{0}</value>
+    <value>无法启用写入：{0} 该磁盘仍以只读方式打开；你仍可读取并复制其中的文件。</value>
   </data>
   <data name="Write.EnableFailedTitle" xml:space="preserve">
     <value>无法启用写入</value>

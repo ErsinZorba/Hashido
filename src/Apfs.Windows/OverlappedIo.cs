@@ -82,8 +82,8 @@ internal static class OverlappedIo
     /// <summary>Yazmada erişim reddi: Windows ham yazmayı engelledi (bölüme birim bağlıysa); öbür hatalar G/Ç hatası.</summary>
     private static ApfsException Failure(string path, int err, bool write) =>
         write && err == ErrorAccessDenied
-            ? new ApfsException(ApfsErrorCode.AccessDenied, WinText.T("Raw.WriteDenied"))
-            : new ApfsException(ApfsErrorCode.IoError, $"{path}: {new Win32Exception(err).Message}");
+            ? new ApfsException(ApfsErrorCode.AccessDenied, WinText.T("Raw.WriteDenied")) { NativeError = err }
+            : new ApfsException(ApfsErrorCode.IoError, $"{path}: {new Win32Exception(err).Message}") { NativeError = err };
 
     /// <summary>Tanıtıcıdaki bütün süren istekleri iptal eder (Dispose: güvenli kaldırmada tanıtıcı yavaş bir isteğin sonuna dek açık kalmasın).</summary>
     internal static unsafe void CancelAll(SafeFileHandle safe)

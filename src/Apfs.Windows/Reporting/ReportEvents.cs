@@ -86,6 +86,25 @@ public static partial class ReportEvents
     }
 
     /// <summary>
+    /// Bir hatanın rapor kodu ve kaynak anahtarı (1.9.6; ileti asla): kod Windows'un hata numarasıysa "Win&lt;işaretsiz
+    /// ondalık&gt;", değilse <see cref="ApfsErrorCode"/> adı, o da değilse istisna türünün kısa adı. Oturum önceden arızalıysa
+    /// (<paramref name="faultCause"/>) ve hata yalnız "oturum arızalı" diyorsa ikisi de asıl nedenden alınır.
+    /// </summary>
+    public static (string Code, string? Detail) Failure(Exception e, Exception? faultCause = null)
+    {
+        if (faultCause is not null && e is ApfsException { DetailKey: "Write.SessionFaulted" }) e = faultCause;
+        string code = e switch
+        {
+            ApfsException { NativeError: int n } => "Win" + ((uint)n).ToString(CultureInfo.InvariantCulture),
+            ApfsException ae => ae.Code.ToString(),
+            _ => e.GetType().Name,
+        };
+        // Şemaya uymayan tür adı (ör. genel tür "X`1", "_"): olay doğrulamada düşmesin (inceleme)
+        if (!DetailPattern().IsMatch(code)) code = nameof(Exception);
+        return (code, (e as ApfsException)?.DetailKey);
+    }
+
+    /// <summary>
     /// Hatanın programdaki sabit iç tanımlayıcısı (metin kaynağı anahtarı, ör. "Omap.ObjectNotFound"; 1.9.2): kodun
     /// NEREDEN geldiğini söyler. Ad, yol ya da içerik taşımaz; biçime uymayan değer (anahtar olmayan bir şey) yazılmaz.
     /// </summary>

@@ -29,7 +29,7 @@ Diski takarsınız, birkaç saniye içinde Dosya Gezgini'nde sürücü harfi ola
 | 10 arayüz dili | Türkçe, English, Deutsch, Français, Español, Português (Brasil), Italiano, 日本語, 简体中文, 한국어 |
 
 ## Kurulum
-`Hashido-Setup-1.9.5.exe` dosyasını çalıştırın ve sihirbazı izleyin (İleri › Kur › Son). Windows 10/11 (64 bit) yeter;
+`Hashido-Setup-1.9.6.exe` dosyasını çalıştırın ve sihirbazı izleyin (İleri › Kur › Son). Windows 10/11 (64 bit) yeter;
 başka bir şey kurmanız gerekmez: .NET programla birlikte gelir, [WinFsp](https://winfsp.dev) sürücüsü yoksa sihirbaz onu da kurar.
 Kurulumdan sonra Başlat menüsünde **Hashido** bulunur ve tepsi simgesi her oturumda kendiliğinden açılır.
 
@@ -51,14 +51,16 @@ kaldıran hesap için silinir; indirilmiş güncellemeler (`C:\ProgramData\Hashi
   çıkar** ile listelenir; altında her birim için bir satır: sürücü harfi, boş alanı gösteren ince çubuk ("465 GB içinde 153 GB boş";
   %10'dan az boşsa kırmızı) ve tek düğme: **Aç** (Gezgin'de açar), şifreliyse **Kilidi aç**, açılamadıysa **Ayrıntı**. "Yeniden tara"
   ve "Ayarlar" üstteki simge düğmeleridir. Pencereyi kapatmak programı kapatmaz; diskler bağlı kalır ve program tepside çalışmaya
-  devam eder.
+  devam eder. HFS+ (Mac OS Genişletilmiş) biçimli bir Mac diski, APFS olmadığını söyleyen bir satırla listelenir; açılmaz. Arka
+  plandaki hizmet çalışmıyorsa pencere bunu söyler ve hizmet devre dışı değilse **Hizmeti başlat** düğmesini gösterir (Windows
+  izin ister).
 - **Tepsi paneli**: saatin yanındaki Hashido simgesine (kırmızı mühür) sol tıklayın; aynı işlemler küçük bir panelde. Sağ tık
   menüsünde "Ana pencereyi aç", disk başına "güvenle çıkar", "Yeniden tara", "Günlüğü aç" ve "Çıkış" bulunur.
 - **Görünüm:** iki tasarım, Windows 11 (Windows'un kendi görünümü ve vurgu rengi; varsayılan) ve Hashido (kâğıt ve mürekkep);
   ikisi de açık ya da koyu. Ayarlar (çark simgesi) › Görünüm'den seçilir; tasarım değişince program yeniden açılır, açık/koyu hemen değişir.
   Tema "Windows'a uy" iken (varsayılan) program Windows'un uygulama modunu izler (Ayarlar › Kişiselleştirme › Renkler) ve modu
   değiştirdiğinizde hemen ona geçer.
-- **Şifreli birimler:** **Kilidi aç**, Mac'te kullandığınız parolayı ipucuyla birlikte sorar. Parola yalnız bilgisayardaki hizmete
+- **Şifreli birimler:** **Kilidi aç**, diski Mac'te şifrelerken belirlediğiniz parolayı ipucuyla birlikte sorar. Parola yalnız bilgisayardaki hizmete
   gönderilir ve yalnız **Bu bilgisayarda hatırla** işaretlenirse kaydedilir: o zaman bu bilgisayarda Windows hesabınıza ait
   Windows Kimlik Bilgileri Yöneticisi'nde durur ve disk takılınca birim kendiliğinden açılır — Windows Hello kuruluysa önce Windows
   Hello onayıyla; Windows Hello yoksa hesabınızla oturum açan herkes açabilir ve birim kendiliğinden yalnız oturumunuz o an
@@ -73,13 +75,15 @@ kaldıran hesap için silinir; indirilmiş güncellemeler (`C:\ProgramData\Hashi
   (1.9.5). Güncellemeler arka planda, izin penceresi olmadan kendiliğinden kurulur: Hashido hizmeti yeni kurulum dosyasını
   indirir, yalnız geliştiricinin imzasını taşıyorsa kurar ve işinizi asla kesmez (yazmaya açık disk, Mac diskinde açık dosya ya
   da kullanılan bir Hashido penceresi varken kurmaz). **Güncellemeyi yükle** hemen kurar: önce güncelleme indirilir, sonra
-  diskler güvenle çıkarılır; kurulmazsa diskler yeniden bağlanır. Hizmet kuramazsa (ör. GitHub'a ulaşamıyorsa) güncellemeyi
+  diskler güvenle çıkarılır; kurulmazsa diskler yeniden bağlanır. Kurulum bitince harici diski yeniden takın (Windows çıkarılan
+  diski kendiliğinden geri getirmez). Hizmet kuramazsa (ör. GitHub'a ulaşamıyorsa) güncellemeyi
   program kendisi indirir ve eski sürümlerdeki gibi Windows bir kez izninizi ister. Ayarlar › Güncellemeler'den kendiliğinden
   kurulum kapatılır (o zaman yalnız haber verilir; bütün bilgisayarı ilgilendirdiği için bunu yalnız yönetici değiştirebilir).
 - **Bildirimler:** Ayarlar › Bildirimler (seçenekler tıklayınca görünür) saatin yanında hangi iletilerin çıkacağını belirler:
   **Tüm bildirimler** (varsayılan); **Yalnız önemli bildirimler** (uyarılar ve sizin başlattığınız işlerin sonucu, ör. **Güvenle
   çıkar**'dan sonra "Kabloyu şimdi çekebilirsiniz"; disk takılınca gelen "E: sürücüsü olarak bağlandı" değil) ya da **Bildirimleri
-  tamamen kapat** (uyarılar da çıkmaz; yalnız güncelleme kurulurken Windows izin penceresinden hemen önceki haber kalır). Olanlar
+  tamamen kapat** (uyarılar ve sizin başlattığınız işlerin sonucu da çıkmaz; yalnız Windows kurulum için izin isteyecekse ondan hemen önceki
+  haber kalır). Olanlar
   her durumda günlüğe yazılır. Pencereler (parola, onay ve hata pencereleri)
   bildirim değildir, her zaman açılır.
 
@@ -98,7 +102,7 @@ doğrusu).
 
 ## Yazma (deneysel)
 Diskin **Yazmaya izin ver** düğmesine tıklayın ve uyarıyı onaylayın. Program diski önce baştan sona denetler; her şey yolundaysa
-sürücü **yazılabilir** olarak yeniden bağlanır (birimin altında kırmızı "Yazılabilir (deneysel)"). Artık Gezgin'de dosya kopyalayabilir,
+sürücü **yazılabilir** olarak yeniden bağlanır (birimin altında "yazılabilir (deneysel)"). Artık Gezgin'de dosya kopyalayabilir,
 klasör açabilir, adlandırabilir, silebilir ve dosyaları düzenleyip kaydedebilirsiniz. **Salt okunura dön** değişiklikleri kaydedip
 diski yeniden salt okunur bağlar.
 
@@ -115,8 +119,9 @@ diski yeniden salt okunur bağlar.
   Parola yazmaya açarken yeniden sorulmaz, "Salt okunura dön"de de sorulmaz (anahtar yalnızca bellekte tutulur; disk çıkarılınca
   ya da hizmet durunca silinir, hiçbir yere kaydedilmez; hizmet bir güncellemeyi kurarken anahtar yeni sürüme bellekte devredilir,
   diske yazılmaz, böylece kilidi açık birim açık kalır).
-- Birden çok APFS bölümü olan bir diskte (ör. Mac'te bölümlenmiş bir bellek) her bölümün kendi **«ad»: Yazmaya izin ver**
-  düğmesi vardır; bir bölümü yazmaya açmak öbürlerine dokunmaz.
+- Birden çok APFS bölümü olan bir diskte (ör. Mac'te bölümlenmiş bir bellek) her bölümün birimleri bir arada durur; bölümün kendi
+  **Yazmaya izin ver** düğmesi birimlerinin altındadır ve düğmenin üstünde birim adları soluk yazılır. Bir bölümü yazmaya açmak
+  öbürlerine dokunmaz.
 - Birden çok birimli bir bölüm (ör. yan yana şifresiz ve şifreli birim; 1.7.0) bütün olarak yazmaya açılır: açık olan her birim
   yazılır. İçindeki kilitli şifreli birim kilitli ve dokunulmadan kalır; ona da yazmak için önce **Kilidi aç**, sonra **Yazmaya izin
   ver**. Yazma açıkken kilitli birimin kilidi açılamaz: önce **Salt okunura dön**.
@@ -124,6 +129,8 @@ diski yeniden salt okunur bağlar.
   birimler, donanımla (T2/Apple Silicon) veya dosya başına anahtarla şifrelenmiş birimler, anlık görüntüsü olan (ör. Time Machine)
   diskler, macOS sistem/yedek birimleri, Fusion Drive, kotası olan birimler (birden çok birimli bölümde ayrılmış boyutu olanlar da)
   ve iç yapısında tutarsızlık görülen diskler. Böyle bir birim bulunduğu bölümün tamamını salt okunur bırakır.
+- Mac'te çok uzun bir ad verilmiş dosya ya da klasör (Mac'in sakladığı biçimde 255 bayttan uzun: 255'ten çok Latin harfi ya da
+  85'ten çok Çince karakter) açılır ve kopyalanır, ama yazılabilir sürücüde salt okunur kalır (klasörse içindeki her şeyle); diskin geri kalanına yazılabilir.
 - Mac'te "Çoğalt" ile oluşturulmuş (klon) dosyalar ve macOS'un sıkıştırarak sakladığı dosyalar (çoğunlukla uygulama ve sistem
   dosyaları) 1.9.4'ten beri düzenlenebilir: ilk değişiklikte klon kendi kopyasını alır (öbür kopya olduğu gibi kalır), sıkıştırılmış
   dosya o andan sonra sıkıştırmasız saklanır. Desteklenmeyen bir yöntemle sıkıştırılmış ya da açılmış hâli 4 GiB'tan büyük dosya
@@ -201,7 +208,7 @@ halleriyle gösterilir. Desteklenmeyen bir yöntemle (ör. LZBITMAP) sıkıştı
 
 ## Desteklenmeyenler
 Kilitli şifreli birime yazma; şifreli birimin parolasını değiştirme, şifreleme/şifre çözme; onarım, biçimlendirme; anlık görüntüler (snapshot) ve Time Machine yapısı;
-Fusion Drive; mühürlü macOS sistem birimi; DMG/sparsebundle dosyaları; HFS+; Apple Silicon/T2 dahili disk donanım şifrelemesi.
+Fusion Drive; mühürlü macOS sistem birimi; DMG/sparsebundle dosyaları; HFS+ (böyle bir disk listelenir ama açılmaz); Apple Silicon/T2 dahili disk donanım şifrelemesi.
 
 ## Gizlilik
 Son güncelleme: 2026-12-11. Bağlayıcı olan [İngilizce metindir](README.md#privacy); bu çeviri bilgi amaçlıdır. Aynı metin [worker/PRIVACY.md](worker/PRIVACY.md) dosyasında ve [web sitesinde](https://hashido.zorba.dev/tr/privacy/) de var.

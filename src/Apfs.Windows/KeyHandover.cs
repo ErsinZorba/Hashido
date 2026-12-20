@@ -92,21 +92,49 @@ public static class KeyHandover
     /// Nesneyi açar, sahibi ve DACL'i yalnız <paramref name="owner"/> mı bakar, anahtarları okur ve içeriği sıfırlar. Nesne yoksa, güvenilmezse
     /// ya da biçim tutmazsa boş liste (çağıran anahtarları birimi açtıklarını denemeden kullanmaz; kullanmadıklarını bırakır).
     /// </summary>
-    public static List<VolumeKey> Take(string name, SecurityIdentifier owner)
+    public static List<VolumeKey> Take(string name, SecurityIdentifier owner) => Take(name, owner, out _);
+
+    /// <summary>
+    /// <see cref="Take(string, SecurityIdentifier)"/>; liste boşsa <paramref name="why"/> nedeni söyler (teknik günlük için; 1.9.6: önceden
+    /// beş çıkış da sessizdi): "no-object (Win32 n)", "owner-or-dacl", "view (Win32 n)", "magic", "count n". Anahtar ya da içerik taşımaz.
+    /// </summary>
+    public static List<VolumeKey> Take(string name, SecurityIdentifier owner, out string? why)
     {
         var keys = new List<VolumeKey>();
         using var handle = OpenFileMappingW(FileMapRead | FileMapWrite | ReadControl, false, name);
-        if (handle.IsInvalid || !OnlyOwnerCanOpen(handle, owner)) return keys;
+        if (handle.IsInvalid)
+        {
+            why = $"no-object (Win32 {Marshal.GetLastWin32Error()})";
+            return keys;
+        }
+        if (!OnlyOwnerCanOpen(handle, owner))
+        {
+            why = "owner-or-dacl";
+            return keys;
+        }
         IntPtr view = MapViewOfFile(handle, FileMapRead | FileMapWrite, 0, 0, SectionBytes);
-        if (view == IntPtr.Zero) return keys;
+        if (view == IntPtr.Zero)
+        {
+            why = $"view (Win32 {Marshal.GetLastWin32Error()})";
+            return keys;
+        }
         var buffer = new byte[SectionBytes];
         try
         {
             Marshal.Copy(view, buffer, 0, SectionBytes);
             Marshal.Copy(new byte[SectionBytes], 0, view, SectionBytes); // okunan anahtar nesnede kalmaz
-            if (BitConverter.ToUInt32(buffer, 0) != Magic) return keys;
+            if (BitConverter.ToUInt32(buffer, 0) != Magic)
+            {
+                why = "magic";
+                return keys;
+            }
             int count = BitConverter.ToInt32(buffer, 4);
-            if (count < 1 || count > MaxEntries) return keys;
+            if (count < 1 || count > MaxEntries)
+            {
+                why = $"count {count}";
+                return keys;
+            }
+            why = null;
             for (int i = 0; i < count; i++)
             {
                 var at = buffer.AsSpan(HeaderBytes + i * EntryBytes, EntryBytes);

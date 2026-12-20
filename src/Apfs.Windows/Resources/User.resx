@@ -90,6 +90,12 @@
   <data name="Action.Sponsor" xml:space="preserve">
     <value>Become a sponsor</value>
   </data>
+  <data name="Action.StartService" xml:space="preserve">
+    <value>Start the service</value>
+  </data>
+  <data name="Action.StartingService" xml:space="preserve">
+    <value>Starting…</value>
+  </data>
   <data name="Action.Unlock" xml:space="preserve">
     <value>Unlock</value>
   </data>
@@ -100,7 +106,7 @@
     <value>Could not be opened</value>
   </data>
   <data name="Card.HardwareEncrypted" xml:space="preserve">
-    <value>Encrypted by its Mac's own chip · can't be opened on Windows</value>
+    <value>Encrypted by the chip of the Mac that uses the disk · can't be opened on Windows</value>
   </data>
   <data name="Card.Free" xml:space="preserve">
     <value>{0} free</value>
@@ -124,7 +130,7 @@
     <value>writable (experimental)</value>
   </data>
   <data name="Card.WriteRefused" xml:space="preserve">
-    <value>Writing could not be enabled: {0}</value>
+    <value>Writing could not be enabled: {0} The disk stays open read-only.</value>
   </data>
   <data name="Consent.Heading" xml:space="preserve">
     <value>Help make {0} better?</value>
@@ -180,22 +186,22 @@
     <value>A copy seems to be in progress</value>
   </data>
   <data name="Eject.Detached" xml:space="preserve">
-    <value>Volumes unmounted.</value>
+    <value>Disk released.</value>
   </data>
   <data name="Eject.Ejected" xml:space="preserve">
     <value>The disk was safely ejected.</value>
   </data>
   <data name="Eject.Failed" xml:space="preserve">
-    <value>The disk could not be ejected.</value>
+    <value>The disk could not be ejected. Close the programs using the disk and try again.</value>
   </data>
   <data name="Eject.Remounting" xml:space="preserve">
     <value>{0} The disk is being mounted again.</value>
   </data>
   <data name="Error.OperationFailed" xml:space="preserve">
-    <value>The operation could not be completed.</value>
+    <value>The operation could not be completed. Try again; if it continues, open the log from Settings.</value>
   </data>
   <data name="Error.ServiceUnreachable" xml:space="preserve">
-    <value>Could not reach the service.</value>
+    <value>Could not reach the service. Try again in a few seconds; if it continues, restart the computer.</value>
   </data>
   <data name="Error.Unknown" xml:space="preserve">
     <value>Unknown error.</value>
@@ -208,6 +214,9 @@
   </data>
   <data name="List.Connecting" xml:space="preserve">
     <value>Connecting…</value>
+  </data>
+  <data name="List.HfsPlus" xml:space="preserve">
+    <value>This Mac disk is not APFS (it is HFS+). {0} opens only APFS disks.</value>
   </data>
   <data name="List.NoDiskBody" xml:space="preserve">
     <value>Plug in your Mac disk; it appears here within a few seconds. Your disk opens read-only first; if you want to write to it, you allow that separately with its "Allow writing" button.</value>
@@ -243,10 +252,10 @@
     <value>{0}: some of the latest changes could not be written to the disk (it may have been removed). The disk will open in its previously saved state. Details: {1}</value>
   </data>
   <data name="Notice.ContainerOpenFailed" xml:space="preserve">
-    <value>{0}: the APFS container could not be opened. {1}</value>
+    <value>{0} could not be opened. {1}</value>
   </data>
   <data name="Notice.Detached" xml:space="preserve">
-    <value>The volumes of {0} were unmounted. This disk does not appear as a removable device; to mount it again, use "Scan again".</value>
+    <value>{0} was released; Hashido no longer uses this disk. To mount it again, use "Scan again".</value>
   </data>
   <data name="Notice.DiskMounted" xml:space="preserve">
     <value>{0}: drives {1} were mounted (read-only).</value>
@@ -288,10 +297,10 @@
     <value>The password couldn't be remembered on this computer; you'll be asked for it next time.</value>
   </data>
   <data name="Password.Prompt" xml:space="preserve">
-    <value>This volume is encrypted. To open it, enter the password you use on the Mac.</value>
+    <value>This volume is encrypted. To open it, enter the password you set when you encrypted the disk on the Mac.</value>
   </data>
   <data name="Password.Reassurance" xml:space="preserve">
-    <value>The disk is only read; the password is saved only if you ask.</value>
+    <value>The disk is opened read-only; the password is saved only if you ask.</value>
   </data>
   <data name="Password.Remember" xml:space="preserve">
     <value>Remember on this computer</value>
@@ -318,7 +327,7 @@
     <value>was removed</value>
   </data>
   <data name="Release.SafeToRemove" xml:space="preserve">
-    <value>was unmounted for safe removal; you can remove the disk now</value>
+    <value>was unmounted for safe removal; you can unplug the cable now</value>
   </data>
   <data name="Release.ServiceStopped" xml:space="preserve">
     <value>was unmounted because the service stopped</value>
@@ -381,7 +390,7 @@
     <value>Turn off notifications completely</value>
   </data>
   <data name="Settings.NotifyOffNote" xml:space="preserve">
-    <value>Warnings and the results of what you start are not shown either; only the notice just before Windows asks permission to install an update remains. Everything is still written to the log.</value>
+    <value>Warnings and the results of what you start are not shown either; only if Windows is going to ask permission to install an update, the notice just before it remains. Everything is still written to the log.</value>
   </data>
   <data name="Settings.PasswordsHeading" xml:space="preserve">
     <value>Remembered passwords</value>
@@ -426,7 +435,7 @@
     <value>Install updates automatically</value>
   </data>
   <data name="Settings.UpdateAutoNote" xml:space="preserve">
-    <value>Updates install in the background without asking. Disks in use are never interrupted.</value>
+    <value>Updates install in the background, without a permission prompt. Disks in use are never interrupted.</value>
   </data>
   <data name="Settings.UpdateNotify" xml:space="preserve">
     <value>Tell me when a new version is released</value>
@@ -477,7 +486,7 @@
     <value>Could not unlock.</value>
   </data>
   <data name="Unlock.MountFailed" xml:space="preserve">
-    <value>Could not be mounted.</value>
+    <value>The volume could not be mounted. Eject the disk and plug it in again.</value>
   </data>
   <data name="Unlock.Mounted" xml:space="preserve">
     <value>"{0}" was mounted as {1}.</value>
@@ -497,6 +506,9 @@
   <data name="Update.ConfirmText" xml:space="preserve">
     <value>Attached Mac disks are safely ejected first. Windows will ask for permission to install.</value>
   </data>
+  <data name="Update.ConfirmTextService" xml:space="preserve">
+    <value>Attached Mac disks are safely ejected first. When setup finishes, plug the external disk back in.</value>
+  </data>
   <data name="Update.Downloading" xml:space="preserve">
     <value>Downloading version {0}… {1}%</value>
   </data>
@@ -513,7 +525,7 @@
     <value>Version {0} is available</value>
   </data>
   <data name="Update.Ready" xml:space="preserve">
-    <value>{0} {1} is ready. Click here, then choose Install update.</value>
+    <value>{0} {1} is ready. Click here, then choose "Install update".</value>
   </data>
   <data name="Update.Updated" xml:space="preserve">
     <value>{0} has been updated to version {1}.</value>
@@ -525,7 +537,7 @@
     <value>macOS internal volume ({0})</value>
   </data>
   <data name="Volume.HardwareEncrypted" xml:space="preserve">
-    <value>This volume is encrypted by its Mac's own security chip (T2 or Apple silicon). The key is not on the disk but inside that Mac, so the volume can't be opened on Windows. Your disk is not damaged. Nothing was written to your disk.</value>
+    <value>This volume is encrypted by its Mac's own security chip (T2 or Apple silicon). The key is not on the disk but inside that Mac, so the volume can't be opened on Windows. Your disk is not damaged. Nothing was written to your disk. To reach your files, connect the disk to that Mac.</value>
   </data>
   <data name="Write.AlreadyReadOnly" xml:space="preserve">
     <value>This partition is already read-only.</value>
@@ -562,7 +574,7 @@ Writing is EXPERIMENTAL. Make sure you have a backup of your important files.
 • You can choose "Back to read-only" at any time; your changes are saved.</value>
   </data>
   <data name="Write.EnableFailed" xml:space="preserve">
-    <value>Writing could not be enabled: {0}</value>
+    <value>Writing could not be enabled: {0} The disk stays open read-only; you can still read and copy your files.</value>
   </data>
   <data name="Write.EnableFailedTitle" xml:space="preserve">
     <value>Writing could not be enabled</value>

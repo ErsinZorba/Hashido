@@ -19,10 +19,10 @@
     <value>A file or folder with this name already exists.</value>
   </data>
   <data name="Error.ChecksumMismatch" xml:space="preserve">
-    <value>A block on the disk failed its checksum; this part may be damaged. Nothing was written to your disk.</value>
+    <value>A block on the disk failed its checksum; this part of the disk may be damaged. Nothing was written to your disk. Copy the files you can still read somewhere else and check the disk on a Mac with Disk Utility → First Aid.</value>
   </data>
   <data name="Error.Corrupt" xml:space="preserve">
-    <value>A structure on the disk appears to be damaged. This part could not be read; nothing was written to your disk.</value>
+    <value>A structure on the disk appears to be damaged. This part could not be read; nothing was written to your disk. Copy the files you can still read somewhere else and check the disk on a Mac with Disk Utility → First Aid.</value>
   </data>
   <data name="Error.DirectoryNotEmpty" xml:space="preserve">
     <value>The folder is not empty.</value>
@@ -40,7 +40,7 @@
     <value>The disk could not be read. It may have been removed or be faulty.</value>
   </data>
   <data name="Error.NoValidCheckpoint" xml:space="preserve">
-    <value>None of the APFS container's checkpoints are intact. The disk may be seriously damaged. Nothing was written to your disk.</value>
+    <value>None of the disk's checkpoints are intact. The disk may be seriously damaged. Nothing was written to your disk. Check the disk on a Mac with Disk Utility → First Aid.</value>
   </data>
   <data name="Error.NotApfs" xml:space="preserve">
     <value>This disk or file is not in APFS format.</value>

@@ -19,10 +19,10 @@
     <value>Bu adda bir dosya veya klasör zaten var.</value>
   </data>
   <data name="Error.ChecksumMismatch" xml:space="preserve">
-    <value>Diskteki bir bloğun sağlama toplamı tutmuyor; bu bölüm hasarlı olabilir. Diskinize hiçbir şey yazılmadı.</value>
+    <value>Diskteki bir bloğun sağlama toplamı tutmuyor; diskin bu kısmı hasarlı olabilir. Diskinize hiçbir şey yazılmadı. Okuyabildiğiniz dosyaları başka bir yere kopyalayın ve diski Mac'te Disk İzlencesi → İlk Yardım ile denetleyin.</value>
   </data>
   <data name="Error.Corrupt" xml:space="preserve">
-    <value>Diskteki bir yapı bozuk görünüyor. Bu kısım okunamadı, diskinize hiçbir şey yazılmadı.</value>
+    <value>Diskteki bir yapı bozuk görünüyor. Bu kısım okunamadı, diskinize hiçbir şey yazılmadı. Okuyabildiğiniz dosyaları başka bir yere kopyalayın ve diski Mac'te Disk İzlencesi → İlk Yardım ile denetleyin.</value>
   </data>
   <data name="Error.DirectoryNotEmpty" xml:space="preserve">
     <value>Klasör boş değil.</value>
@@ -40,7 +40,7 @@
     <value>Diskten okunamadı. Disk çıkarılmış veya arızalı olabilir.</value>
   </data>
   <data name="Error.NoValidCheckpoint" xml:space="preserve">
-    <value>APFS kapsayıcısının hiçbir kontrol noktası sağlam değil. Disk ciddi şekilde hasarlı olabilir. Diskinize hiçbir şey yazılmadı.</value>
+    <value>Diskin hiçbir kontrol noktası sağlam değil. Disk ciddi şekilde hasarlı olabilir. Diskinize hiçbir şey yazılmadı. Diski Mac'te Disk İzlencesi → İlk Yardım ile denetleyin.</value>
   </data>
   <data name="Error.NotApfs" xml:space="preserve">
     <value>Bu disk veya dosya APFS biçiminde değil.</value>

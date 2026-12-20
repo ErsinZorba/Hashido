@@ -44,7 +44,11 @@ internal sealed class DiskList
         _stack.Children.Clear();
         var model = DiskViewModel.From(_app);
         if (model.Screen != ListScreen.Disks) _stack.Children.Add(Message(model));
-        else foreach (var d in model.Disks) _stack.Children.Add(DiskBlock(d));
+        else
+        {
+            foreach (var d in model.Disks) _stack.Children.Add(DiskBlock(d));
+            foreach (var o in model.Others) _stack.Children.Add(OtherBlock(o));
+        }
     }
 
     // ---------------- Boş ekranlar (B6) ----------------
@@ -71,7 +75,36 @@ internal sealed class DiskList
             b.Margin = new Thickness(0, Compact ? 8 : 12, 0, 0);
             p.Children.Add(b);
         }
+        // Hizmet kapalıyken "Hizmeti başlat" (UAC) ya da başlatılamadıysa "Günlüğü aç" (1.9.6)
+        if (m.Action is { } a)
+        {
+            var button = new ActionButton(a.Text, a.Kind == ListActionKind.StartService ? ButtonKind.Accent : ButtonKind.Secondary)
+            {
+                BusyText = a.BusyText, Busy = a.Busy, Context = a.Context,
+                HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, Compact ? 12 : 18, 0, 0),
+            };
+            if (a.Kind == ListActionKind.StartService) button.Invoked += async () => await _app.StartServiceAsync();
+            else button.Invoked += async () => await _app.OpenLogAsync();
+            p.Children.Add(button);
+        }
         return p;
+    }
+
+    // ---------------- APFS'siz HFS+ disk (1.9.6) ----------------
+
+    /// <summary>Başlık + tek bilgi satırı ("Bu Mac diski APFS değil (HFS+)…"); düğme yok.</summary>
+    private FrameworkElement OtherBlock(OtherDiskModel m)
+    {
+        var block = new StackPanel { Margin = Compact ? new Thickness(0, 0, 0, 6) : new Thickness(0, 6, 0, 10) };
+        var header = new DockPanel { Margin = Compact ? new Thickness(0) : new Thickness(4, 0, 0, 8), MinHeight = Compact ? 32 : 36 };
+        var title = Compact ? UiKit.Text(m.Title, 12, Role.InkSoft, wrap: false) : Look.Heading(UiKit.Text(m.Title, 17, wrap: false));
+        title.VerticalAlignment = VerticalAlignment.Center;
+        title.TextTrimming = TextTrimming.CharacterEllipsis;
+        header.Children.Add(title);
+        block.Children.Add(header);
+        var line = UiKit.Text(m.Line, Compact ? 12 : 14, Role.InkSoft);
+        block.Children.Add(Compact ? UiKit.Margin(line, 0, 4, 0, 4) : Card(line));
+        return block;
     }
 
     // ---------------- Disk kaydı ----------------
@@ -81,9 +114,9 @@ internal sealed class DiskList
         var d = m.Disk;
         var block = new StackPanel { Margin = Compact ? new Thickness(0, 0, 0, 6) : new Thickness(0, 6, 0, 10) };
 
-        // Başlık: disk adı ("Disk 3 (298 GB)"), sağda "Güvenle çıkar" (geri alınmaz eylem: Alert tonu; panelde yalnız ikon)
+        // Başlık: disk adı ("Disk 3 (298 GB)"), sağda "Güvenle çıkar" (1.9.6: kendi turuncu tonu; sorun kırmızısı değil; panelde yalnız ikon)
         var header = new DockPanel { Margin = Compact ? new Thickness(0) : new Thickness(4, 0, 0, 8), MinHeight = Compact ? 32 : 36 };
-        var eject = Look.Tone(new ActionButton(m.EjectText, ButtonKind.Quiet, EjectGlyph, iconOnly: Compact) { BusyText = m.EjectBusyText, Context = m.Title }, Role.Alert);
+        var eject = Look.Tone(new ActionButton(m.EjectText, ButtonKind.Quiet, EjectGlyph, iconOnly: Compact) { BusyText = m.EjectBusyText, Context = m.Title }, Role.Eject);
         eject.Busy = m.Ejecting;
         eject.Invoked += async () => await _app.EjectAsync(d, Owner());
         eject.VerticalAlignment = VerticalAlignment.Center;
@@ -104,13 +137,26 @@ internal sealed class DiskList
             block.Children.Add(Compact ? UiKit.Margin(none, 0, 4, 0, 4) : Card(none));
         }
         // Yazma bölüm başınadır: tek bölümlü diskte neden birimlerin altında, düğme altta sağda; çok bölümlüde her bölümün nedeni ve
-        // düğmesi o bölümün SON biriminin altında (B14)
+        // düğmesi o bölümün SON biriminin altında (B14). 1.9.6: çok bölümde her bölüm bir grup (aralarında ince çizgi), düğmenin
+        // üstünde hangi birimlere ait olduğu (soluk, tek satır, "…" ile kırpılır) ve erişilebilirlik adında birim adları
+        bool firstGroup = true;
         foreach (var g in m.Partitions)
         {
+            if (m.MultiPartition && !firstGroup) block.Children.Add(GroupRule());
+            firstGroup = false;
             foreach (var v in g.Volumes) block.Children.Add(VolumeRow(d, v));
             if (!m.MultiPartition) continue;
             if (g.RefusedText is { } why) block.Children.Add(Refused(why));
-            if (g.Toggle is { } t) block.Children.Add(Right(WriteToggle(d, t)));
+            if (g.Toggle is { } t)
+            {
+                var toggle = Right(WriteToggle(d, t));
+                if (g.Names is { } names)
+                {
+                    toggle.Context = names;
+                    block.Children.Add(GroupNames(names, toggle));
+                }
+                block.Children.Add(toggle);
+            }
         }
         if (!m.MultiPartition && m.Partitions.Count == 1 && m.Partitions[0].RefusedText is { } reason) block.Children.Add(Refused(reason));
 
@@ -147,11 +193,30 @@ internal sealed class DiskList
     /// düğmenin kendisi "Aç" sütunuyla hizalı (0): kaydırma alanından taşan kısım kesilir, üstüne gelince çıkan zeminin sağ köşeleri
     /// düz görünüyordu (kullanıcı 2026-11-22; düzenek `fit.txt` "overflow" satırıyla yakalar).
     /// </summary>
-    private FrameworkElement Right(FrameworkElement e)
+    private T Right<T>(T e) where T : FrameworkElement
     {
         e.HorizontalAlignment = HorizontalAlignment.Right;
         e.Margin = new Thickness(0, Compact ? 0 : 2, Compact ? 0 : -4, Compact ? 2 : 0);
         return e;
+    }
+
+    /// <summary>Çok bölümlü diskte bölüm grupları arasındaki ince çizgi.</summary>
+    private Border GroupRule()
+    {
+        var rule = new Border { Height = 1, Margin = Compact ? new Thickness(0, 4, 0, 6) : new Thickness(4, 8, 0, 12) };
+        rule.SetResourceReference(Border.BackgroundProperty, "CardStrokeColorDefaultBrush");
+        return rule;
+    }
+
+    /// <summary>Bölüm düğmesinin üstünde birim adları: soluk, tek satır, sağa yaslı, sığmazsa "…"; sağ ucu düğmenin metniyle hizalı.</summary>
+    private TextBlock GroupNames(string names, ActionButton toggle)
+    {
+        var t = UiKit.Text(names, 12, Role.InkSoft, wrap: false);
+        t.TextTrimming = TextTrimming.CharacterEllipsis;
+        t.TextAlignment = TextAlignment.Right;
+        double right = Math.Max(0, toggle.Padding.Right + toggle.Margin.Right);
+        t.Margin = Compact ? new Thickness(38, 2, right, 0) : new Thickness(16 + 30 + 18, 4, right, 0);
+        return t;
     }
 
     /// <summary>Ret nedeni: birim adının hizasından başlar.</summary>

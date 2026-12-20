@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
+using System.Text;
 using Apfs.IO;
 using Microsoft.Win32.SafeHandles;
 
@@ -36,6 +37,7 @@ public sealed class RawDiskDevice : IBlockDevice
 
     private readonly SafeFileHandle _handle;
     private readonly int? _busType;
+    private readonly string? _model;
 
     /// <summary>
     /// İptali de tutmayan okumanın ya da süresinde bitmeyen açılışın bırakıldığı aygıt yolları → an
@@ -120,11 +122,12 @@ public sealed class RawDiskDevice : IBlockDevice
         Length = opened.Length;
         SectorSize = opened.SectorSize;
         _busType = opened.BusType;
+        _model = opened.Model;
         _handle = opened.Handle;
     }
 
     /// <summary>Açılmış aygıt: bilgi sorgularının sonucu ve okuma için bindirmeli tanıtıcı.</summary>
-    internal readonly record struct Opened(long Length, int SectorSize, int? BusType, SafeFileHandle Handle);
+    internal readonly record struct Opened(long Length, int SectorSize, int? BusType, SafeFileHandle Handle, string? Model = null);
 
     /// <summary>Açılış ve bilgi sorguları (süresiz; <see cref="OpenWithin"/> ayrı iş parçacığında çağırır).</summary>
     internal static Opened OpenAndQuery(string devicePath)
@@ -132,14 +135,15 @@ public sealed class RawDiskDevice : IBlockDevice
         long length;
         int sectorSize;
         int? busType;
+        string? model;
         // Bilgi sorguları eşzamanlı tanıtıcıyla (bindirmeli tanıtıcıda OVERLAPPED'sız DeviceIoControl tanımsız davranır)
         using (var info = OpenChecked(devicePath, overlapped: false))
         {
             length = QueryLength(info);
             sectorSize = SectorSizeQuery.Query(info);
-            busType = QueryBusType(info);
+            (busType, model) = QueryDescriptor(info);
         }
-        return new Opened(length, sectorSize, busType, OpenChecked(devicePath, overlapped: true));
+        return new Opened(length, sectorSize, busType, OpenChecked(devicePath, overlapped: true), model);
     }
 
     /// <summary>Süreli açılışın durumu (açılış iş parçacığı ile bekleyen arasında, kendi kilidiyle).</summary>
@@ -299,23 +303,45 @@ public sealed class RawDiskDevice : IBlockDevice
     }
 
     /// <summary>
-    /// Bağlantı türü (STORAGE_BUS_TYPE: 7 USB, 0xB SATA, 0x11 NVMe, 0xF VHD…; açılışta okunur). Öğrenilemezse null. Raporlama için;
-    /// aygıtın adı/seri numarası okunmaz.
+    /// Bağlantı türü (STORAGE_BUS_TYPE: 7 USB, 0xB SATA, 0x11 NVMe, 0xF VHD…; açılışta okunur). Öğrenilemezse null. Raporlama için.
     /// </summary>
     public int? QueryBusType() => _busType;
 
-    private static int? QueryBusType(SafeFileHandle handle)
+    /// <summary>
+    /// Aygıtın kendi bildirdiği üretici + ürün adı (ör. "KIOXIA EXCERIA PLUS G2"; 1.9.6), bağlantı türüyle AYNI sorgudan, açılışta
+    /// okunur; ham (temizlenmemiş), yoksa null. Yalnız disk başlığı ve yerel günlük için (<see cref="DiskName.Meaningful"/>); raporlara
+    /// GİRMEZ. Seri numarası okunmaz.
+    /// </summary>
+    public string? Model => _model;
+
+    private static (int? BusType, string? Model) QueryDescriptor(SafeFileHandle handle)
     {
         Span<byte> query = stackalloc byte[12]; // PropertyId = StorageDeviceProperty (0), QueryType = PropertyStandardQuery (0)
         query.Clear();
         Span<byte> outBuf = stackalloc byte[512];
+        uint n;
         unsafe
         {
             fixed (byte* q = query)
-                if (!DeviceIoControl(handle, IoctlStorageQueryProperty, (IntPtr)q, 12, ref MemoryMarshal.GetReference(outBuf), 512, out uint n, IntPtr.Zero) || n < 32)
-                    return null;
+                if (!DeviceIoControl(handle, IoctlStorageQueryProperty, (IntPtr)q, 12, ref MemoryMarshal.GetReference(outBuf), 512, out n, IntPtr.Zero) || n < 32)
+                    return (null, null);
         }
-        return BitConverter.ToInt32(outBuf[28..]); // STORAGE_DEVICE_DESCRIPTOR.BusType
+        {
+            var returned = outBuf[..(int)Math.Min(n, 512)];
+            // STORAGE_DEVICE_DESCRIPTOR: VendorIdOffset (12), ProductIdOffset (16) → sıfırla biten ASCII; 0 = yok
+            string vendor = AsciiAt(returned, BitConverter.ToUInt32(returned[12..])), product = AsciiAt(returned, BitConverter.ToUInt32(returned[16..]));
+            string model = $"{vendor} {product}".Trim();
+            return (BitConverter.ToInt32(returned[28..]), model.Length > 0 ? model : null); // BusType
+        }
+    }
+
+    /// <summary>Tanımlayıcının içindeki sıfırla biten ASCII metin; konum 0 ya da dışarıdaysa boş.</summary>
+    private static string AsciiAt(ReadOnlySpan<byte> buffer, uint offset)
+    {
+        if (offset == 0 || offset >= buffer.Length) return "";
+        var s = buffer[(int)offset..];
+        int end = s.IndexOf((byte)0);
+        return Encoding.ASCII.GetString(end < 0 ? s : s[..end]);
     }
 
     public void Dispose()

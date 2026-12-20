@@ -31,6 +31,9 @@ public sealed class PipeChannel : ITrayChannel
 /// <param name="WriteNoticeCursor">Onu saklar; null = kayda (HKCU).</param>
 /// <param name="WinFspAvailable">1.9.5: WinFsp DLL'i yüklenebilir mi (hizmete ulaşılamayınca sorulur); null = gerçek yoklama
 /// (<see cref="WinFspProbe.IsAvailable"/>; geliştirme kanalında <c>APFS_DEV_WINFSP_DIR</c> kancası).</param>
+/// <param name="ServiceStartable">1.9.6: hizmet kapalıyken "Hizmeti başlat" gösterilir mi; null = gerçek sorgu
+/// (<see cref="CanStartService"/>).</param>
+/// <param name="StartService">Hizmeti yükseltilmiş başlatır, çıkış kodunu döner; null = <see cref="ServiceControl.StartElevatedAsync"/>.</param>
 public sealed record TrayServices(
     ITrayChannel Channel,
     CredentialStore Credentials,
@@ -43,8 +46,20 @@ public sealed record TrayServices(
     Func<string, bool>? DriveShadowed = null,
     Func<NoticeCursor?>? ReadNoticeCursor = null,
     Action<NoticeCursor>? WriteNoticeCursor = null,
-    Func<bool>? WinFspAvailable = null)
+    Func<bool>? WinFspAvailable = null,
+    Func<bool>? ServiceStartable = null,
+    Func<Task<int>>? StartService = null)
 {
+    /// <summary>
+    /// "Hizmeti başlat" gösterilir mi (yalnız hizmete ulaşılamazken): hizmet kurulu, devre dışı değil ve bir Hashido kurulumu sürmüyor
+    /// (kurulum ortasında hizmet yarım dosyalarla başlamasın). Geliştirme kanalında hiç (gerçek hizmeti başlatırdı).
+    /// </summary>
+    public bool CanStartService() => ServiceStartable?.Invoke()
+        ?? (PipeProtocol.PipeName == PipeProtocol.DefaultPipeName && ServiceControl.IsStartable(PipeProtocol.ServiceName) && !UpdatePolicy.AnySetupRunning());
+
+    /// <summary>Hizmeti UAC ile başlatır; çıkış kodu (<see cref="ServiceControl.Cancelled"/> = UAC reddi).</summary>
+    public Task<int> StartServiceAsync() => StartService?.Invoke() ?? ServiceControl.StartElevatedAsync(PipeProtocol.ServiceName);
+
     /// <summary>WinFsp DLL'i bu makinede yüklenebilir mi (yalnız hizmete ulaşılamadığında, durum değişince bir kez sorulur).</summary>
     public bool IsWinFspAvailable() =>
         WinFspAvailable?.Invoke() ?? WinFspProbe.IsAvailable(dev: PipeProtocol.PipeName != PipeProtocol.DefaultPipeName);

@@ -31,8 +31,9 @@ public static class DiskEjector
 
     public sealed record Target(string DiskInstanceId, string EjectInstanceId, bool Removable);
 
-    /// <summary>Çıkarmanın sonucu. Ret olursa <paramref name="Error"/> kullanıcıya gösterilecek neden, <paramref name="Code"/> rapor kodu.</summary>
-    public readonly record struct Result(bool Ok, string? Error, string? Code);
+    /// <summary>Çıkarmanın sonucu. Ret olursa <paramref name="Error"/> kullanıcıya gösterilecek neden, <paramref name="Code"/> rapor kodu.
+    /// <paramref name="AlreadyRemoved"/>: Windows aygıtı zaten çıkarılmış bildirdi (başarı sayılır).</summary>
+    public readonly record struct Result(bool Ok, string? Error, string? Code, bool AlreadyRemoved = false);
 
     /// <summary>Windows'un kendi aygıt yöneticisiyle çalışan çıkarıcı.</summary>
     public static IDiskEjector Default { get; } = new SystemEjector();
@@ -66,12 +67,25 @@ public static class DiskEjector
         var veto = new char[260];
         // Veto adı için ara bellek verildiğinde Windows kendi penceresini göstermez (hizmetten çağrılabilir).
         uint cr = CM_Request_Device_EjectW(node, out int vetoType, veto, (uint)veto.Length, 0);
+        return Interpret(cr, vetoType, new string(veto).TrimEnd('\0'));
+    }
+
+    /// <summary>
+    /// Windows'un çıkarma cevabının kararı (saf; gerçek çıkarıcı ve geliştirme sahtesi ikisi de bunu çağırır):
+    /// <paramref name="cr"/> aygıt yöneticisinin dönüş kodu, <paramref name="vetoType"/> PNP_VETO_TYPE, <paramref name="who"/>
+    /// Windows'un bildirdiği reddedenin adı.
+    /// </summary>
+    public static Result Interpret(uint cr, int vetoType, string who)
+    {
         if (cr == CrSuccess && vetoType == 0) return new Result(true, null, null);
-        string who = new string(veto).TrimEnd('\0');
+        // "Zaten çıkarılmış" (1.9.6; sahada eject fail VetoAlreadyRemoved): aygıt yok = çıkarılmış ("aygıt bulunamadı"
+        // yoluyla aynı karar); yeniden denenmez, disk yeniden bağlanmaz
+        if (vetoType == VetoAlreadyRemoved) return new Result(true, null, null, AlreadyRemoved: true);
         return new Result(false, RefusalText(cr, vetoType, who), RefusalCode(cr, vetoType));
     }
 
     private const uint CrRemoveVetoed = 0x17;
+    private const int VetoAlreadyRemoved = 13; // PNP_VetoAlreadyRemoved
 
     /// <summary>PNP_VETO_TYPE adları (cfg.h); rapor kodunda "Veto" önekiyle.</summary>
     private static readonly string[] VetoNames =

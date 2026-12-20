@@ -19,10 +19,10 @@
     <value>Un fichier ou un dossier portant ce nom existe déjà.</value>
   </data>
   <data name="Error.ChecksumMismatch" xml:space="preserve">
-    <value>Un bloc du disque n'a pas passé la vérification de sa somme de contrôle ; cette partie est peut-être endommagée. Rien n'a été écrit sur votre disque.</value>
+    <value>Un bloc du disque n'a pas passé la vérification de sa somme de contrôle ; cette partie du disque est peut-être endommagée. Rien n'a été écrit sur votre disque. Copiez ailleurs les fichiers que vous pouvez encore lire, puis vérifiez le disque sur un Mac avec Utilitaire de disque → S.O.S.</value>
   </data>
   <data name="Error.Corrupt" xml:space="preserve">
-    <value>Une structure du disque semble endommagée. Cette partie n'a pas pu être lue ; rien n'a été écrit sur votre disque.</value>
+    <value>Une structure du disque semble endommagée. Cette partie n'a pas pu être lue ; rien n'a été écrit sur votre disque. Copiez ailleurs les fichiers que vous pouvez encore lire, puis vérifiez le disque sur un Mac avec Utilitaire de disque → S.O.S.</value>
   </data>
   <data name="Error.DirectoryNotEmpty" xml:space="preserve">
     <value>Le dossier n'est pas vide.</value>
@@ -40,7 +40,7 @@
     <value>Le disque n'a pas pu être lu. Il a peut-être été retiré ou il est défectueux.</value>
   </data>
   <data name="Error.NoValidCheckpoint" xml:space="preserve">
-    <value>Aucun des points de contrôle du conteneur APFS n'est intact. Le disque est peut-être gravement endommagé. Rien n'a été écrit sur votre disque.</value>
+    <value>Aucun des points de contrôle du disque n'est intact. Le disque est peut-être gravement endommagé. Rien n'a été écrit sur votre disque. Vérifiez le disque sur un Mac avec Utilitaire de disque → S.O.S.</value>
   </data>
   <data name="Error.NotApfs" xml:space="preserve">
     <value>Ce disque ou ce fichier n'est pas au format APFS.</value>

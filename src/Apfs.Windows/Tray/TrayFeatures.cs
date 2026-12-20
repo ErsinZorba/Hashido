@@ -836,7 +836,7 @@ public sealed partial class TrayFeatures : IDisposable
         string version = _serviceUpdate?.Invoke()?.Version ?? "";
         if (app.Status?.Disks is { Count: > 0 }
             && !await AppController.ModalAsync(() => _host.ConfirmAsync(owner, WinText.U("Update.ConfirmHeading", Branding.ProductName, version),
-                WinText.U("Update.ConfirmText"), WinText.U("Action.Install"), ConfirmTone.Caution))) return true;
+                WinText.U("Update.ConfirmTextService"), WinText.U("Action.Install"), ConfirmTone.Caution))) return true; // izin penceresi yok
         var (ok, ejected) = await EjectAllAsync(app, owner);
         if (!ok) return true; // vazgeçildi ya da çıkarılamadı (çıkarılanlar geri bağlandı)
         var answer = await SendQuietly(send, "update-install", false);

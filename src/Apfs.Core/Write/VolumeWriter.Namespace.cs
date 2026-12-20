@@ -63,6 +63,17 @@ public sealed partial class VolumeWriter
         return list;
     }
 
+    /// <summary>
+    /// Sert bağlı dosyanın bir bağı silinir ya da taşınırsa birincil ad kalan kardeşlerden yenilenir (<see cref="SyncPrimaryName"/>):
+    /// kardeşlerden biri Mac'in 255 bayttan uzun adıysa işlem reddedilir (1.9.6, inceleme) — yazıcı uzun adı inode'a da taşımaz.
+    /// </summary>
+    private void RefuseLongSibling(ulong inodeId, InodeRecord ino)
+    {
+        if (ino.IsDirectory || ino.ChildrenOrLinks <= 1) return;
+        foreach (var (_, _, name) in Siblings(inodeId))
+            if (ApfsNames.IsLongerThanWritable(name)) throw new ApfsException(ApfsErrorCode.NameTooLong, CoreText.T("VolWriter.LongNameLocked"));
+    }
+
     /// <summary>Inode'un birincil adı/üstü: kardeş varsa en küçük kimlikli kardeşinki.</summary>
     private void SyncPrimaryName(InodeRecord ino, ulong inodeId)
     {
@@ -84,8 +95,10 @@ public sealed partial class VolumeWriter
         // Denetim (hiçbir şey değişmez; bkz. Mutate)
         var parent = RequireDirectory(parentId);
         var de = FindEntry(parentId, name) ?? throw new ApfsException(ApfsErrorCode.NotFound, name);
+        RefuseLongEntry(de);
         var target = GetInode(de.FileId) ?? throw ApfsException.Corrupt(CoreText.T("VolWriter.EntryInodeMissing", de.Name));
         if (target.IsDirectory && target.ChildrenOrLinks != 0) throw new ApfsException(ApfsErrorCode.DirectoryNotEmpty, de.Name);
+        RefuseLongSibling(de.FileId, target);
         var (key, val) = DrecRecord(parentId, de);
         EnsureSpace(Room.Release, DeleteCost(parentId, key, de.FileId, target)); // yer açar: pay kullanılabilir (dolu diskte silinebilsin)
         Mutate(() => DeleteCore(parentId, parent, de, target, key, val));
@@ -186,7 +199,9 @@ public sealed partial class VolumeWriter
         var srcParent = RequireDirectory(srcParentId);
         RequireDirectory(dstParentId);
         var de = FindEntry(srcParentId, srcName) ?? throw new ApfsException(ApfsErrorCode.NotFound, srcName);
+        RefuseLongEntry(de);
         var ino = GetInode(de.FileId) ?? throw ApfsException.Corrupt(CoreText.T("VolWriter.EntryInodeMissing", de.Name));
+        RefuseLongSibling(de.FileId, ino);
 
         if (ino.IsDirectory)
         {
@@ -201,6 +216,7 @@ public sealed partial class VolumeWriter
         }
 
         var existing = FindCollision(dstParentId, dstName);
+        if (existing is not null) RefuseLongEntry(existing); // ad normalleştirmeyle uzun bir girdiye düşebilir (NFD daha uzun)
         bool sameItem = existing is not null && existing.FileId == de.FileId && dstParentId == srcParentId;
         bool replaceExisting = existing is not null && !sameItem;
         var cost = RenameCost;
@@ -211,6 +227,7 @@ public sealed partial class VolumeWriter
             if (other.IsDirectory != ino.IsDirectory) throw new ApfsException(ApfsErrorCode.AlreadyExists, dstName);
             // Delete'in denetimleri burada: değişiklik evresindeki Delete sıradan bir hatayla düşerse oturum arızalanırdı
             if (other.IsDirectory && other.ChildrenOrLinks != 0) throw new ApfsException(ApfsErrorCode.DirectoryNotEmpty, existing.Name);
+            RefuseLongSibling(existing.FileId, other);
             var (existingKey, _) = DrecRecord(dstParentId, existing);
             cost += DeleteCost(dstParentId, existingKey, existing.FileId, other); // içteki Delete burada denetlenir (değişiklik evresinde denetlenmez)
         }

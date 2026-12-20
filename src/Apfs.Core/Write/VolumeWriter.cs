@@ -294,10 +294,19 @@ public sealed partial class VolumeWriter
     {
         if (name.Length == 0 || name is "." or "..") throw new ApfsException(ApfsErrorCode.InvalidArgument, CoreText.T("VolWriter.InvalidName"));
         if (name.Contains('/') || name.Contains('\0')) throw new ApfsException(ApfsErrorCode.InvalidArgument, CoreText.T("VolWriter.InvalidNameChar"));
-        if (Encoding.UTF8.GetByteCount(name) > 255) throw new ApfsException(ApfsErrorCode.NameTooLong, CoreText.T("VolWriter.NameTooLong"));
+        if (ApfsNames.IsLongerThanWritable(name)) throw new ApfsException(ApfsErrorCode.NameTooLong, CoreText.T("VolWriter.NameTooLong"));
         foreach (char c in name)
             if (c is >= Bin.NameEscapeFirst and <= Bin.NameEscapeLast)
                 throw new ApfsException(ApfsErrorCode.InvalidName, CoreText.T("VolWriter.InvalidNameEscape"));
+    }
+
+    /// <summary>
+    /// Mac'in 255 bayttan uzun adla yazdığı var olan girdi (1.9.6): silinmez, taşınmaz, adı değişmez, üzerine yazılmaz — hiçbir şey
+    /// yazılmadan NameTooLong. Güvence sürücünün kilidine bağlı kalmaz (sürücü zaten kilitler).
+    /// </summary>
+    private static void RefuseLongEntry(DirEntry de)
+    {
+        if (ApfsNames.IsLongerThanWritable(de.Name)) throw new ApfsException(ApfsErrorCode.NameTooLong, CoreText.T("VolWriter.LongNameLocked"));
     }
 
     private InodeRecord RequireDirectory(ulong dirId)

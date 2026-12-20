@@ -10,6 +10,9 @@ namespace Apfs.Partitions;
 /// verisinden ayrılmasın), salt okunur açılır; yazmaya açılmaz (yazıcı öbür bölümün verisine yazabilirdi).</param>
 public sealed record ApfsPartition(long Offset, long Length, int Index, string Description, bool OverlapsOther = false);
 
+/// <summary>Bir diskin sınıflaması (1.9.6): APFS bölümleri ve APFS yoksa diskin HFS+ (Mac'in eski biçimi) olup olmadığı.</summary>
+public sealed record DiskSurvey(IReadOnlyList<ApfsPartition> Apfs, bool HfsPlus);
+
 /// <summary>GPT bölüm tablosunu okuyup APFS bölümlerini bulur. Bölüm tablosu yoksa aygıtın tamamını kapsayıcı kabul eder.</summary>
 public static class PartitionLocator
 {
@@ -23,11 +26,28 @@ public static class PartitionLocator
     private const long MaxTableBytes = 4L << 20;
     private const int MaxApfsPartitions = 1024;
 
-    public static IReadOnlyList<ApfsPartition> FindApfsPartitions(IBlockDevice device)
+    /// <summary>Apple'ın HFS+ bölüm türü (GPT).</summary>
+    public static readonly Guid HfsPlusPartitionType = Guid.Parse("48465300-0000-11AA-AA11-00306543ECAC");
+    /// <summary>MBR'de Apple HFS/HFS+ bölüm türü baytı.</summary>
+    private const byte MbrHfsType = 0xAF;
+    /// <summary>HFS+ birim başlığı birimin başından bu kadar sonra; imza "H+" (sürüm 4) ya da "HX" (sürüm 5), büyük sonlu.</summary>
+    private const int HfsHeaderOffset = 1024;
+
+    public static IReadOnlyList<ApfsPartition> FindApfsPartitions(IBlockDevice device) => Survey(device).Apfs;
+
+    /// <summary>
+    /// Diskin APFS bölümleri; APFS yoksa diskin Mac'in eski biçimi HFS+ olup olmadığı (1.9.6: böyle disk sessizce atlanıyordu,
+    /// kullanıcı "takılı değil" sanıyordu). HFS+: GPT'de Apple HFS+ bölüm türü; gerçek (koruyucu olmayan) MBR'de 0xAF türü VE
+    /// bölümün başında HFS+ imzası; bölüm tablosu yoksa diskin başında imza (MBR ve bölümsüz yolda imza şart: yanlış eşleşme
+    /// olmasın). MBR bölümünün imzası okunamazsa sessizce "HFS+ değil" (bugün sessiz olan disk "okunamadı" uyarısı üretmesin).
+    /// APFS'li diskte <see cref="DiskSurvey.HfsPlus"/> hep false (bugünkü akış).
+    /// </summary>
+    public static DiskSurvey Survey(IBlockDevice device)
     {
-        // Doğrudan bir APFS kapsayıcısı mı (bölüm tablosu olmayan görüntü)?
+        // Doğrudan bir APFS kapsayıcısı mı (bölüm tablosu olmayan görüntü)? Yalnız süper bloğun başı okunur: LBA 1 okunamayan
+        // diskte yedek GPT'ye düşme bozulmasın (HFS+ imzası sonda, ayrı ve sessiz okunur)
         if (LooksLikeContainer(device, 0))
-            return [new ApfsPartition(0, device.Length, 0, CoreText.U("Partition.Unpartitioned"))];
+            return new([new ApfsPartition(0, device.Length, 0, CoreText.U("Partition.Unpartitioned"))], false);
 
         // GPT başlığı 1. LBA'dadır; sektör boyutu 512 veya 4096 olabilir.
         bool? protectiveMbr = null;
@@ -41,14 +61,46 @@ public static class PartitionLocator
             // Birincil imza kayıpsa, MBR'ye çevrilmiş disklerde kalmış eski bir GPT yedeğini kullanma.
             if (!hasPrimary && !(protectiveMbr ??= HasProtectiveMbr(device, ref readError))) continue;
 
-            var partitions = ParseGpt(device, hasPrimary ? primary : null, sector, ref readError, out string? candidateProblem);
-            if (partitions is not null) return partitions;
+            var partitions = ParseGpt(device, hasPrimary ? primary : null, sector, ref readError, out string? candidateProblem, out bool hfs);
+            if (partitions is not null) return new(partitions, partitions.Count == 0 && hfs);
             problem ??= candidateProblem;
         }
         if (readError is not null) ExceptionDispatchInfo.Throw(readError);
         if (problem is not null) throw ApfsException.Corrupt(problem);
-        return [];
+        return new([], protectiveMbr != true && device.Length >= ApfsConstants.MinBlockSize && IsHfsWithoutGpt(device));
     }
+
+    /// <summary>
+    /// GPT'siz disk HFS+ mı: geçerli MBR'de bölüm girdisi varsa yalnız 0xAF türlü bir bölümün başındaki imza; MBR boşsa (imza yok ya da
+    /// bütün girdiler boş) diskin başındaki imza (bölümsüz HFS+ birimi). Okunamayan her şey sessizce "HFS+ değil".
+    /// </summary>
+    private static bool IsHfsWithoutGpt(IBlockDevice device)
+    {
+        Exception? ignored = null;
+        var head = new byte[512];
+        if (!TryRead(device, 0, head, ref ignored)) return false;
+        bool mbr = Bin.U16(head, 510) == 0xAA55;
+        bool anyEntry = false;
+        for (int o = 446; mbr && o < 510; o += 16)
+        {
+            byte type = head[o + 4];
+            if (type == 0) continue;
+            anyEntry = true;
+            if (type != MbrHfsType) continue;
+            long start = Bin.U32(head, o + 8), count = Bin.U32(head, o + 12);
+            long offset = start * device.SectorSize;
+            if (start == 0 || count == 0 || offset + HfsHeaderOffset + 4 > device.Length) continue;
+            var sig = new byte[4];
+            if (TryRead(device, offset + HfsHeaderOffset, sig, ref ignored) && IsHfsSignature(sig)) return true;
+        }
+        if (anyEntry) return false;
+        var bare = new byte[4];
+        return TryRead(device, HfsHeaderOffset, bare, ref ignored) && IsHfsSignature(bare);
+    }
+
+    /// <summary>HFS+ birim başlığının imzası ve sürümü: "H+" 4 ya da "HX" 5 (büyük sonlu).</summary>
+    private static bool IsHfsSignature(ReadOnlySpan<byte> s) =>
+        s.Length >= 4 && s[0] == (byte)'H' && s[2] == 0 && (s[1] == (byte)'+' && s[3] == 4 || s[1] == (byte)'X' && s[3] == 5);
 
     /// <summary>
     /// Diskteki APFS kapsayıcılarının kimliği: bölüm konumu/boyu + bölüm başındaki ilk 4 KiB'ın (blok 0) SHA-256'sı.
@@ -115,15 +167,16 @@ public static class PartitionLocator
     /// <see cref="ParseEntries"/> atlar.
     /// </summary>
     private static List<ApfsPartition>? ParseGpt(IBlockDevice device, byte[]? primary, int sector,
-        ref Exception? readError, out string? problem)
+        ref Exception? readError, out string? problem, out bool hfsPlus)
     {
         long sectors = device.Length / sector;
         problem = null;
+        hfsPlus = false;
         byte[] table;
         if (primary is not null)
         {
             if (TryReadTable(device, primary, sector, 1, ref readError, out table, out string primaryProblem))
-                return ParseEntries(device, primary, table, sector);
+                return ParseEntries(device, primary, table, sector, out hfsPlus);
             problem = primaryProblem;
         }
 
@@ -135,7 +188,7 @@ public static class PartitionLocator
             var backup = new byte[sector];
             if (!TryRead(device, lba * sector, backup, ref readError) || !HasGptSignature(backup)) continue;
             if (TryReadTable(device, backup, sector, lba, ref readError, out table, out _))
-                return ParseEntries(device, backup, table, sector);
+                return ParseEntries(device, backup, table, sector, out hfsPlus);
             problem ??= CoreText.T("Partition.GptHeaderInvalid");
         }
         return null;
@@ -185,8 +238,10 @@ public static class PartitionLocator
         return true;
     }
 
-    private static List<ApfsPartition> ParseEntries(IBlockDevice device, byte[] header, byte[] table, int sector)
+    /// <param name="hfsPlus">Tabloda Apple HFS+ türlü (aralığı ters olmayan) bir girdi var.</param>
+    private static List<ApfsPartition> ParseEntries(IBlockDevice device, byte[] header, byte[] table, int sector, out bool hfsPlus)
     {
+        hfsPlus = false;
         uint count = Bin.U32(header, 80);
         uint entrySize = Bin.U32(header, 84);
         ulong firstUsable = Bin.U64(header, 40), lastUsable = Bin.U64(header, 48);
@@ -201,7 +256,9 @@ public static class PartitionLocator
             var type = new Guid(entry[..16]);
             if (type == Guid.Empty || type == ApfsPartitionType) continue;
             ulong f = Bin.U64(entry, 32), l = Bin.U64(entry, 40);
-            if (f <= l) others.Add((f, l));
+            if (f > l) continue;
+            others.Add((f, l));
+            if (type == HfsPlusPartitionType) hfsPlus = true;
         }
         // En çok 1024 APFS bölümü (önceki tablo sınırının izin verdiği kadar): çok girdili tablo örtüşme denetimini (n²)
         // ve hizmetin bölüm başına işini büyütmesin; gerçek disklerde birkaç APFS bölümü olur

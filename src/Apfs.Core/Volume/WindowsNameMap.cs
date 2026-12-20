@@ -80,10 +80,13 @@ public sealed class WindowsNameMap
     }
 
     /// <summary>
-    /// Girdi haritadan mı gösterilir: tuhaf ad (<see cref="IsOdd"/>) ya da Windows adı aygıt adı sayılan ad. Böyle girdi bugünkü
-    /// aramayla bulunsa da "bulundu" sayılmaz (yazılabilir sürücüde kilitli).
+    /// Girdi haritadan mı gösterilir: tuhaf ad (<see cref="IsOdd"/>), Windows adı aygıt adı sayılan ad ya da (1.9.6) Windows'un
+    /// bileşen sınırından (255 UTF-16 birimi) uzun Mac adı — Windows listede böyle adı kesiyordu (ölçüldü: 200 emojilik ad yarım vekil
+    /// karakterle 255 birime kesildi, açılamadı); ek düzeneği onu sınıra sığan "~2"li adla gösterir. Böyle girdi bugünkü aramayla bulunsa
+    /// da "bulundu" sayılmaz (yazılabilir sürücüde kilitli).
     /// </summary>
-    public static bool IsMapped(string apfsName) => IsOdd(apfsName) || WindowsNames.IsReserved(WindowsNames.ToWindows(apfsName));
+    public static bool IsMapped(string apfsName) =>
+        IsOdd(apfsName) || apfsName.Length > MaxComponentLength || WindowsNames.IsReserved(WindowsNames.ToWindows(apfsName));
 
     /// <summary>
     /// Girdi bu klasörde haritadan mı gösterilir: adından (<see cref="IsMapped(string)"/>) ya da duyarlı birimde harf büyüklüğü
@@ -97,13 +100,15 @@ public sealed class WindowsNameMap
 
     /// <summary>
     /// Windows adının girdisi; <paramref name="canonical"/> = bugünkü yolla bulundu (Mac adı eşlemeden geri çevrilmiş ad: adla yapılan
-    /// işlemler bu girdiyi hedefler). false: haritadan (tuhaf ad; yazılabilir sürücüde dokunulmaz).
+    /// işlemler bu girdiyi hedefler). false: haritadan (tuhaf ad; yazılabilir sürücüde dokunulmaz) ya da (1.9.6) Mac'in 255
+    /// bayttan uzun adla yazdığı girdi (<see cref="ApfsNames.IsLongerThanWritable"/>): asıl adıyla görünür ve bulunur ama yazılabilir
+    /// sürücüde eşlenmiş adlar gibi KİLİTLİ (yazıcı böyle adın anahtarını kurmaz); klasörse altı da.
     /// </summary>
     public static DirEntry? Find(DirectoryIndex dir, string windowsName, out bool canonical)
     {
         if (dir.Find(WindowsNames.FromWindows(windowsName)) is { } e && !IsMapped(dir, e))
         {
-            canonical = true;
+            canonical = !ApfsNames.IsLongerThanWritable(e.Name);
             return e;
         }
         canonical = false;
@@ -145,7 +150,8 @@ public sealed class WindowsNameMap
             // Adın bugünkü araması başka bir girdi bulmuyorsa (kaçış aralıklı ad kendini bulur; ikizinden yalnız dizindeki ilki) ve
             // duyarlı birimde adını koruyan bir sıradan girdi aynı ada harf büyüklüğü dışında düşmüyorsa
             var same = dir.Find(WindowsNames.FromWindows(w));
-            if ((same is null || ReferenceEquals(same, e)) && !HeldByKeptEntry(dir, w, e, twins) && byWindows.TryAdd(w, e)) display[e] = w;
+            if (w.Length <= MaxComponentLength && (same is null || ReferenceEquals(same, e)) && !HeldByKeptEntry(dir, w, e, twins)
+                && byWindows.TryAdd(w, e)) display[e] = w;
             else shadowed.Add((e, w));
         }
         if (twins is not null)

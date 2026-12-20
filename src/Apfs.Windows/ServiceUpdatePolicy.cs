@@ -79,6 +79,29 @@ public static class ServiceUpdatePolicy
     /// <summary>Geliştirme kipinde iz HKLM yerine bu dosyada.</summary>
     public static string DevPendingPath(string pipe) => Path.Combine(DevUpdatesDirectory(pipe), "pending.txt");
 
+    /// <summary>
+    /// "Devri okudum" işareti (1.9.6): yeni hizmet açılışta devir okumasını bitirince (boş da olsa, hata da olsa) izin <c>at=</c>
+    /// alanının HAM dizesini <see cref="TrayRestart.KeyPath"/> anahtarına bu adla yazar; sessiz kurulumda (kip 2) setup çıkmadan bunu
+    /// bekler (en çok 30 sn), çünkü devir nesnesini yaşatan tek tutucu odur.
+    /// </summary>
+    public const string HandoverDoneValueName = "HandoverDone";
+
+    /// <summary>Geliştirme kipinde işaret HKLM yerine bu dosyada (iz dosyasının yanında).</summary>
+    public static string DevHandoverDonePath(string pipe) => Path.Combine(DevUpdatesDirectory(pipe), "handover-done.txt");
+
+    /// <summary>İzin <c>at=</c> alanının ham dizesi (yalnız rakam, ≤ 19); iz yok ya da alan bulunamıyorsa null (setup da bulamaz → beklemez).</summary>
+    public static string? RawAt(string? value)
+    {
+        if (string.IsNullOrEmpty(value) || value.Length > 200) return null;
+        foreach (var part in value.Split(';'))
+            if (part.StartsWith("at=", StringComparison.Ordinal))
+            {
+                string at = part[3..];
+                return at.Length is > 0 and <= 19 && at.All(char.IsAsciiDigit) ? at : null;
+            }
+        return null;
+    }
+
     /// <summary>Bundan eski iz yok sayılır (yarıda kalmış kurulumun izi sonraki bir açılışta "güncellendi" dedirtmesin).</summary>
     public static readonly TimeSpan PendingMaxAge = TimeSpan.FromMinutes(30);
 

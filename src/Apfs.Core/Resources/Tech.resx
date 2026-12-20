@@ -1527,6 +1527,9 @@
   <data name="VolWriter.NameTooLong" xml:space="preserve">
     <value>name too long (at most 255 bytes)</value>
   </data>
+  <data name="VolWriter.LongNameLocked" xml:space="preserve">
+    <value>this entry was written on the Mac with a name longer than 255 bytes; it can be read but not changed, moved or deleted from Windows</value>
+  </data>
   <data name="VolWriter.NotADirectory" xml:space="preserve">
     <value>not a directory</value>
   </data>

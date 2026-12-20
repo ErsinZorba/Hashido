@@ -32,9 +32,7 @@ internal sealed class DevEjector(int[] vetoes) : IDiskEjector
         int veto = vetoes[i];
         if (int.TryParse(Environment.GetEnvironmentVariable("APFS_DEV_EJECT_VETO_DELAY_MS"), out int delay) && delay > 0) Thread.Sleep(delay);
         ServiceLog.Write($"APFS_DEV_EJECT_VETO {veto}");
-        const uint crRemoveVetoed = 0x17;
-        return veto == 0
-            ? new DiskEjector.Result(true, null, null)
-            : new DiskEjector.Result(false, DiskEjector.RefusalText(crRemoveVetoed, veto, ""), DiskEjector.RefusalCode(crRemoveVetoed, veto));
+        const uint crSuccess = 0, crRemoveVetoed = 0x17;
+        return DiskEjector.Interpret(veto == 0 ? crSuccess : crRemoveVetoed, veto, "");
     }
 }

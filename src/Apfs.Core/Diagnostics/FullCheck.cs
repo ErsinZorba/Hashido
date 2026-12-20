@@ -687,7 +687,7 @@ public static partial class FullCheck
                 case JType.DirRec:
                     var de = ApfsVolume.ParseDirRec(e.Key, e.Value);
                     if (de is null) { r.Error(CoreText.T("Check.UnnamedDirEntry", label, id)); break; }
-                    if (!ValidEntryName(e.Key)) r.Error(CoreText.T("Check.DirEntryNameInvalid", label, id));
+                    if (EntryNameProblem(e.Key) is { } nameProblem) r.Error(CoreText.T("Check.DirEntryNameInvalid", label, id), nameProblem);
                     else if (!ValidUtf8Name(e.Key)) r.Error(CoreText.T("Check.DirEntryNameNotUtf8", label, id));
                     // Temizlenebilir dosya girdisi (üst 7; 1.9.3): yazıcı bu girdileri dosya değişince/silinince güncel tutamaz
                     if (id == PurgeableDirId) Block("Check.LabelPurgeable", CoreText.T("Check.LabelPurgeable"));
@@ -927,16 +927,22 @@ public static partial class FullCheck
 
     /// <summary>
     /// Dizin girdisinin adı (1.9.1; apfsck key.c read_dir_rec_key): NUL ile biter, içinde başka NUL yok (ad uzunluğu NUL
-    /// dahil), en çok 256 bayt; "." ve ".." değil, "/" içermez (POSIX yol ayırıcısı; Finder'ın "/"su diskte ":" durur). Böyle bir
-    /// girdi okuyucuda kesik ya da yol bileşeni gibi görünür, yazıcıda başka bir girdiyle karışabilir.
+    /// dahil), "." ve ".." değil, "/" içermez (POSIX yol ayırıcısı; Finder'ın "/"su diskte ":" durur). Böyle bir girdi okuyucuda kesik
+    /// ya da yol bileşeni gibi görünür, yazıcıda başka bir girdiyle karışabilir. Uzunluk sınırı biçiminki: NUL dahil 1023 bayt (10 bitlik
+    /// alan; 1.9.6 — önce apfsck'in kendi tamponundan gelen 256'ydı ve macOS 26'nın yazdığı uzun adlı diski reddediyordu; uzun adlı
+    /// girdi yazılabilir sürücüde kilitli). Sorun varsa alt kodu (rapor anahtarının sonu), yoksa null.
     /// </summary>
-    private static bool ValidEntryName(byte[] key)
+    private static string? EntryNameProblem(byte[] key)
     {
         int hashedLen = (int)(Bin.U32(key, 8) & 0x3FF);
         var name = 12 + hashedLen == key.Length ? key.AsSpan(12) : key.AsSpan(10);
-        if (name.Length is 0 or > 256 || name[^1] != 0 || name.IndexOf((byte)0) != name.Length - 1) return false;
+        if (name.Length == 0) return "Empty";
+        if (name.Length > 1023) return "TooLong";
+        if (name[^1] != 0) return "NoNul";
+        if (name.IndexOf((byte)0) != name.Length - 1) return "InnerNul";
         var bare = name[..^1];
-        return !bare.SequenceEqual("."u8) && !bare.SequenceEqual(".."u8) && bare.IndexOf((byte)'/') < 0;
+        if (bare.SequenceEqual("."u8) || bare.SequenceEqual(".."u8)) return "Dot";
+        return bare.IndexOf((byte)'/') >= 0 ? "Slash" : null;
     }
 
     /// <summary>

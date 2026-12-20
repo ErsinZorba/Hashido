@@ -3,7 +3,7 @@
 ; WinFsp yoksa (veya 2.1'den eskiyse) içindeki resmi WinFsp kurulum paketini sessizce kurar.
 
 #ifndef AppVersion
-  #define AppVersion "1.9.5"
+  #define AppVersion "1.9.6"
 #endif
 ; Görünen ad: src/Apfs.Windows/Branding.cs ProductName ile aynı olmalı (BrandingTests). Metinler adı {#AppName} ile alır.
 #define AppName "Hashido"
@@ -104,7 +104,7 @@ it.InstallingService=Installazione del servizio in background...
 ja.InstallingService=バックグラウンド サービスをインストールしています...
 ko.InstallingService=백그라운드 서비스를 설치하는 중...
 en.WinFspFailed=WinFsp could not be installed (code %1). Mac disks cannot be mounted. Install WinFsp from https://winfsp.dev and run this setup again.
-tr.WinFspFailed=WinFsp kurulamadı (kod %1). Mac diskleri bağlanamaz. WinFsp'i https://winfsp.dev adresinden kurup programı yeniden kurun.
+tr.WinFspFailed=WinFsp kurulamadı (kod %1). Mac diskleri bağlanamaz. WinFsp'i https://winfsp.dev adresinden kurup bu kurulumu yeniden çalıştırın.
 de.WinFspFailed=WinFsp konnte nicht installiert werden (Code %1). Mac-Datenträger können nicht eingebunden werden. Installieren Sie WinFsp von https://winfsp.dev und führen Sie dieses Setup erneut aus.
 fr.WinFspFailed=Impossible d'installer WinFsp (code %1). Les disques Mac ne peuvent pas être montés. Installez WinFsp depuis https://winfsp.dev, puis relancez cette installation.
 es.WinFspFailed=No se pudo instalar WinFsp (código %1). No se pueden montar los discos de Mac. Instale WinFsp desde https://winfsp.dev y vuelva a ejecutar este instalador.
@@ -112,15 +112,15 @@ ptbr.WinFspFailed=Não foi possível instalar o WinFsp (código %1). Os discos d
 it.WinFspFailed=Impossibile installare WinFsp (codice %1). I dischi Mac non possono essere montati. Installa WinFsp da https://winfsp.dev ed esegui di nuovo questa installazione.
 ja.WinFspFailed=WinFsp をインストールできませんでした (コード %1)。Mac のディスクをマウントできません。https://winfsp.dev から WinFsp をインストールしてから、このセットアップをもう一度実行してください。
 ko.WinFspFailed=WinFsp를 설치하지 못했습니다(코드 %1). Mac 디스크를 마운트할 수 없습니다. https://winfsp.dev 에서 WinFsp를 설치한 후 이 설치 프로그램을 다시 실행하세요.
-en.ServiceFailed=The background service could not be started (code %1). Details: C:\ProgramData\{#DataDirName}\log.txt
-tr.ServiceFailed=Arka plan hizmeti başlatılamadı (kod %1). Ayrıntı: C:\ProgramData\{#DataDirName}\log.txt
-de.ServiceFailed=Der Hintergrunddienst konnte nicht gestartet werden (Code %1). Details: C:\ProgramData\{#DataDirName}\log.txt
-fr.ServiceFailed=Impossible de démarrer le service d'arrière-plan (code %1). Détails : C:\ProgramData\{#DataDirName}\log.txt
-es.ServiceFailed=No se pudo iniciar el servicio en segundo plano (código %1). Detalles: C:\ProgramData\{#DataDirName}\log.txt
-ptbr.ServiceFailed=Não foi possível iniciar o serviço em segundo plano (código %1). Detalhes: C:\ProgramData\{#DataDirName}\log.txt
-it.ServiceFailed=Impossibile avviare il servizio in background (codice %1). Dettagli: C:\ProgramData\{#DataDirName}\log.txt
-ja.ServiceFailed=バックグラウンド サービスを開始できませんでした (コード %1)。詳細: C:\ProgramData\{#DataDirName}\log.txt
-ko.ServiceFailed=백그라운드 서비스를 시작하지 못했습니다(코드 %1). 자세한 내용: C:\ProgramData\{#DataDirName}\log.txt
+en.ServiceFailed=The background service could not be started (code %1). Restart the computer and run this setup again. Details: C:\ProgramData\{#DataDirName}\log.txt
+tr.ServiceFailed=Arka plan hizmeti başlatılamadı (kod %1). Bilgisayarı yeniden başlatıp bu kurulumu yeniden çalıştırın. Ayrıntı: C:\ProgramData\{#DataDirName}\log.txt
+de.ServiceFailed=Der Hintergrunddienst konnte nicht gestartet werden (Code %1). Starten Sie den Computer neu und führen Sie dieses Setup erneut aus. Details: C:\ProgramData\{#DataDirName}\log.txt
+fr.ServiceFailed=Impossible de démarrer le service d'arrière-plan (code %1). Redémarrez l'ordinateur, puis relancez cette installation. Détails : C:\ProgramData\{#DataDirName}\log.txt
+es.ServiceFailed=No se pudo iniciar el servicio en segundo plano (código %1). Reinicie el equipo y vuelva a ejecutar este instalador. Detalles: C:\ProgramData\{#DataDirName}\log.txt
+ptbr.ServiceFailed=Não foi possível iniciar o serviço em segundo plano (código %1). Reinicie o computador e execute esta instalação novamente. Detalhes: C:\ProgramData\{#DataDirName}\log.txt
+it.ServiceFailed=Impossibile avviare il servizio in background (codice %1). Riavvia il computer ed esegui di nuovo questa installazione. Dettagli: C:\ProgramData\{#DataDirName}\log.txt
+ja.ServiceFailed=バックグラウンド サービスを開始できませんでした (コード %1)。コンピューターを再起動してから、このセットアップをもう一度実行してください。詳細: C:\ProgramData\{#DataDirName}\log.txt
+ko.ServiceFailed=백그라운드 서비스를 시작하지 못했습니다(코드 %1). 컴퓨터를 다시 시작한 후 이 설치 프로그램을 다시 실행하세요. 자세한 내용: C:\ProgramData\{#DataDirName}\log.txt
 en.ServiceDescription=Mounts attached Mac (APFS) disks as drives in Windows (read-only by default; optional writing).
 tr.ServiceDescription=Takılan Mac (APFS) disklerini Windows'ta sürücü olarak bağlar (önce salt okunur; isteğe bağlı yazma).
 de.ServiceDescription=Bindet angeschlossene Mac-Datenträger (APFS) als Laufwerke in Windows ein (standardmäßig schreibgeschützt; Schreiben optional).
@@ -250,6 +250,7 @@ var
   NeedWinFsp: Boolean;
   RestartNeeded: Boolean;
   TrayStopped: Boolean;
+  HandoverAt: String;
 
 { Tepsinin başlattığı güncelleme (1.8.0): Hashido-Setup-<sürüm>.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /HASHIDOUPDATE=1 }
 function UpdateMode: Boolean;
@@ -277,9 +278,32 @@ begin
   Result := MS < $00020001;
 end;
 
+{ Sessiz güncellemenin izinden (hizmetin yazdığı HKLM 64 bit "UpdatePending" = "from=…;to=…;at=<ticks>[;session=N]") at= alanının ham
+  dizesi (1.9.6); yoksa ya da yalnız rakam değilse ''. }
+function PendingHandoverAt: String;
+var
+  Value: String;
+  P, I: Integer;
+begin
+  Result := '';
+  if not RegQueryStringValue(HKLM64, 'SOFTWARE\{#LegacyName}', 'UpdatePending', Value) then Exit;
+  if Length(Value) > 200 then Exit; { hizmetin ayrıştırıcısıyla aynı sınır (ServiceUpdatePolicy.RawAt): o da işaret yazmaz }
+  Value := ';' + Value + ';';
+  P := Pos(';at=', Value);
+  if P = 0 then Exit;
+  Value := Copy(Value, P + 4, Length(Value));
+  P := Pos(';', Value);
+  if (P <= 1) or (P > 20) then Exit;
+  Value := Copy(Value, 1, P - 1);
+  for I := 1 to Length(Value) do
+    if (Value[I] < '0') or (Value[I] > '9') then Exit;
+  Result := Value;
+end;
+
 function InitializeSetup: Boolean;
 begin
   NeedWinFsp := DetectNeedsWinFsp;
+  if ServiceUpdateMode then HandoverAt := PendingHandoverAt else HandoverAt := '';
   Result := True;
 end;
 
@@ -363,17 +387,42 @@ begin
   Result := '';
 end;
 
+{ Kip 2'de (1.9.6) setup, eski hizmetin bellekte devrettiği anahtar nesnesinin TEK tutucusudur (Apfs.Windows/KeyHandover.cs):
+  setup çıkınca nesne yok olur. Yeni hizmet devri OnStart'ta okuyup "HandoverDone" = izdeki at= yazar; setup onu 250 ms'de bir, en çok
+  30 sn bekler (1.9.5'te setup yeni hizmet okumadan çıkıyordu, parola yeniden soruluyordu). İşaret hiç gelmezse (yarıda kalan kurulumda
+  açılan ESKİ hizmet yazmaz) 30 sn sonra çıkılır. Süre setup günlüğüne. }
+procedure WaitForHandover;
+var
+  Value: String;
+  Waited: Integer;
+begin
+  Waited := 0;
+  while Waited < 30000 do
+  begin
+    if RegQueryStringValue(HKLM64, 'SOFTWARE\{#LegacyName}', 'HandoverDone', Value) and (Value = HandoverAt) then
+    begin
+      Log(Format('Key handover read by the new service after %d ms.', [Waited]));
+      Exit;
+    end;
+    Sleep(250);
+    Waited := Waited + 250;
+  end;
+  Log('Key handover not confirmed by the new service within 30 s; exiting.');
+end;
+
 { Güncelleme kipinde, kurulum başarılı da olsa yarıda da kalsa: hizmet yeniden başlar (zaten çalışıyorsa net start zararsız,
   kod 2) ve tepsi kullanıcının kendi oturumunda (yükseltilmemiş) --updated ile yeniden açılır. Tepsi PrepareToInstall'da
   kapatılmadıysa (kurulum oraya varmadı) hiçbir şey yapılmaz: tepsi zaten açık.
   Kip 2 (1.9.5, hizmetin sessiz kurulumu): hizmet yine yeniden başlar (yarıda kalan kurulum onu kapalı bırakmasın; açılınca izden
-  sürümün uygulanmadığını görüp bekletir), tepsi AÇILMAZ (SYSTEM oturumunda tepsi olmaz; tepsileri hizmet açar). }
+  sürümün uygulanmadığını görüp bekletir), tepsi AÇILMAZ (SYSTEM oturumunda tepsi olmaz; tepsileri hizmet açar); izde at= varsa yeni
+  hizmetin devri okuması beklenir (WaitForHandover). }
 procedure DeinitializeSetup;
 var
   Code: Integer;
 begin
   if not ((UpdateMode or ServiceUpdateMode) and TrayStopped) then Exit;
   Run(ExpandConstant('{sys}\net.exe'), 'start {#ServiceName}');
+  if ServiceUpdateMode and (HandoverAt <> '') then WaitForHandover;
   if UpdateMode then
     ExecAsOriginalUser(ExpandConstant('{app}\apfs-tray.exe'), '--updated', '', SW_SHOWNORMAL, ewNoWait, Code);
 end;
@@ -435,6 +484,7 @@ begin
   RegDeleteKeyIncludingSubkeys(HKCU, 'Software\{#DataDirName}.tasiniyor');
   { Kurulumda yazılıp hizmetin okumadığı (yarıda kalmış kurulum) tepsi oturumları kaydı ve (1.9.5) sessiz güncellemenin izi }
   RegDeleteValue(HKLM, 'SOFTWARE\{#LegacyName}', 'UpdatePending');
+  RegDeleteValue(HKLM64, 'SOFTWARE\{#LegacyName}', 'HandoverDone');
   RegDeleteValue(HKLM, 'SOFTWARE\{#LegacyName}', 'RestartTraySessions');
   RegDeleteKeyIfEmpty(HKLM, 'SOFTWARE\{#LegacyName}');
 end;

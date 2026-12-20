@@ -44,7 +44,8 @@ internal sealed record ShotOptions(string Png, string View, string Fake, string?
 /// <c>--switch-theme</c>: ilk çekimden sonra tema ortam değişkeni ters çevrilip tepsinin Windows teması değişiminde kullandığı yol
 /// (<see cref="Look.Refresh"/>) çağrılır, aynı pencere yeniden çekilir (açık/koyu yeniden başlatmadan; Ek A R2 ⟳).
 /// <para>Görünümler: main, settings, settings-update (Güncellemeler kartında "Kur"; -narrow: en dar pencere), flyout, write, write-many, eject-busy, update, inform, details, about, unlock, unlock-wrong,
-/// unlock-saved-invalid, hello, consent, sent. Senaryolar: mixed, multi, busy, empty, down, connecting, readme (README görselleri:
+/// unlock-saved-invalid, hello, consent, sent. Senaryolar: mixed, multi, busy, empty, down (hizmeti başlat düğmesi), down-off (düğmesiz),
+/// hfs, hfs-only (APFS'siz HFS+ disk satırı), model (aygıt adlı başlık), connecting, readme (README görselleri:
 /// adlar ve sayılar dile göre; <c>localization-tool/v180/readme-shots.ps1</c>).</para>
 /// </summary>
 internal static class ShotRig
@@ -95,7 +96,9 @@ internal static class ShotRig
         var channel = new FakeChannel(o.Fake);
         var services = new TrayServices(channel, new CredentialStore($"HashidoShot/{Guid.NewGuid():N}/"),
             () => Task.FromResult(HelloAvailability.Available), (_, _) => Task.FromResult(HelloResult.Canceled), _ => { },
-            drive => channel.Space(drive));
+            drive => channel.Space(drive),
+            // 1.9.6: "down" hizmeti başlatılabilir gösterir; "down-off" devre dışı ya da kurulum sürüyor (düğme yok)
+            ServiceStartable: () => o.Fake == "down");
         var host = new WpfUiHost();
         // Mantığın kendiliğinden açtığı parola penceresi (sahte kilitli birim) beklemesin: düzenekte hemen vazgeçilir
         var app = new AppController(new NoPrompts(host), SynchronizationContext.Current!, services);
@@ -313,14 +316,24 @@ internal static class ShotRig
         return problems.Count == 0 ? "fit: 0" : $"fit: {problems.Count}\n" + string.Join("\n", problems);
     }
 
+    /// <summary>Diskin ilk yazma düğmesinin onay etiketi (görünüm modelinden).</summary>
+    private static string? WriteLabel(AppController app, DiskStatus? disk) =>
+        DiskViewModel.From(app).Disks.FirstOrDefault(d => d.Disk.Id == disk?.Id)?.Partitions.Select(p => p.Toggle?.Label).FirstOrDefault(l => l is not null);
+
     /// <summary>Kutuyu açar (sonucu beklenmez: görüntü alınınca program çıkar).</summary>
     private static Task Dialog(string view, AppController app, WpfUiHost host, DiskStatus? disk, VolumeStatus? locked) => view switch
     {
-        "write" => host.ConfirmAsync(null, WinText.U("Write.ConfirmHeading"), TrayModel.WriteConfirmText(disk?.Description ?? "Disk 2 (931 GB)", UserSettings.RecycleBin), WinText.U("Action.AllowWriting"), ConfirmTone.Caution),
+        // 1.9.6: onayın adı görünüm modelinden (tek birimde de birim adı)
+        "write" => host.ConfirmAsync(null, WinText.U("Write.ConfirmHeading"), TrayModel.WriteConfirmText(WriteLabel(app, disk) ?? "Disk 2 (931 GB) · \"Photos\"", UserSettings.RecycleBin), WinText.U("Action.AllowWriting"), ConfirmTone.Caution),
         "write-many" => host.ConfirmAsync(null, WinText.U("Write.ConfirmHeading"), TrayModel.WriteConfirmText("Disk 3 (465 GB) · \"Projects\", \"Music\"", UserSettings.RecycleBin), WinText.U("Action.AllowWriting"), ConfirmTone.Caution),
         "eject-busy" => host.ConfirmAsync(null, WinText.U("Eject.BusyHeading"), FakeChannel.BusyText, WinText.U("Action.EjectAnyway"), ConfirmTone.Alert),
         "update" => host.ConfirmAsync(null, WinText.U("Update.ConfirmHeading", Branding.ProductName, "1.8.1"), WinText.U("Update.ConfirmText"), WinText.U("Action.Install"), ConfirmTone.Caution),
+        // 1.9.6: düğmeyle güncellemenin hizmet yolu (izin penceresi yok)
+        "update-quiet" => host.ConfirmAsync(null, WinText.U("Update.ConfirmHeading", Branding.ProductName, "1.9.6"), WinText.U("Update.ConfirmTextService"), WinText.U("Action.Install"), ConfirmTone.Caution),
         "inform" => host.InformAsync(null, null, WinText.U("Unlock.ReadOnlyFirst"), InformIcon.Info),
+        // 1.9.6: sonraki adımı söyleyen hata kutuları (en uzunları)
+        "inform-write-failed" => host.InformAsync(null, WinText.U("Write.EnableFailedTitle"), WinText.U("Write.EnableFailed", CoreText.U("Error.ChecksumMismatch")), InformIcon.Info),
+        "inform-eject-failed" => host.InformAsync(null, null, WinText.U("Eject.Failed"), InformIcon.Warning),
         "details" => app.ShowDetailsAsync(null, new VolumeStatus(1, "System data", VolumeStatus.Failed, null, null, FakeChannel.FailedText)),
         // 1.9.4: Mac'in çipiyle şifrelenmiş birimin Ayrıntı'sı
         "details-chip" => app.ShowDetailsAsync(null, FakeChannel.ChipVolume()),
@@ -426,15 +439,25 @@ internal sealed class FakeChannel(string scenario) : ITrayChannel
 
     public Task<T?> SendAsync<T>(Request request, TimeSpan timeout)
     {
-        if (scenario == "down") throw new TimeoutException();
+        if (scenario is "down" or "down-off") throw new TimeoutException();
         if (request.Op != "status") return Task.FromResult<T?>(default);
-        object status = new StatusResponse(Disks(), [], 0);
+        object status = new StatusResponse(Disks(), [], 0, Others: Others());
         return Task.FromResult((T?)status);
     }
 
+    /// <summary>1.9.6: "hfs" bir APFS diskinin altında APFS'siz HFS+ disk; "hfs-only" yalnız o.</summary>
+    private List<OtherDiskStatus> Others() => scenario is "hfs" or "hfs-only"
+        ? [new("PhysicalDrive7", WinText.U("Disk.PhysicalName", 7, "465 GB"), 500_107_862_016L, OtherDiskStatus.HfsPlus)]
+        : [];
+
     private List<DiskStatus> Disks() => scenario switch
     {
-        "empty" => [],
+        "empty" or "hfs-only" => [],
+        // 1.9.6: aygıtın adı başlıkta (USB kutusu sürücünün adını geçiriyor)
+        "model" =>
+        [
+            new("2", @"\.\PhysicalDrive2", "KIOXIA EXCERIA PLUS G2 (931 GB)", [new(0, "Photos", VolumeStatus.Mounted, "E:", null, null)]),
+        ],
         "multi" =>
         [
             new("3", @"\\.\PhysicalDrive3", "Disk 3 (298 GB)",

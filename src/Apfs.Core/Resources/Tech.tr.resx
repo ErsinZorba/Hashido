@@ -1527,6 +1527,9 @@
   <data name="VolWriter.NameTooLong" xml:space="preserve">
     <value>ad çok uzun (en fazla 255 bayt)</value>
   </data>
+  <data name="VolWriter.LongNameLocked" xml:space="preserve">
+    <value>bu girdi Mac'te 255 bayttan uzun adla yazılmış; Windows'tan okunur ama değiştirilemez, taşınamaz, silinemez</value>
+  </data>
   <data name="VolWriter.NotADirectory" xml:space="preserve">
     <value>klasör değil</value>
   </data>

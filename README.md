@@ -29,7 +29,7 @@ Plug the disk in and within a few seconds it shows up in File Explorer with a dr
 | 10 interface languages | English, Türkçe, Deutsch, Français, Español, Português (Brasil), Italiano, 日本語, 简体中文, 한국어 |
 
 ## Installation
-Run `Hashido-Setup-1.9.5.exe` and follow the wizard (Next › Install › Finish). Windows 10/11 (64-bit) is all you need;
+Run `Hashido-Setup-1.9.6.exe` and follow the wizard (Next › Install › Finish). Windows 10/11 (64-bit) is all you need;
 nothing else has to be installed: .NET comes with the program, and if the [WinFsp](https://winfsp.dev) driver is missing the wizard
 installs it too. After installation, **Hashido** is in the Start menu and the tray icon starts automatically at every sign-in.
 
@@ -51,14 +51,16 @@ deleted for the account that uninstalls; downloaded updates (`C:\ProgramData\Has
   **Safely eject** next to it; below it, one row per volume with its drive letter, a thin bar with the free space ("153 GB free of
   465 GB"; red when less than 10% is free) and one button: **Open** (opens it in File Explorer), **Unlock** if it is encrypted,
   **Details** if it could not be opened. "Scan again" and "Settings" are the icon buttons at the top. Closing the window does not
-  close the program; the disks stay mounted and the program keeps running in the notification area.
+  close the program; the disks stay mounted and the program keeps running in the notification area. A Mac disk formatted as
+  HFS+ (Mac OS Extended) is listed with a line saying it is not APFS; it is not opened. If the background service is not
+  running, the window says so and, unless the service is disabled, offers **Start the service** (Windows asks for permission).
 - **Tray panel**: left-click the Hashido icon (the red seal) next to the clock; the same actions in a small panel. The right-click
   menu has "Open main window", "safely eject" for each disk, "Scan again", "Open log" and "Exit".
 - **Appearance:** two designs, Windows 11 (Windows' own look and accent color; the default) and Hashido (paper and ink), each light
   or dark. Choose them under Settings (the gear icon) › Appearance; changing the design restarts the program, light and dark switch at once. With the
   theme set to "Match Windows" (the default), the program follows Windows' app mode (Settings › Personalization › Colors) and
   switches as soon as you change it.
-- **Encrypted volumes:** **Unlock** asks for the password you use on the Mac, with its hint. The password is sent only to the
+- **Encrypted volumes:** **Unlock** asks, with its hint, for the password you set when you encrypted the disk on the Mac. The password is sent only to the
   local service and is saved only if you tick **Remember on this computer**: it is then kept in Windows Credential Manager for
   your Windows account on this computer, and the volume opens by itself when the disk is connected — after a Windows Hello check
   if Windows Hello is set up; without Windows Hello, anyone who signs in with your account can open it, and it opens by itself
@@ -74,14 +76,15 @@ deleted for the account that uninstalls; downloaded updates (`C:\ProgramData\Has
   downloads the new setup, installs it only if it carries the developer's signature, and never interrupts you (not while a
   disk is open for writing, a file on a Mac disk is open or a Hashido window is in use). **Install update** installs it right
   away: the update is downloaded first, then the disks are safely ejected, and if it is not installed they are mounted again.
+  When setup finishes, plug the external disk back in (Windows does not bring back an ejected disk by itself).
   If the service cannot install it (for example, it cannot reach GitHub), the program downloads the update itself and Windows
   asks for your permission once, as in earlier versions. Settings › Updates turns automatic installation off (then you are
   only notified; only an administrator can change this, because it applies to the whole computer).
 - **Notifications:** Settings › Notifications (click it to see the choices) decides which messages appear next to the clock:
   **All notifications** (the default); **Only important notifications** (warnings and the results of what you start yourself,
   such as "You can unplug the cable now" after **Safely eject**; not "mounted as E:" when a disk is connected); or **Turn off
-  notifications completely** (not even warnings; only the notice just before Windows asks permission to install an update
-  remains). Everything is still written to the log. Windows (password, confirmation and
+  notifications completely** (not even warnings or the results of what you start; only if Windows is going to ask permission
+  to install an update, the notice just before it remains). Everything is still written to the log. Windows (password, confirmation and
   error windows) are not notifications and always open.
 
 <p align="center"><img src="docs/images/en/designs.png" width="720" alt="The main window in the Windows 11 design (top) and the Hashido design (bottom), light and dark"></p>
@@ -100,7 +103,7 @@ the correct wording).
 
 ## Writing (experimental)
 Click the disk's **Allow writing** button and confirm the warning. The program first checks the whole disk; if everything is in
-order, the drive is mounted again as **writable** ("Writable (experimental)" in red under the volume). You can now copy files, create
+order, the drive is mounted again as **writable** ("writable (experimental)" under the volume). You can now copy files, create
 folders, rename, delete, and edit and save files in File Explorer. **Back to read-only** saves the changes and mounts the disk
 read-only again.
 
@@ -117,8 +120,9 @@ read-only again.
   the disk encrypted. The password is not asked again when allowing writing or on "Back to read-only" (the key is kept only in
   memory; it is erased when the disk is removed or the service stops, and is never saved anywhere; when the service installs
   an update, the key is handed to the new version in memory, without being written to disk, so an unlocked volume stays open).
-- On a disk with more than one APFS partition (e.g. a USB stick partitioned on a Mac) each partition has its own
-  **«name»: Allow writing** button; allowing writing on one partition does not touch the others.
+- On a disk with more than one APFS partition (e.g. a USB stick partitioned on a Mac) the volumes of each partition are grouped
+  together, with that partition's own **Allow writing** button below them and the volume names shown faintly above the button;
+  allowing writing on one partition does not touch the others.
 - A partition with several volumes (e.g. an unencrypted and an encrypted volume side by side; 1.7.0) is opened for writing as a
   whole: every volume that is open is written. A locked encrypted volume in it stays locked and untouched; to write to it too,
   first **Unlock** it, then **Allow writing**. While writing is allowed, a locked volume cannot be unlocked: first choose
@@ -127,6 +131,9 @@ read-only again.
   by hardware (T2/Apple Silicon) or with per-file keys, disks with snapshots (e.g. Time Machine), macOS system/backup volumes, Fusion
   Drive, volumes with a quota (and, in a partition with several volumes, a reserved size), and disks whose internal structure shows
   an inconsistency. One such volume keeps its whole partition read-only.
+- A file or folder given a very long name on the Mac (over 255 bytes as the Mac stores it: more than 255 Latin letters or
+  85 Chinese characters) can be opened and copied, but stays read-only on a writable drive (a folder: with everything in it); the rest of the disk can be
+  written.
 - Files created with "Duplicate" on the Mac (clones) and files macOS stores compressed (mostly application and system files) can
   be edited since 1.9.4: on the first change a clone gets its own copy (the other copy stays as it was), and a compressed file is
   stored uncompressed from then on. A file compressed with an unsupported method, or larger than 4 GiB uncompressed, stays
@@ -207,7 +214,7 @@ supported" error when opened, and the reason is written to the log.
 ## Not supported
 Writing to a locked encrypted volume; changing the password of an encrypted volume, encrypting/decrypting;
 repair, formatting; snapshots and the Time Machine structure; Fusion Drive; the sealed macOS system volume; DMG/sparsebundle files;
-HFS+; hardware encryption of Apple Silicon/T2 internal disks.
+HFS+ (such a disk is listed, but not opened); hardware encryption of Apple Silicon/T2 internal disks.
 
 ## Privacy
 Last updated: 2026-12-11. This statement is binding in English; translations are for information only. The same text is in [worker/PRIVACY.md](worker/PRIVACY.md) and on the [website](https://hashido.zorba.dev/privacy/).

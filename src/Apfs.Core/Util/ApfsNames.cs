@@ -9,6 +9,15 @@ namespace Apfs.Util;
 /// </summary>
 public static class ApfsNames
 {
+    /// <summary>Yazıcının kurduğu adın en çok UTF-8 bayt sayısı (NUL hariç; macOS'un da yazdığı sınır).</summary>
+    public const int MaxWritableNameBytes = 255;
+
+    /// <summary>
+    /// Mac'in bu sınırdan uzun adla yazdığı girdi (1.9.6; APFS biçimi NUL dahil 1023 bayta dek izin verir): okunur, ama yazılabilir
+    /// sürücüde KİLİTLİ — yazıcı böyle girdinin anahtarını kurmaz, onu silmez, taşımaz, adını değiştirmez (kapı onu kabul eder).
+    /// </summary>
+    public static bool IsLongerThanWritable(string name) => Encoding.UTF8.GetByteCount(name) > MaxWritableNameBytes;
+
     /// <summary>Normalizasyon anahtarı: NFD.</summary>
     public static string NormalizationKey(string name) => SafeNormalize(name, NormalizationForm.FormD);
 

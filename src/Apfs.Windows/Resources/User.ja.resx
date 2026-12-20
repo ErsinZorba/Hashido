@@ -90,6 +90,12 @@
   <data name="Action.Sponsor" xml:space="preserve">
     <value>スポンサーになる</value>
   </data>
+  <data name="Action.StartService" xml:space="preserve">
+    <value>サービスを開始</value>
+  </data>
+  <data name="Action.StartingService" xml:space="preserve">
+    <value>開始しています…</value>
+  </data>
   <data name="Action.Unlock" xml:space="preserve">
     <value>ロック解除</value>
   </data>
@@ -100,7 +106,7 @@
     <value>開けませんでした</value>
   </data>
   <data name="Card.HardwareEncrypted" xml:space="preserve">
-    <value>Mac 本体のチップで暗号化 · Windows では開けません</value>
+    <value>ディスクを使用する Mac のチップで暗号化 · Windows では開けません</value>
   </data>
   <data name="Card.Free" xml:space="preserve">
     <value>空き領域 {0}</value>
@@ -124,7 +130,7 @@
     <value>書き込み可能（試験的）</value>
   </data>
   <data name="Card.WriteRefused" xml:space="preserve">
-    <value>書き込みを有効にできませんでした：{0}</value>
+    <value>書き込みを有効にできませんでした：{0} ディスクは読み取り専用のままです。</value>
   </data>
   <data name="Consent.Heading" xml:space="preserve">
     <value>{0} の改善にご協力いただけますか？</value>
@@ -180,22 +186,22 @@
     <value>コピーが進行中のようです</value>
   </data>
   <data name="Eject.Detached" xml:space="preserve">
-    <value>ボリュームのマウントを解除しました。</value>
+    <value>ディスクを解放しました。</value>
   </data>
   <data name="Eject.Ejected" xml:space="preserve">
     <value>ディスクを安全に取り出しました。</value>
   </data>
   <data name="Eject.Failed" xml:space="preserve">
-    <value>ディスクを取り出せませんでした。</value>
+    <value>ディスクを取り出せませんでした。ディスクを使用しているプログラムを閉じて、もう一度お試しください。</value>
   </data>
   <data name="Eject.Remounting" xml:space="preserve">
     <value>{0}ディスクを再度マウントしています。</value>
   </data>
   <data name="Error.OperationFailed" xml:space="preserve">
-    <value>操作を完了できませんでした。</value>
+    <value>操作を完了できませんでした。もう一度お試しください。解決しない場合は、設定からログを開いてください。</value>
   </data>
   <data name="Error.ServiceUnreachable" xml:space="preserve">
-    <value>サービスに接続できませんでした。</value>
+    <value>サービスに接続できませんでした。数秒後にもう一度お試しください。解決しない場合は、コンピューターを再起動してください。</value>
   </data>
   <data name="Error.Unknown" xml:space="preserve">
     <value>不明なエラーです。</value>
@@ -208,6 +214,9 @@
   </data>
   <data name="List.Connecting" xml:space="preserve">
     <value>接続しています…</value>
+  </data>
+  <data name="List.HfsPlus" xml:space="preserve">
+    <value>この Mac ディスクは APFS ではありません (HFS+ です)。{0} が開けるのは APFS ディスクのみです。</value>
   </data>
   <data name="List.NoDiskBody" xml:space="preserve">
     <value>Mac のディスクを接続してください。数秒以内にここに表示されます。ディスクはまず読み取り専用で開かれます。書き込みたい場合は、"書き込みを許可" ボタンで別途許可してください。</value>
@@ -243,10 +252,10 @@
     <value>{0}：最新の変更の一部をディスクに書き込めませんでした（ディスクが取り外された可能性があります）。ディスクは前回保存された状態で開かれます。詳細：{1}</value>
   </data>
   <data name="Notice.ContainerOpenFailed" xml:space="preserve">
-    <value>{0}：APFS コンテナを開けませんでした。{1}</value>
+    <value>{0} を開けませんでした。{1}</value>
   </data>
   <data name="Notice.Detached" xml:space="preserve">
-    <value>{0} のボリュームのマウントを解除しました。このディスクはリムーバブル デバイスとして表示されないため、再度マウントするには "再スキャン" を使用してください。</value>
+    <value>{0} を解放しました。Hashido はこのディスクを使用しなくなりました。再度マウントするには "再スキャン" を使用してください。</value>
   </data>
   <data name="Notice.DiskMounted" xml:space="preserve">
     <value>{0}：ドライブ {1} をマウントしました（読み取り専用）。</value>
@@ -288,10 +297,10 @@
     <value>このコンピューターにパスワードを記憶できませんでした。次回もパスワードを入力する必要があります。</value>
   </data>
   <data name="Password.Prompt" xml:space="preserve">
-    <value>このボリュームは暗号化されています。開くには、Mac で使用しているパスワードを入力してください。</value>
+    <value>このボリュームは暗号化されています。開くには、Mac でディスクを暗号化したときに設定したパスワードを入力してください。</value>
   </data>
   <data name="Password.Reassurance" xml:space="preserve">
-    <value>ディスクは読み取られるだけです。パスワードは、指定した場合にのみ保存されます。</value>
+    <value>ディスクは読み取り専用で開かれます。パスワードは、指定した場合にのみ保存されます。</value>
   </data>
   <data name="Password.Remember" xml:space="preserve">
     <value>このコンピューターに記憶する</value>
@@ -318,7 +327,7 @@
     <value>は取り外されました</value>
   </data>
   <data name="Release.SafeToRemove" xml:space="preserve">
-    <value>は安全に取り外せるようにマウントが解除されました。今すぐディスクを取り外せます</value>
+    <value>は安全に取り外せるようにマウントが解除されました。今すぐケーブルを抜いて構いません</value>
   </data>
   <data name="Release.ServiceStopped" xml:space="preserve">
     <value>はサービスが停止したため、マウントが解除されました</value>
@@ -426,7 +435,7 @@
     <value>更新プログラムを自動的にインストールする</value>
   </data>
   <data name="Settings.UpdateAutoNote" xml:space="preserve">
-    <value>更新プログラムは確認なしでバックグラウンドでインストールされます。使用中のディスクが中断されることはありません。</value>
+    <value>更新プログラムは、許可を求めるウィンドウを表示せずにバックグラウンドでインストールされます。使用中のディスクが中断されることはありません。</value>
   </data>
   <data name="Settings.UpdateNotify" xml:space="preserve">
     <value>新しいバージョンが公開されたら知らせる</value>
@@ -477,7 +486,7 @@
     <value>ロックを解除できませんでした。</value>
   </data>
   <data name="Unlock.MountFailed" xml:space="preserve">
-    <value>マウントできませんでした。</value>
+    <value>ボリュームをマウントできませんでした。ディスクを取り出して、接続し直してください。</value>
   </data>
   <data name="Unlock.Mounted" xml:space="preserve">
     <value>"{0}" を {1} としてマウントしました。</value>
@@ -496,6 +505,9 @@
   </data>
   <data name="Update.ConfirmText" xml:space="preserve">
     <value>接続されている Mac のディスクは先に安全に取り出されます。インストールには Windows の許可が求められます。</value>
+  </data>
+  <data name="Update.ConfirmTextService" xml:space="preserve">
+    <value>接続中の Mac ディスクは、先に安全に取り出されます。セットアップが完了したら、外付けディスクを接続し直してください。</value>
   </data>
   <data name="Update.Downloading" xml:space="preserve">
     <value>バージョン {0} をダウンロードしています… {1}%</value>
@@ -525,7 +537,7 @@
     <value>macOS 内部ボリューム（{0}）</value>
   </data>
   <data name="Volume.HardwareEncrypted" xml:space="preserve">
-    <value>このボリュームは、Mac 本体のセキュリティチップ（T2 または Apple シリコン）で暗号化されています。鍵はディスクではなくその Mac の中にあるため、Windows では開けません。ディスクは破損していません。ディスクには何も書き込まれていません。</value>
+    <value>このボリュームは、Mac 本体のセキュリティチップ（T2 または Apple シリコン）で暗号化されています。鍵はディスクではなくその Mac の中にあるため、Windows では開けません。ディスクは破損していません。ディスクには何も書き込まれていません。ファイルにアクセスするには、ディスクをその Mac に接続してください。</value>
   </data>
   <data name="Write.AlreadyReadOnly" xml:space="preserve">
     <value>このパーティションは既に読み取り専用です。</value>
@@ -562,7 +574,7 @@
 • いつでも "読み取り専用に戻す" を選択できます。変更は保存されます。</value>
   </data>
   <data name="Write.EnableFailed" xml:space="preserve">
-    <value>書き込みを有効にできませんでした：{0}</value>
+    <value>書き込みを有効にできませんでした：{0} ディスクは読み取り専用のままです。ファイルの読み取りとコピーは引き続き行えます。</value>
   </data>
   <data name="Write.EnableFailedTitle" xml:space="preserve">
     <value>書き込みを有効にできませんでした</value>

@@ -90,6 +90,12 @@
   <data name="Action.Sponsor" xml:space="preserve">
     <value>Ser patrocinador</value>
   </data>
+  <data name="Action.StartService" xml:space="preserve">
+    <value>Iniciar el servicio</value>
+  </data>
+  <data name="Action.StartingService" xml:space="preserve">
+    <value>Iniciando…</value>
+  </data>
   <data name="Action.Unlock" xml:space="preserve">
     <value>Desbloquear</value>
   </data>
@@ -100,7 +106,7 @@
     <value>No se pudo abrir</value>
   </data>
   <data name="Card.HardwareEncrypted" xml:space="preserve">
-    <value>Cifrado por el chip del propio Mac · no se puede abrir en Windows</value>
+    <value>Cifrado por el chip del Mac que usa el disco · no se puede abrir en Windows</value>
   </data>
   <data name="Card.Free" xml:space="preserve">
     <value>{0} disponibles</value>
@@ -124,7 +130,7 @@
     <value>con escritura (experimental)</value>
   </data>
   <data name="Card.WriteRefused" xml:space="preserve">
-    <value>No se pudo habilitar la escritura: {0}</value>
+    <value>No se pudo habilitar la escritura: {0} El disco sigue abierto en solo lectura.</value>
   </data>
   <data name="Consent.Heading" xml:space="preserve">
     <value>¿Quiere ayudar a mejorar {0}?</value>
@@ -180,22 +186,22 @@
     <value>Parece que hay una copia en curso</value>
   </data>
   <data name="Eject.Detached" xml:space="preserve">
-    <value>Volúmenes desmontados.</value>
+    <value>Disco liberado.</value>
   </data>
   <data name="Eject.Ejected" xml:space="preserve">
     <value>El disco se expulsó de forma segura.</value>
   </data>
   <data name="Eject.Failed" xml:space="preserve">
-    <value>No se pudo expulsar el disco.</value>
+    <value>No se pudo expulsar el disco. Cierre los programas que lo usan y vuelva a intentarlo.</value>
   </data>
   <data name="Eject.Remounting" xml:space="preserve">
     <value>{0} El disco se está volviendo a montar.</value>
   </data>
   <data name="Error.OperationFailed" xml:space="preserve">
-    <value>No se pudo completar la operación.</value>
+    <value>No se pudo completar la operación. Vuelva a intentarlo; si continúa, abra el registro desde Configuración.</value>
   </data>
   <data name="Error.ServiceUnreachable" xml:space="preserve">
-    <value>No se pudo conectar con el servicio.</value>
+    <value>No se pudo conectar con el servicio. Vuelva a intentarlo en unos segundos; si continúa, reinicie el equipo.</value>
   </data>
   <data name="Error.Unknown" xml:space="preserve">
     <value>Error desconocido.</value>
@@ -208,6 +214,9 @@
   </data>
   <data name="List.Connecting" xml:space="preserve">
     <value>Conectando…</value>
+  </data>
+  <data name="List.HfsPlus" xml:space="preserve">
+    <value>Este disco de Mac no es APFS (es HFS+). {0} solo abre discos APFS.</value>
   </data>
   <data name="List.NoDiskBody" xml:space="preserve">
     <value>Conecte su disco de Mac; aparecerá aquí en unos segundos. El disco se abre primero en modo de solo lectura; si quiere escribir en él, puede permitirlo por separado con el botón "Permitir escritura".</value>
@@ -243,10 +252,10 @@
     <value>{0}: algunos de los últimos cambios no se pudieron escribir en el disco (es posible que se haya quitado). El disco se abrirá en el estado guardado anteriormente. Detalles: {1}</value>
   </data>
   <data name="Notice.ContainerOpenFailed" xml:space="preserve">
-    <value>{0}: no se pudo abrir el contenedor APFS. {1}</value>
+    <value>No se pudo abrir {0}. {1}</value>
   </data>
   <data name="Notice.Detached" xml:space="preserve">
-    <value>Se desmontaron los volúmenes de {0}. Este disco no aparece como dispositivo extraíble; para volver a montarlo, use "Volver a buscar".</value>
+    <value>Se liberó {0}; Hashido ya no usa este disco. Para volver a montarlo, use "Volver a buscar".</value>
   </data>
   <data name="Notice.DiskMounted" xml:space="preserve">
     <value>{0}: se montaron las unidades {1} (solo lectura).</value>
@@ -288,10 +297,10 @@
     <value>No se pudo recordar la contraseña en este equipo; se le volverá a pedir la próxima vez.</value>
   </data>
   <data name="Password.Prompt" xml:space="preserve">
-    <value>Este volumen está cifrado. Para abrirlo, escriba la contraseña que usa en el Mac.</value>
+    <value>Este volumen está cifrado. Para abrirlo, escriba la contraseña que estableció al cifrar el disco en el Mac.</value>
   </data>
   <data name="Password.Reassurance" xml:space="preserve">
-    <value>El disco solo se lee; la contraseña solo se guarda si usted lo pide.</value>
+    <value>El disco se abre en solo lectura; la contraseña solo se guarda si usted lo pide.</value>
   </data>
   <data name="Password.Remember" xml:space="preserve">
     <value>Recordar en este equipo</value>
@@ -318,7 +327,7 @@
     <value>se desconectó</value>
   </data>
   <data name="Release.SafeToRemove" xml:space="preserve">
-    <value>se desmontó para quitarlo de forma segura; ya puede retirar el disco</value>
+    <value>se desmontó para quitarlo de forma segura; ya puede desconectar el cable</value>
   </data>
   <data name="Release.ServiceStopped" xml:space="preserve">
     <value>se desmontó porque el servicio se detuvo</value>
@@ -426,7 +435,7 @@
     <value>Instalar las actualizaciones automáticamente</value>
   </data>
   <data name="Settings.UpdateAutoNote" xml:space="preserve">
-    <value>Las actualizaciones se instalan en segundo plano, sin preguntar. Los discos en uso nunca se interrumpen.</value>
+    <value>Las actualizaciones se instalan en segundo plano, sin abrir una ventana de permiso. Los discos en uso nunca se interrumpen.</value>
   </data>
   <data name="Settings.UpdateNotify" xml:space="preserve">
     <value>Avisarme cuando se publique una nueva versión</value>
@@ -477,7 +486,7 @@
     <value>No se pudo desbloquear.</value>
   </data>
   <data name="Unlock.MountFailed" xml:space="preserve">
-    <value>No se pudo montar.</value>
+    <value>No se pudo montar el volumen. Expulse el disco y vuelva a conectarlo.</value>
   </data>
   <data name="Unlock.Mounted" xml:space="preserve">
     <value>"{0}" se montó como {1}.</value>
@@ -496,6 +505,9 @@
   </data>
   <data name="Update.ConfirmText" xml:space="preserve">
     <value>Primero se expulsan con seguridad los discos de Mac conectados. Windows pedirá permiso para instalar.</value>
+  </data>
+  <data name="Update.ConfirmTextService" xml:space="preserve">
+    <value>Los discos Mac conectados se expulsan primero de forma segura. Cuando termine la instalación, vuelva a conectar el disco externo.</value>
   </data>
   <data name="Update.Downloading" xml:space="preserve">
     <value>Descargando la versión {0}… {1} %</value>
@@ -525,7 +537,7 @@
     <value>volumen interno de macOS ({0})</value>
   </data>
   <data name="Volume.HardwareEncrypted" xml:space="preserve">
-    <value>Este volumen está cifrado por el chip de seguridad de su propio Mac (T2 o chip de Apple). La clave no está en el disco sino dentro de ese Mac, por lo que el volumen no se puede abrir en Windows. Su disco no está dañado. No se escribió nada en el disco.</value>
+    <value>Este volumen está cifrado por el chip de seguridad del propio Mac (T2 o chip de Apple). La clave no está en el disco sino dentro de ese Mac, por lo que el volumen no se puede abrir en Windows. Su disco no está dañado. No se escribió nada en el disco. Para acceder a sus archivos, conecte el disco a ese Mac.</value>
   </data>
   <data name="Write.AlreadyReadOnly" xml:space="preserve">
     <value>Esta partición ya es de solo lectura.</value>
@@ -562,7 +574,7 @@ La escritura es EXPERIMENTAL. Asegúrese de tener una copia de seguridad de sus 
 • Puede elegir "Volver a solo lectura" en cualquier momento; sus cambios se guardan.</value>
   </data>
   <data name="Write.EnableFailed" xml:space="preserve">
-    <value>No se pudo habilitar la escritura: {0}</value>
+    <value>No se pudo habilitar la escritura: {0} El disco sigue abierto en solo lectura; aún puede leer y copiar sus archivos.</value>
   </data>
   <data name="Write.EnableFailedTitle" xml:space="preserve">
     <value>No se pudo habilitar la escritura</value>
