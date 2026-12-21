@@ -50,10 +50,12 @@ public sealed record DiskModel(DiskStatus Disk, string Title, string EjectText, 
 /// <summary>Bir APFS bölümü (birimleri hizmetin sırasıyla).</summary>
 /// <param name="RefusedText">Yazma kapısı bölümü reddettiyse "Yazmaya açılamadı: …"; yoksa null.</param>
 /// <param name="Toggle">"Yazmaya izin ver" / "Salt okunura dön"; bölümde bağlı birim yoksa null.</param>
-/// <param name="Names">Çok bölümlü diskte düğmenin hangi birimlere ait olduğu (1.9.6): bölümün birim adları, virgülle; tek bölümde
-/// ve düğmesiz bölümde null.</param>
+/// <param name="Names">Çok bölümlü diskte düğmenin hangi birimlere ait olduğu (1.9.6): bölümde yazılacak (bağlı) birimlerin adları,
+/// virgülle — kilitli birim düğmeyle yazmaya açılmaz, sayılmaz; düğmenin erişilebilirlik adı. Tek bölümde ve düğmesiz bölümde null.</param>
+/// <param name="ShowNames">Adlar düğmenin üstünde satır olarak da gösterilir: grupta en az iki görünen birim var (tek birimli grupta ad
+/// hemen üstteki satırda zaten yazıyor).</param>
 public sealed record PartitionModel(int Container, IReadOnlyList<VolumeModel> Volumes, string? RefusedText, WriteToggleModel? Toggle,
-    string? Names = null);
+    string? Names = null, bool ShowNames = false);
 
 /// <summary>Birim satırı: işaret, ad + harf, durum, tek düğme.</summary>
 /// <param name="Drive">Bağlı birimin harfi (doluluk çubuğu da buna göre); değilse null.</param>
@@ -65,7 +67,10 @@ public sealed record VolumeModel(VolumeStatus Volume, VolumeGlyph Glyph, string?
 /// <param name="Enable">Basınca yazmaya açar (true) ya da salt okunura döner (false).</param>
 /// <param name="Caution">"Yazmaya izin ver" dikkatli eylem tonunda; "Salt okunura dön" nötr.</param>
 /// <param name="Label">Onay penceresindeki ad: disk · "A", "B" (bölümde yazılacak bağlı birimler; 1.9.6: tek birimde de).</param>
-public sealed record WriteToggleModel(int Container, bool Enable, string Text, string BusyText, bool Caution, bool Busy, bool Enabled, string Label);
+/// <param name="Locked">"Yazmaya izin ver"de bölümün kilidi açılabilir şifreli birimleri (1.9.6): onay önce kilidini açmayı önerir.
+/// Yoksa (ve "Salt okunura dön"de) null — boş liste değil: kayıt eşitliği listeye başvuruyla bakar.</param>
+public sealed record WriteToggleModel(int Container, bool Enable, string Text, string BusyText, bool Caution, bool Busy, bool Enabled, string Label,
+    IReadOnlyList<VolumeStatus>? Locked = null);
 
 /// <summary>
 /// Disk listesinin sunum mantığı (winuiPlan P1; 1.7.0'a kadar <c>DiskListView</c>'in içindeydi): durum → işaret, metin, düğme,
@@ -75,14 +80,15 @@ public sealed record WriteToggleModel(int Container, bool Enable, string Text, s
 public static class DiskViewModel
 {
     public static ListModel From(AppController app) =>
-        Build(app.Status, app.ServiceDown, app.Ejecting, app.Switching, app.WinFspMissing, app.ServiceStart);
+        Build(app.Status, app.ServiceDown, app.Ejecting, app.Switching, app.WinFspMissing, app.ServiceStart, app.Chaining);
 
     /// <param name="ejecting">Çıkarılmakta olan diskler.</param>
     /// <param name="switching">Yazma durumu değişen bölümler ("disk#bölüm").</param>
     /// <param name="winFspMissing">Hizmet kapalıyken nedeni WinFsp (1.9.5): genel "hizmet çalışmıyor" yerine ne yapılacağı söylenir.</param>
     /// <param name="start">Hizmet kapalıyken başlatma düğmesi (1.9.6); WinFsp eksik ekranı değişmez.</param>
+    /// <param name="chaining">Kilidi açılıp yazmaya açılmakta olan bölümler ("disk#bölüm", 1.9.6): düğmeleri pasif.</param>
     public static ListModel Build(StatusResponse? status, bool serviceDown, IReadOnlySet<string> ejecting, IReadOnlySet<string> switching,
-        bool winFspMissing = false, ServiceStart start = ServiceStart.None)
+        bool winFspMissing = false, ServiceStart start = ServiceStart.None, IReadOnlySet<string>? chaining = null)
     {
         if (serviceDown && winFspMissing)
             return new(ListScreen.WinFspMissing, WinText.U("List.WinFspMissingHeading"),
@@ -93,7 +99,7 @@ public static class DiskViewModel
         var others = (status.Others ?? []).Select(o => new OtherDiskModel(o, o.Description, WinText.U("List.HfsPlus", Branding.ProductName))).ToList();
         if (status.Disks.Count == 0 && others.Count == 0)
             return new(ListScreen.NoDisk, WinText.U("List.NoDiskHeading"), WinText.U("List.NoDiskBody"), false, [], []);
-        return new(ListScreen.Disks, "", "", false, status.Disks.Select(d => Disk(d, ejecting, switching)).ToList(), others);
+        return new(ListScreen.Disks, "", "", false, status.Disks.Select(d => Disk(d, ejecting, switching, chaining)).ToList(), others);
     }
 
     /// <summary>Hizmet kapalı ekranının düğmesi: başlatılabilir → "Hizmeti başlat" (başlarken meşgul); başlatılamadı → "Günlüğü aç".</summary>
@@ -109,7 +115,7 @@ public static class DiskViewModel
         };
     }
 
-    private static DiskModel Disk(DiskStatus d, IReadOnlySet<string> ejecting, IReadOnlySet<string> switching)
+    private static DiskModel Disk(DiskStatus d, IReadOnlySet<string> ejecting, IReadOnlySet<string> switching, IReadOnlySet<string>? chaining)
     {
         bool ejectingDisk = ejecting.Contains(d.Id);
         bool switchingDisk = AppController.SwitchingDisk(switching, d.Id);
@@ -129,10 +135,11 @@ public static class DiskViewModel
                 volumes.Add(Volume(v, ejectingDisk, switchingDisk, dotted: !first));
                 first = false;
             }
-            var toggle = Toggle(d, g, ejectingDisk, switching);
-            // Çok bölümde düğmenin üstünde hangi birimlere ait olduğu: bölümün görünen birimleri
-            string? names = multi && toggle is not null ? string.Join(", ", g.Select(v => v.Name)) : null;
-            partitions.Add(new PartitionModel(g.Key, volumes, RefusedText(d, g, multi), toggle, names));
+            var toggle = Toggle(d, g, ejectingDisk, switching, chaining);
+            // Çok bölümde düğmenin hangi birimlere ait olduğu: yalnız düğmenin yazmaya açacağı (bağlı) birimler; satır olarak yalnız grupta
+            // en az iki görünen birim varken
+            string? names = multi && toggle is not null ? string.Join(", ", g.Where(v => v.State == VolumeStatus.Mounted).Select(v => v.Name)) : null;
+            partitions.Add(new PartitionModel(g.Key, volumes, RefusedText(d, g, multi), toggle, names, names is not null && g.Count() >= 2));
         }
         // Denetlenen bölümün birimleri o sırada listede olmaz: düğmesi meşgul olarak dursun (aynı anda birden çoğu için de tek gösterge)
         bool checking = AppController.SwitchingContainersOf(switching, d.Id).Any(c => groups.All(g => g.Key != c));
@@ -155,7 +162,8 @@ public static class DiskViewModel
     };
 
     /// <summary>Bölümün "Yazmaya izin ver" / "Salt okunura dön" düğmesi; bağlı (açılabilmiş) birimi yoksa null.</summary>
-    private static WriteToggleModel? Toggle(DiskStatus d, IGrouping<int, VolumeStatus> g, bool ejectingDisk, IReadOnlySet<string> switching)
+    private static WriteToggleModel? Toggle(DiskStatus d, IGrouping<int, VolumeStatus> g, bool ejectingDisk, IReadOnlySet<string> switching,
+        IReadOnlySet<string>? chaining)
     {
         if (!g.Any(v => v.State == VolumeStatus.Mounted)) return null;
         bool writable = g.Any(v => v.Writable);
@@ -163,11 +171,14 @@ public static class DiskViewModel
         // başlık aygıtın adını taşıyabilir, onay hangi birimin yazılacağını her zaman söyler
         var names = g.Where(v => v.State == VolumeStatus.Mounted).Select(v => $"\"{v.Name}\"").ToList();
         string label = $"{d.Description} · {string.Join(", ", names)}";
+        // 1.9.6: "Yazmaya izin ver"de kilidi açılabilecek komşular (çipli şifreli açılamaz, girmez); yazma açıkken kilit açılamaz
+        var locked = writable ? [] : g.Where(v => v.State == VolumeStatus.NeedsPassword).ToList();
+        string key = $"{d.Id}#{g.Key}";
         return new WriteToggleModel(g.Key, !writable,
             writable ? WinText.U("Action.BackToReadOnly") : WinText.U("Action.AllowWriting"),
             writable ? WinText.U("Action.Saving") : WinText.U("Action.Checking"),
             Caution: !writable, // 1.6.0: "Yazmaya izin ver" dikkatli eylem; "Salt okunura dön" nötr
-            Busy: switching.Contains($"{d.Id}#{g.Key}"), Enabled: !ejectingDisk, label);
+            Busy: switching.Contains(key), Enabled: !ejectingDisk && chaining?.Contains(key) != true, label, locked.Count > 0 ? locked : null);
     }
 
     /// <summary>Yazma kapısı bu bölümü reddettiyse nedeni (sade Türkçe); yoksa null.</summary>

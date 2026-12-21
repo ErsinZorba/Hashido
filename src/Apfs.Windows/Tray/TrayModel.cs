@@ -35,6 +35,18 @@ public static class TrayModel
     public static string WriteConfirmText(string label, bool recycleBin) =>
         WinText.U("Write.ConfirmText", label, recycleBin ? WinText.U("Write.ConfirmDeleteRecycle") : WinText.U("Write.ConfirmDeleteDirect"));
 
+    /// <summary>
+    /// Bölümde kilitli şifreli birim varken (1.9.6): adın altında, boş satırdan sonra kilitlilerin paragrafı — "Kilidi aç" ile önce kilidi
+    /// açılıp o da yazmaya açılır, "Yazmaya izin ver" ile kilitli ve dokunulmadan kalır. Kilitli yoksa olağan metin.
+    /// </summary>
+    public static string WriteConfirmText(string label, bool recycleBin, IReadOnlyList<string> locked)
+    {
+        if (locked.Count == 0) return WriteConfirmText(label, recycleBin);
+        string names = string.Join(", ", locked.Select(n => $"\"{n}\""));
+        string paragraph = locked.Count == 1 ? WinText.U("Write.ConfirmLocked", names) : WinText.U("Write.ConfirmLockedMany", names);
+        return WriteConfirmText(label + "\n\n" + paragraph, recycleBin);
+    }
+
     /// <summary>Simgenin ipucu: hizmet kapalı / bağlı birim yok / N birim bağlı; Windows'un sınırı yüzünden en çok 63 karakter.</summary>
     public static string Tooltip(bool serviceDown, int mountedVolumes)
     {

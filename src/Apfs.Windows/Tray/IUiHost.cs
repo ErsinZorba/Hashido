@@ -34,6 +34,12 @@ public interface IUiHost
     /// <summary>Onay kutusu: başlık, metin, tonlu devam düğmesi ve varsayılan Vazgeç. Devam'a basıldıysa true.</summary>
     Task<bool> ConfirmAsync(object? owner, string heading, string text, string proceed, ConfirmTone tone);
 
+    /// <summary>
+    /// Üç seçenekli onay (1.9.6): iki tonlu seçenek ve varsayılan Vazgeç. <paramref name="first"/> → 0, <paramref name="second"/> → 1;
+    /// Vazgeç, Esc, Enter ve kapatma → null (açılışta odak Vazgeç'te).
+    /// </summary>
+    Task<int?> ChooseAsync(object? owner, string heading, string text, string first, string second, ConfirmTone tone);
+
     /// <summary>Bilgi/uyarı kutusu: isteğe bağlı başlık, metin, tek "Tamam".</summary>
     Task InformAsync(object? owner, string? heading, string text, InformIcon icon);
 

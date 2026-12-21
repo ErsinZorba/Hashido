@@ -563,6 +563,12 @@
   <data name="Write.ConfirmHeading" xml:space="preserve">
     <value>Schreiben auf diesen Datenträger erlauben?</value>
   </data>
+  <data name="Write.ConfirmLocked" xml:space="preserve">
+    <value>{0} ist gesperrt. Wählen Sie "Entsperren", um es zuerst zu entsperren und es dann ebenfalls zum Schreiben freizugeben. Wählen Sie "Schreiben erlauben", damit es gesperrt und unverändert bleibt; solange Schreiben erlaubt ist, lässt es sich nicht entsperren.</value>
+  </data>
+  <data name="Write.ConfirmLockedMany" xml:space="preserve">
+    <value>{0} sind gesperrt. Wählen Sie "Entsperren", um sie zuerst zu entsperren und sie dann ebenfalls zum Schreiben freizugeben. Wählen Sie "Schreiben erlauben", damit sie gesperrt und unverändert bleiben; solange Schreiben erlaubt ist, lassen sie sich nicht entsperren.</value>
+  </data>
   <data name="Write.ConfirmText" xml:space="preserve">
     <value>{0}
 

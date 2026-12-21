@@ -563,6 +563,12 @@
   <data name="Write.ConfirmHeading" xml:space="preserve">
     <value>このディスクへの書き込みを許可しますか？</value>
   </data>
+  <data name="Write.ConfirmLocked" xml:space="preserve">
+    <value>{0} はロックされています。"ロック解除" を選ぶと、先にロックを解除し、続けてこのボリュームも書き込み可能にします。"書き込みを許可" を選ぶと、ロックされたまま変更されません。書き込みが許可されている間は、ロックを解除できません。</value>
+  </data>
+  <data name="Write.ConfirmLockedMany" xml:space="preserve">
+    <value>{0} はロックされています。"ロック解除" を選ぶと、先にロックを解除し、続けてこれらのボリュームも書き込み可能にします。"書き込みを許可" を選ぶと、ロックされたまま変更されません。書き込みが許可されている間は、ロックを解除できません。</value>
+  </data>
   <data name="Write.ConfirmText" xml:space="preserve">
     <value>{0}
 

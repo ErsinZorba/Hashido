@@ -351,6 +351,19 @@ internal class DialogWindow : Window
         top.SetResourceReference(Border.BackgroundProperty, "LayerFillColorAltBrush");
         top.SetResourceReference(Border.BorderBrushProperty, "CardStrokeColorDefaultBrush");
         Root.Children.Add(top);
+        if (buttons.Length > 2)
+        {
+            // Üç seçenekli kutu (1.9.6): yan yana; bir düğmenin metni sütununa sığmazsa alt alta (iki düğmeli kutular değişmez)
+            var choices = new ChoiceButtons { Margin = new Thickness(24, 20, 24, 24) };
+            foreach (var b in buttons)
+            {
+                b.HorizontalAlignment = HorizontalAlignment.Stretch;
+                choices.Children.Add(b);
+            }
+            Grid.SetRow(choices, 1);
+            Root.Children.Add(choices);
+            return;
+        }
         var footer = new Grid { Margin = new Thickness(24, 20, 24, 24) };
         int columns = Math.Max(2, buttons.Length);
         for (int i = 0; i < columns; i++)
@@ -371,4 +384,61 @@ internal class DialogWindow : Window
 
     /// <summary>Düğme: kutunun düğmesi metniyle (eylem kutuyu kapatır).</summary>
     protected static Button Button(string text, ButtonKind kind, Action onClick) => UiKit.Button(text, kind, onClick);
+}
+
+/// <summary>
+/// Üç seçenekli kutunun düğmeleri (1.9.6): eşit sütunlarda yan yana; bir düğmenin metni sütununa sığmıyorsa (uzun dillerde) hepsi alt alta,
+/// tam genişlikte, aynı sırayla. Karar ölçüm sırasında verilir (düğmelerin kendi şablonu ve yazı tipiyle).
+/// </summary>
+internal sealed class ChoiceButtons : Panel
+{
+    private const double Gap = 8;
+
+    /// <summary>Son ölçümde alt alta dizildi (düzenek için).</summary>
+    public bool Stacked { get; private set; }
+
+    protected override Size MeasureOverride(Size available)
+    {
+        int n = InternalChildren.Count;
+        if (n == 0) return default;
+        double width = double.IsInfinity(available.Width) ? 0 : available.Width;
+        double widest = 0;
+        foreach (UIElement c in InternalChildren)
+        {
+            c.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            widest = Math.Max(widest, c.DesiredSize.Width);
+        }
+        double column = (width - Gap * (n - 1)) / n;
+        Stacked = width > 0 && widest > column + 0.5;
+        double height = 0, rowWidth = 0;
+        foreach (UIElement c in InternalChildren)
+        {
+            c.Measure(new Size(Stacked ? width : Math.Max(0, column), double.PositiveInfinity));
+            height = Stacked ? height + c.DesiredSize.Height : Math.Max(height, c.DesiredSize.Height);
+            rowWidth += c.DesiredSize.Width;
+        }
+        if (Stacked) height += Gap * (n - 1);
+        return new Size(width > 0 ? width : rowWidth + Gap * (n - 1), height);
+    }
+
+    protected override Size ArrangeOverride(Size final)
+    {
+        int n = InternalChildren.Count;
+        double column = (final.Width - Gap * (n - 1)) / Math.Max(1, n);
+        double x = 0, y = 0;
+        foreach (UIElement c in InternalChildren)
+        {
+            if (Stacked)
+            {
+                c.Arrange(new Rect(0, y, final.Width, c.DesiredSize.Height));
+                y += c.DesiredSize.Height + Gap;
+            }
+            else
+            {
+                c.Arrange(new Rect(x, 0, Math.Max(0, column), final.Height));
+                x += column + Gap;
+            }
+        }
+        return final;
+    }
 }

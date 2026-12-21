@@ -300,6 +300,15 @@ internal static class ShotRig
                 if (natural.WidthIncludingTrailingWhitespace > t.ActualWidth + 1.5)
                     problems.Add($"{(t.TextTrimming != TextTrimming.None ? "trimmed" : "clipped")}: \"{shown}\" ({t.ActualWidth:0} px)");
             }
+            // Düğmenin metni düğmeye sığıyor mu (1.9.6: metnin kendi genişliği sığar görünürken düğme onu kesiyordu)
+            if (o is ButtonBase cb && cb.IsVisible && cb.ActualWidth > 0 && (cb.Content as string ?? (cb.Content as TextBlock)?.Text) is { Length: > 0 } label)
+            {
+                var natural = new FormattedText(label, CultureInfo.CurrentUICulture, cb.FlowDirection,
+                    new Typeface(cb.FontFamily, cb.FontStyle, cb.FontWeight, cb.FontStretch), cb.FontSize, Brushes.Black, VisualTreeHelper.GetDpi(cb).PixelsPerDip);
+                double room = cb.ActualWidth - cb.Padding.Left - cb.Padding.Right - cb.BorderThickness.Left - cb.BorderThickness.Right;
+                if (natural.WidthIncludingTrailingWhitespace > room + 1.5)
+                    problems.Add($"clipped button: \"{label}\" ({room:0} px)");
+            }
             // Düğme kaydırma alanının yanından taşıyor mu: taşan kısım kesilir, üstüne gelince çıkan yuvarlak zeminin o yandaki köşeleri
             // düz görünür (kullanıcı 2026-11-22: panelde "Yazmaya izin ver" Margin -8 ile sağdan taşıyordu)
             if (o is ButtonBase b && b.IsVisible && b.ActualWidth > 0 && Ancestor<ScrollContentPresenter>(b) is { } viewport)
@@ -320,12 +329,24 @@ internal static class ShotRig
     private static string? WriteLabel(AppController app, DiskStatus? disk) =>
         DiskViewModel.From(app).Disks.FirstOrDefault(d => d.Disk.Id == disk?.Id)?.Partitions.Select(p => p.Toggle?.Label).FirstOrDefault(l => l is not null);
 
+    /// <summary>Kilitli komşusu olan ilk bölümün onayı, adları görünüm modelinden (sahnede yoksa örnek adlarla).</summary>
+    private static Task LockedChoice(AppController app, WpfUiHost host)
+    {
+        var t = DiskViewModel.From(app).Disks.SelectMany(d => d.Partitions).Select(p => p.Toggle).FirstOrDefault(t => t?.Locked is not null);
+        string label = t?.Label ?? "Disk 3 (298 GB) · \"C1-Plain\", \"C3-Sensitive\"";
+        List<string> names = t?.Locked?.Select(v => v.Name).ToList() ?? ["C2-Vault"];
+        return host.ChooseAsync(null, WinText.U("Write.ConfirmHeading"), TrayModel.WriteConfirmText(label, UserSettings.RecycleBin, names),
+            WinText.U("Action.Unlock"), WinText.U("Action.AllowWriting"), ConfirmTone.Caution);
+    }
+
     /// <summary>Kutuyu açar (sonucu beklenmez: görüntü alınınca program çıkar).</summary>
     private static Task Dialog(string view, AppController app, WpfUiHost host, DiskStatus? disk, VolumeStatus? locked) => view switch
     {
         // 1.9.6: onayın adı görünüm modelinden (tek birimde de birim adı)
         "write" => host.ConfirmAsync(null, WinText.U("Write.ConfirmHeading"), TrayModel.WriteConfirmText(WriteLabel(app, disk) ?? "Disk 2 (931 GB) · \"Photos\"", UserSettings.RecycleBin), WinText.U("Action.AllowWriting"), ConfirmTone.Caution),
         "write-many" => host.ConfirmAsync(null, WinText.U("Write.ConfirmHeading"), TrayModel.WriteConfirmText("Disk 3 (465 GB) · \"Projects\", \"Music\"", UserSettings.RecycleBin), WinText.U("Action.AllowWriting"), ConfirmTone.Caution),
+        // 1.9.6: kilitli komşusu olan bölümün üç seçenekli onayı (--fake multi-ro)
+        "onay-kilitli" => LockedChoice(app, host),
         "eject-busy" => host.ConfirmAsync(null, WinText.U("Eject.BusyHeading"), FakeChannel.BusyText, WinText.U("Action.EjectAnyway"), ConfirmTone.Alert),
         "update" => host.ConfirmAsync(null, WinText.U("Update.ConfirmHeading", Branding.ProductName, "1.8.1"), WinText.U("Update.ConfirmText"), WinText.U("Action.Install"), ConfirmTone.Caution),
         // 1.9.6: düğmeyle güncellemenin hizmet yolu (izin penceresi yok)
@@ -422,6 +443,7 @@ internal static class ShotRig
 internal sealed class NoPrompts(IUiHost inner) : IUiHost
 {
     public Task<bool> ConfirmAsync(object? owner, string heading, string text, string proceed, ConfirmTone tone) => inner.ConfirmAsync(owner, heading, text, proceed, tone);
+    public Task<int?> ChooseAsync(object? owner, string heading, string text, string first, string second, ConfirmTone tone) => inner.ChooseAsync(owner, heading, text, first, second, tone);
     public Task InformAsync(object? owner, string? heading, string text, InformIcon icon) => inner.InformAsync(owner, heading, text, icon);
     public Task<PasswordAnswer?> AskPasswordAsync(PasswordRequest request) => Task.FromResult<PasswordAnswer?>(null);
     public Task<T> RunWithHelloOwnerAsync<T>(string message, Func<IntPtr, Task<T>> verify) => verify(IntPtr.Zero);
@@ -467,6 +489,18 @@ internal sealed class FakeChannel(string scenario) : ITrayChannel
                 new(2, "C2-Vault", VolumeStatus.NeedsPassword, null, "cat's name", null, Container: 0, Uuid: Guid.Empty.ToString()),
                 new(0, "Backup", VolumeStatus.Mounted, "H:", null, null, Container: 1),
             ], WriteBlockReason: null),
+        ],
+        // 1.9.6: kullanıcının Disk 3'ü, hepsi salt okunur: tek birimli bölüm · yalnız kilitli bölüm · [bağlı, kilitli, bağlı]
+        "multi-ro" =>
+        [
+            new("3", @"\\.\PhysicalDrive3", "Disk 3 (298 GB)",
+            [
+                new(0, "A-Duz", VolumeStatus.Mounted, "E:", null, null, Container: 0),
+                new(0, "B-Sifreli", VolumeStatus.NeedsPassword, null, null, null, Container: 1, Uuid: Guid.Empty.ToString()),
+                new(0, "C1-Duz", VolumeStatus.Mounted, "F:", null, null, Container: 2),
+                new(1, "C2-Sifreli", VolumeStatus.NeedsPassword, null, null, null, Container: 2, Uuid: Guid.Empty.ToString()),
+                new(2, "C3-Duyarli", VolumeStatus.Mounted, "G:", null, null, Container: 2),
+            ]),
         ],
         "readme" => Readme(),
         // 1.9.4: Mac'in iç diski: sistem birimi gizli, veri birimi çipli şifreli; yanında sıradan bir disk

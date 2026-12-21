@@ -563,6 +563,12 @@
   <data name="Write.ConfirmHeading" xml:space="preserve">
     <value>Autoriser l'écriture sur ce disque ?</value>
   </data>
+  <data name="Write.ConfirmLocked" xml:space="preserve">
+    <value>{0} est verrouillé. Choisissez "Déverrouiller" pour le déverrouiller d'abord, puis l'ouvrir lui aussi en écriture. Choisissez "Autoriser l'écriture" pour le laisser verrouillé et intact ; il ne peut pas être déverrouillé tant que l'écriture est autorisée.</value>
+  </data>
+  <data name="Write.ConfirmLockedMany" xml:space="preserve">
+    <value>{0} sont verrouillés. Choisissez "Déverrouiller" pour les déverrouiller d'abord, puis les ouvrir eux aussi en écriture. Choisissez "Autoriser l'écriture" pour les laisser verrouillés et intacts ; ils ne peuvent pas être déverrouillés tant que l'écriture est autorisée.</value>
+  </data>
   <data name="Write.ConfirmText" xml:space="preserve">
     <value>{0}
 

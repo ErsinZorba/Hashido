@@ -563,6 +563,12 @@
   <data name="Write.ConfirmHeading" xml:space="preserve">
     <value>¿Permitir la escritura en este disco?</value>
   </data>
+  <data name="Write.ConfirmLocked" xml:space="preserve">
+    <value>{0} está bloqueado. Elija "Desbloquear" para desbloquearlo primero y habilitarlo también para la escritura. Elija "Permitir escritura" para dejarlo bloqueado y sin cambios; no se puede desbloquear mientras la escritura esté permitida.</value>
+  </data>
+  <data name="Write.ConfirmLockedMany" xml:space="preserve">
+    <value>{0} están bloqueados. Elija "Desbloquear" para desbloquearlos primero y habilitarlos también para la escritura. Elija "Permitir escritura" para dejarlos bloqueados y sin cambios; no se pueden desbloquear mientras la escritura esté permitida.</value>
+  </data>
   <data name="Write.ConfirmText" xml:space="preserve">
     <value>{0}
 

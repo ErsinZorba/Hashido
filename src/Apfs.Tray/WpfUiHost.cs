@@ -16,6 +16,9 @@ internal sealed class WpfUiHost(Action<string, NoticeLevel>? notify = null) : IU
     public Task<bool> ConfirmAsync(object? owner, string heading, string text, string proceed, ConfirmTone tone) =>
         MessageWindow.ConfirmAsync(owner as Window, heading, text, proceed, tone);
 
+    public Task<int?> ChooseAsync(object? owner, string heading, string text, string first, string second, ConfirmTone tone) =>
+        MessageWindow.ChooseAsync(owner as Window, heading, text, first, second, tone);
+
     public Task InformAsync(object? owner, string? heading, string text, InformIcon icon) =>
         MessageWindow.InformAsync(owner as Window, heading, text, icon);
 

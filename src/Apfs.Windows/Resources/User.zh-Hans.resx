@@ -563,6 +563,12 @@
   <data name="Write.ConfirmHeading" xml:space="preserve">
     <value>允许写入此磁盘吗？</value>
   </data>
+  <data name="Write.ConfirmLocked" xml:space="preserve">
+    <value>{0} 已锁定。选择 "解锁" 会先将其解锁，然后同样允许写入。选择 "允许写入" 则让它保持锁定且不会被改动；允许写入期间无法解锁。</value>
+  </data>
+  <data name="Write.ConfirmLockedMany" xml:space="preserve">
+    <value>{0} 已锁定。选择 "解锁" 会先将它们解锁，然后同样允许写入。选择 "允许写入" 则让它们保持锁定且不会被改动；允许写入期间无法解锁。</value>
+  </data>
   <data name="Write.ConfirmText" xml:space="preserve">
     <value>{0}
 

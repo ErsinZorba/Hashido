@@ -21,6 +21,7 @@ public sealed class AppController : IDisposable
     private readonly HashSet<string> _ejecting = [];  // çıkarılmakta olan diskler (aynı disk için ikinci istek gönderilmez)
     private readonly HashSet<string> _unlocking = []; // parola penceresi açık olan birimler (aynı birim için ikinci pencere açılmaz)
     private readonly HashSet<string> _switching = []; // yazma durumu değiştirilen bölümler ("disk#bölüm")
+    private readonly HashSet<string> _chaining = [];  // kilidi açılıp yazmaya açılmakta olan bölümler ("disk#bölüm", 1.9.6)
     private long _lastNotice = -1;
     private bool _busy;
     private string _signature = "";
@@ -118,6 +119,8 @@ public sealed class AppController : IDisposable
     public IReadOnlySet<string> Ejecting => _ejecting;
     /// <summary>Yazma durumu değişen bölümler, "disk#bölüm" (görünüm modeli için; yalnız okunur).</summary>
     public IReadOnlySet<string> Switching => _switching;
+    /// <summary>Kilidi açılıp ardından yazmaya açılmakta olan bölümler, "disk#bölüm" (1.9.6; görünüm modeli için; yalnız okunur).</summary>
+    public IReadOnlySet<string> Chaining => _chaining;
 
     internal static bool SwitchingDisk(IEnumerable<string> switching, string diskId) =>
         switching.Any(k => k.StartsWith(diskId + "#", StringComparison.Ordinal));
@@ -161,10 +164,10 @@ public sealed class AppController : IDisposable
     /// Kullanıcı tepsiyle uğraşıyor (1.9.5, P3.2): ana pencere görünür, bir kutu ya da parola penceresi açık. Hizmet bu sırada sessiz kurulum
     /// yapmaz (setup tepsiyi kapatırdı).
     /// </summary>
-    public bool UiActive => _openDialogs > 0 || _unlocking.Count > 0 || WindowVisible?.Invoke() == true;
+    public bool UiActive => _openDialogs > 0 || _unlocking.Count > 0 || _chaining.Count > 0 || WindowVisible?.Invoke() == true;
 
-    /// <summary>Açık kalıcı pencere yok; çıkarma, yazma durumu değişimi, kilit açma, yeniden tarama sürmüyor.</summary>
-    public bool Idle => _openDialogs == 0 && _ejecting.Count == 0 && _switching.Count == 0 && _unlocking.Count == 0 && !Rescanning;
+    /// <summary>Açık kalıcı pencere yok; çıkarma, yazma durumu değişimi, kilit açma (yazmaya açmak için olan dahil), yeniden tarama sürmüyor.</summary>
+    public bool Idle => _openDialogs == 0 && _ejecting.Count == 0 && _switching.Count == 0 && _unlocking.Count == 0 && _chaining.Count == 0 && !Rescanning;
 
     public IEnumerable<VolumeStatus> MountedVolumes =>
         Status?.Disks.SelectMany(d => d.Volumes).Where(v => v.State == VolumeStatus.Mounted) ?? [];
@@ -275,7 +278,7 @@ public sealed class AppController : IDisposable
     private void RaiseIfChanged()
     {
         string sig = JsonSerializer.Serialize(new { ServiceDown, WinFspMissing, Rescanning, Disks = ServiceDown ? null : Status?.Disks,
-            Others = ServiceDown ? null : Status?.Others, Start = ServiceStart, Ejecting = _ejecting.Order(), Switching = _switching.Order() });
+            Others = ServiceDown ? null : Status?.Others, Start = ServiceStart, Ejecting = _ejecting.Order(), Switching = _switching.Order(), Chaining = _chaining.Order() });
         if (sig == _signature) return;
         _signature = sig;
         // Artık bağlı olmayan harflerin alanını unut (aynı harfe başka birim bağlanırsa eski değer görünmesin)
@@ -372,11 +375,21 @@ public sealed class AppController : IDisposable
     /// Tepsinin kendi balonu (kilit açma sonucu), Ayarlar › Bildirimler'e göre. <paramref name="inPlace"/>: sonuç birim satırında
     /// görünüyor → tepsi penceresi öndeyse gösterilmez (yalnız bilgi; uyarı her zaman; 1.9.4, kullanıcı 2026-12-09).
     /// </summary>
-    private void Notify(string text, NoticeLevel level, bool requested, bool inPlace = false)
+    /// <param name="hold">Kilit-sonra-yaz akışında (1.9.6) bilgi balonu burada bekletilir: yazma açılırsa yalnız hizmetin "yazılabilir
+    /// bağlandı"sı görünür, açılmazsa bekletilen kendi kararıyla verilir. Uyarı ("hatırlanamadı") bekletilmez.</param>
+    private void Notify(string text, NoticeLevel level, bool requested, bool inPlace = false, List<HeldNotice>? hold = null)
     {
+        if (hold is not null && level == NoticeLevel.Info)
+        {
+            hold.Add(new HeldNotice(text, requested, inPlace));
+            return;
+        }
         if (inPlace && level == NoticeLevel.Info && _ui.IsForeground) return;
         if (TrayModel.ShowsNotice(_services.NotificationMode, level, requested)) _ui.Notify(text, level);
     }
+
+    /// <summary>Bekletilen bilgi balonu (kilit açma sonucu) ve kendi kararı.</summary>
+    private sealed record HeldNotice(string Text, bool Requested, bool InPlace);
 
     /// <summary>Balon düzeyi: biri "hata" ise hata, biri "uyarı" ise uyarı, yoksa bilgi.</summary>
     internal static NoticeLevel NoticeLevelOf(IReadOnlyCollection<Notice> notices) =>
@@ -465,7 +478,8 @@ public sealed class AppController : IDisposable
     /// o UUID'ye tepsi açık kaldıkça (kilidi açılana ya da kaydı değişene dek; çıkar-tak dahil) bir daha gönderilmez (1.9.1).
     /// Birimler sırayla açılır.
     /// </summary>
-    private async Task UnlockVolumesAsync(List<(DiskStatus D, VolumeStatus V)> items)
+    /// <param name="hold">Bilgi balonları burada bekletilir (kilit-sonra-yaz akışı, 1.9.6); null = hemen.</param>
+    private async Task UnlockVolumesAsync(List<(DiskStatus D, VolumeStatus V)> items, List<HeldNotice>? hold = null)
     {
         // Penceresi zaten açık (ya da kendiliğinden açılmakta) olan birim için ikinci kez başlanmaz
         var mine = items.Where(x => _unlocking.Add(AskKey(x.D, x.V))).ToList();
@@ -507,7 +521,7 @@ public sealed class AppController : IDisposable
                         case SavedAttemptOutcome.Unlocked:
                             _services.Log(WinText.T("Password.SavedUnlocked", v.Name));
                             RenameIfNeeded(v, password); // Mac'te yeniden adlandırılmışsa Ayarlar listesi yeni adı göstersin
-                            Notify(r!.Message, NoticeLevel.Info, requested: approved, inPlace: approved); // Hello'suz kendiliğinden açılış "önemli" değil; takınca "bağlandı" gibi pencere öndeyken de
+                            Notify(r!.Message, NoticeLevel.Info, requested: approved, inPlace: approved, hold); // Hello'suz kendiliğinden açılış "önemli" değil; takınca "bağlandı" gibi pencere öndeyken de
                             await PollAsync();
                             continue;
                         case SavedAttemptOutcome.WrongAndAsk:
@@ -526,21 +540,31 @@ public sealed class AppController : IDisposable
                 if (!RememberPolicy.StillLocked(await FreshStatusAsync(), d.Id, v.Container, v.Index, v.Uuid)) continue;
                 // Kutunun altındaki satır için (yalnız kutu gösterilecekse sorulur)
                 if (v.Uuid is not null) hello ??= await _services.HelloAvailability();
-                await UnlockLoopAsync(d, v, error, v.Uuid is null ? null : hasSaved, hello == HelloAvailability.Available);
+                bool unlocked = await UnlockLoopAsync(d, v, error, v.Uuid is null ? null : hasSaved, hello == HelloAvailability.Available, hold);
+                // Kilit-sonra-yaz: biri açılmadıysa bölüm zaten yazmaya açılmayacak; sıradakilerin parolası boşuna sorulmaz
+                if (!unlocked && hold is not null) break;
             }
         }
         finally
         {
             foreach (var (d, v) in mine) _unlocking.Remove(AskKey(d, v));
+            // Bu birimlerin akışını bekleyen kilit-sonra-yaz akışı uyansın
+            var done = _unlockingDone;
+            _unlockingDone = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            done.TrySetResult();
         }
     }
 
-    private async Task UnlockLoopAsync(DiskStatus d, VolumeStatus v, string? error, bool? remember, bool hello)
+    /// <summary>Bir kilit açma akışı bitince tamamlanır (sonra yenisiyle değiştirilir).</summary>
+    private TaskCompletionSource _unlockingDone = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <returns>Kilit açıldı (pencere kapatıldıysa ya da birim artık kilitli beklemiyorsa false).</returns>
+    private async Task<bool> UnlockLoopAsync(DiskStatus d, VolumeStatus v, string? error, bool? remember, bool hello, List<HeldNotice>? hold)
     {
         while (true)
         {
             var answer = await ModalAsync(() => _ui.AskPasswordAsync(new PasswordRequest(v.Name, v.Hint, error, remember, hello)));
-            if (answer is null) return;
+            if (answer is null) return false;
             remember = answer.Remember; // yanlış parolada pencere, kutunun seçimi korunarak yeniden açılır
             var r = await SendUnlockAsync(d, v, answer.Password);
             if (r is { Ok: true })
@@ -554,15 +578,15 @@ public sealed class AppController : IDisposable
                     case RememberStore.Delete: ForgetSaved(v); break;
                 }
                 // parola penceresi: kullanıcının işi; "hatırla" kasaya yazılamadıysa aynı balonda tek satırla söylenir (1.9.0)
-                if (remembered) Notify(r.Message, NoticeLevel.Info, requested: true, inPlace: true);
+                if (remembered) Notify(r.Message, NoticeLevel.Info, requested: true, inPlace: true, hold);
                 else Notify(r.Message + "\n" + WinText.U("Password.NotRemembered"), NoticeLevel.Warning, requested: true);
                 await PollAsync();
-                return;
+                return true;
             }
             error = r is null ? WinText.U("Error.ServiceUnreachable") : r.Message;
             // Pencere açıkken disk çekilmiş ya da birim başka yoldan açılmış olabilir ("artık parola beklemiyor"): kilitli beklemeyen
             // birime pencere yeniden açılmaz (durum alınamazsa açılır)
-            if (!RememberPolicy.StillLocked(await FreshStatusAsync(), d.Id, v.Container, v.Index, v.Uuid)) return;
+            if (!RememberPolicy.StillLocked(await FreshStatusAsync(), d.Id, v.Container, v.Index, v.Uuid)) return false;
         }
     }
 
@@ -768,22 +792,89 @@ public sealed class AppController : IDisposable
     /// <param name="label">Onay penceresinde gösterilecek ad (tek birimli tek bölümde disk; çok bölümlüde ya da çok birimli bölümde
     /// disk · bölümde yazılacak birimler).</param>
     /// <param name="owner">Kutuların sahibi (düğmenin penceresi); null = sahipsiz.</param>
-    public async Task SetWritableAsync(DiskStatus d, int container, string label, bool enable, object? owner)
+    /// <param name="locked">Bölümün kilidi açılabilir şifreli birimleri (1.9.6, yalnız yazmaya açarken): onay üç seçenekli olur —
+    /// "Kilidi aç" (önce kilit, tutarsa bölümün hepsi yazmaya açılır), "Yazmaya izin ver" (kilitliler dokunulmadan kalır), Vazgeç.</param>
+    public async Task SetWritableAsync(DiskStatus d, int container, string label, bool enable, object? owner, IReadOnlyList<VolumeStatus>? locked = null)
     {
-        if (enable && !await ConfirmAsync(owner, WinText.U("Write.ConfirmHeading"), TrayModel.WriteConfirmText(label, UserSettings.RecycleBin), WinText.U("Action.AllowWriting"), ConfirmTone.Caution)) return;
         string key = $"{d.Id}#{container}";
-        if (!_switching.Add(key)) return;
+        if (_chaining.Contains(key)) return; // kilit-sonra-yaz sürüyor: ikinci tıklama yok sayılır
+        if (enable && locked is { Count: > 0 })
+        {
+            string heading = WinText.U("Write.ConfirmHeading");
+            string text = TrayModel.WriteConfirmText(label, UserSettings.RecycleBin, locked.Select(v => v.Name).ToList());
+            var choice = await ModalAsync(() => _ui.ChooseAsync(owner, heading, text, WinText.U("Action.Unlock"), WinText.U("Action.AllowWriting"), ConfirmTone.Caution));
+            if (choice is null) return;
+            if (choice == 0)
+            {
+                await UnlockThenWriteAsync(d, container, locked, owner);
+                return;
+            }
+        }
+        else if (enable && !await ConfirmAsync(owner, WinText.U("Write.ConfirmHeading"), TrayModel.WriteConfirmText(label, UserSettings.RecycleBin), WinText.U("Action.AllowWriting"), ConfirmTone.Caution)) return;
+        await SwitchAsync(d, container, enable, owner);
+    }
+
+    /// <summary>
+    /// "Kilidi aç" seçildi (1.9.6): bölüm akışta işaretlenir (düğme pasif, tepsi boşta değil), kilitliler olağan yoldan açılır (kayıtlı
+    /// parola + Hello ya da parola penceresi; süren başka bir akışı varsa o beklenir), sonra TAZE durumda hepsi bağlı ve bölüm hâlâ salt
+    /// okunursa bölüm yazmaya açılır. Biri açılamadıysa (pencere kapatıldı, parola tutup bağlanamadı, disk çekildi) hiçbir şey yazmaya
+    /// açılmaz. Tek sonuç bildirimi: kilit balonu bekletilir; yazma açılırsa hizmetinki yeter, açılmazsa bekletilen verilir.
+    /// </summary>
+    private async Task UnlockThenWriteAsync(DiskStatus d, int container, IReadOnlyList<VolumeStatus> locked, object? owner)
+    {
+        string key = $"{d.Id}#{container}";
+        if (!_chaining.Add(key)) return;
+        RaiseIfChanged();
+        var held = new List<HeldNotice>();
+        bool opened = false;
+        try
+        {
+            var items = locked.Select(v => (d, v)).ToList();
+            foreach (var (_, v) in items) _asked.Add(AskKey(d, v)); // tarama aynı birime ayrıca pencere açmasın
+            await UnlockVolumesAsync(items, held);
+            // Takınca açılan pencere gibi süren başka bir akış: bitmesi beklenir (o akış kendi balonunu olağan kuralla verir)
+            while (items.Any(x => _unlocking.Contains(AskKey(x.d, x.v)))) await _unlockingDone.Task;
+            if (ChainCanWrite(await FreshStatusAsync(), d.Id, container, locked)) opened = await SwitchAsync(d, container, true, owner);
+        }
+        finally
+        {
+            _chaining.Remove(key);
+            if (!opened)
+                foreach (var n in held) Notify(n.Text, NoticeLevel.Info, n.Requested, n.InPlace);
+            RaiseIfChanged();
+        }
+    }
+
+    /// <summary>
+    /// Kilit-sonra-yaz zincirinin yazma koşulu: disk yerinde, tıklama anında kilitli olan birimlerin HEPSİ artık bağlı (parolası tutup
+    /// bağlanamayan birim <c>Failed</c> olur: yazma onsuz açılmasın) ve bölüm salt okunur. Durum alınamadıysa false.
+    /// </summary>
+    internal static bool ChainCanWrite(StatusResponse? s, string diskId, int container, IEnumerable<VolumeStatus> locked)
+    {
+        var disk = s?.Disks.FirstOrDefault(x => x.Id == diskId);
+        if (disk is null || disk.Volumes.Any(v => v.Container == container && v.Writable)) return false;
+        return locked.All(l => disk.Volumes.Any(v => v.Container == container && v.Index == l.Index && v.State == VolumeStatus.Mounted
+            && (l.Uuid is null || string.Equals(v.Uuid, l.Uuid, StringComparison.OrdinalIgnoreCase))));
+    }
+
+    /// <summary>Onaydan sonraki yazma geçişi (meşgul onayı dahil).</summary>
+    /// <returns>Hizmet geçişi yaptı.</returns>
+    private async Task<bool> SwitchAsync(DiskStatus d, int container, bool enable, object? owner)
+    {
+        string key = $"{d.Id}#{container}";
+        if (!_switching.Add(key)) return false;
         RaiseIfChanged();
         try
         {
             var r = await SendSetWritableAsync(d.Id, container, enable, force: false);
             if (r is { Busy: true })
             {
-                if (!await ConfirmAsync(owner, WinText.U("Write.BusyHeading"), r.Message, WinText.U("Action.ContinueAnyway"), ConfirmTone.Caution)) return;
+                if (!await ConfirmAsync(owner, WinText.U("Write.BusyHeading"), r.Message, WinText.U("Action.ContinueAnyway"), ConfirmTone.Caution)) return false;
                 r = await SendSetWritableAsync(d.Id, container, enable, force: true);
             }
-            if (r is not { Ok: true })
-                await InformAsync(owner, enable ? WinText.U("Write.EnableFailedTitle") : null, r?.Message ?? WinText.U("Error.OperationFailed"), InformIcon.Info);
+            if (r is { Ok: true }) return true;
+            await InformAsync(owner, enable ? WinText.U("Write.EnableFailedTitle") : null, r?.Message ?? WinText.U("Error.OperationFailed"), InformIcon.Info);
+            return false;
         }
         finally
         {

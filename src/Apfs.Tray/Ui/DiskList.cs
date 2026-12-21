@@ -137,8 +137,9 @@ internal sealed class DiskList
             block.Children.Add(Compact ? UiKit.Margin(none, 0, 4, 0, 4) : Card(none));
         }
         // Yazma bölüm başınadır: tek bölümlü diskte neden birimlerin altında, düğme altta sağda; çok bölümlüde her bölümün nedeni ve
-        // düğmesi o bölümün SON biriminin altında (B14). 1.9.6: çok bölümde her bölüm bir grup (aralarında ince çizgi), düğmenin
-        // üstünde hangi birimlere ait olduğu (soluk, tek satır, "…" ile kırpılır) ve erişilebilirlik adında birim adları
+        // düğmesi o bölümün SON biriminin altında (B14). 1.9.6: çok bölümde her bölüm bir grup (aralarında ince çizgi), erişilebilirlik
+        // adında düğmenin yazmaya açacağı birimlerin adları; grupta en az iki birim varsa bu adlar düğmenin üstünde de (soluk, tek satır,
+        // "…" ile kırpılır)
         bool firstGroup = true;
         foreach (var g in m.Partitions)
         {
@@ -153,7 +154,7 @@ internal sealed class DiskList
                 if (g.Names is { } names)
                 {
                     toggle.Context = names;
-                    block.Children.Add(GroupNames(names, toggle));
+                    if (g.ShowNames) block.Children.Add(GroupNames(names, toggle));
                 }
                 block.Children.Add(toggle);
             }
@@ -200,13 +201,14 @@ internal sealed class DiskList
         return e;
     }
 
-    /// <summary>Çok bölümlü diskte bölüm grupları arasındaki ince çizgi.</summary>
-    private Border GroupRule()
+    /// <summary>
+    /// Çok bölümlü diskte bölüm grupları arasındaki ince çizgi. Renk palet rolünden (1.9.6): Fluent'in kart kenarı fırçası Windows 11
+    /// koyu temada kart zemininde görünmüyordu.
+    /// </summary>
+    private Border GroupRule() => new()
     {
-        var rule = new Border { Height = 1, Margin = Compact ? new Thickness(0, 4, 0, 6) : new Thickness(4, 8, 0, 12) };
-        rule.SetResourceReference(Border.BackgroundProperty, "CardStrokeColorDefaultBrush");
-        return rule;
-    }
+        Height = 1, Margin = Compact ? new Thickness(0, 4, 0, 6) : new Thickness(4, 8, 0, 12), Background = Look.Brush(Role.Hair),
+    };
 
     /// <summary>Bölüm düğmesinin üstünde birim adları: soluk, tek satır, sağa yaslı, sığmazsa "…"; sağ ucu düğmenin metniyle hizalı.</summary>
     private TextBlock GroupNames(string names, ActionButton toggle)
@@ -232,7 +234,7 @@ internal sealed class DiskList
     {
         var b = new ActionButton(t.Text, ButtonKind.Quiet) { BusyText = t.BusyText, Busy = t.Busy, IsEnabled = t.Enabled };
         if (t.Caution) Look.Tone(b, Role.Caution);
-        b.Invoked += async () => await _app.SetWritableAsync(d, t.Container, t.Label, t.Enable, Owner());
+        b.Invoked += async () => await _app.SetWritableAsync(d, t.Container, t.Label, t.Enable, Owner(), t.Locked);
         return b;
     }
 

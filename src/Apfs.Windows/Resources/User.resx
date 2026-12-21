@@ -563,6 +563,12 @@
   <data name="Write.ConfirmHeading" xml:space="preserve">
     <value>Allow writing to this disk?</value>
   </data>
+  <data name="Write.ConfirmLocked" xml:space="preserve">
+    <value>{0} is locked. Choose "Unlock" to unlock it first and open it for writing too. Choose "Allow writing" to leave it locked and untouched; it cannot be unlocked while writing is allowed.</value>
+  </data>
+  <data name="Write.ConfirmLockedMany" xml:space="preserve">
+    <value>{0} are locked. Choose "Unlock" to unlock them first and open them for writing too. Choose "Allow writing" to leave them locked and untouched; they cannot be unlocked while writing is allowed.</value>
+  </data>
   <data name="Write.ConfirmText" xml:space="preserve">
     <value>{0}
 

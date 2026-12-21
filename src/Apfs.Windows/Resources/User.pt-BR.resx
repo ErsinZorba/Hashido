@@ -563,6 +563,12 @@
   <data name="Write.ConfirmHeading" xml:space="preserve">
     <value>Permitir gravação neste disco?</value>
   </data>
+  <data name="Write.ConfirmLocked" xml:space="preserve">
+    <value>{0} está bloqueado. Escolha "Desbloquear" para desbloqueá-lo primeiro e depois liberá-lo também para gravação. Escolha "Permitir gravação" para deixá-lo bloqueado e intocado; ele não pode ser desbloqueado enquanto a gravação estiver permitida.</value>
+  </data>
+  <data name="Write.ConfirmLockedMany" xml:space="preserve">
+    <value>{0} estão bloqueados. Escolha "Desbloquear" para desbloqueá-los primeiro e depois liberá-los também para gravação. Escolha "Permitir gravação" para deixá-los bloqueados e intocados; eles não podem ser desbloqueados enquanto a gravação estiver permitida.</value>
+  </data>
   <data name="Write.ConfirmText" xml:space="preserve">
     <value>{0}
 

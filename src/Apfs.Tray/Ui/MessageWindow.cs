@@ -64,6 +64,21 @@ internal sealed class MessageWindow : DialogWindow
         return d._proceed;
     }
 
+    /// <summary>Üç seçenekli onay (1.9.6): iki tonlu ikincil seçenek, "Vazgeç" birincil ve VARSAYILAN (Enter, Esc, kapatma = null).</summary>
+    /// <returns>Birinci seçenek 0, ikinci 1; Vazgeç null.</returns>
+    public static async Task<int?> ChooseAsync(Window? owner, string heading, string text, string first, string second, ConfirmTone tone)
+    {
+        var role = tone == ConfirmTone.Caution ? Role.Caution : Role.Alert;
+        var d = new MessageWindow(owner, heading, text, IconOf(WarningGlyph, role));
+        int? choice = null;
+        var one = Look.Tone(Button(first, ButtonKind.Secondary, () => { choice = 0; d.Close(); }), role);
+        var two = Look.Tone(Button(second, ButtonKind.Secondary, () => { choice = 1; d.Close(); }), role);
+        var cancel = Button(WinText.U("Action.Cancel"), ButtonKind.Accent, d.Close);
+        d.Layout(d._body, one, two, cancel);
+        await d.ShowAndWaitAsync(cancel);
+        return choice;
+    }
+
     public static Task InformAsync(Window? owner, string? heading, string text, InformIcon icon)
     {
         var d = new MessageWindow(owner, heading, text, icon == InformIcon.Warning ? IconOf(WarningGlyph, Role.Alert) : IconOf(InfoGlyph, Role.Ink));

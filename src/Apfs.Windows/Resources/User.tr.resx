@@ -563,6 +563,12 @@
   <data name="Write.ConfirmHeading" xml:space="preserve">
     <value>Bu diske yazmaya izin verilsin mi?</value>
   </data>
+  <data name="Write.ConfirmLocked" xml:space="preserve">
+    <value>{0} kilitli. "Kilidi aç" derseniz önce kilidi açılır, sonra o da yazmaya açılır. "Yazmaya izin ver" derseniz kilitli ve dokunulmadan kalır; yazma açıkken kilidi açılamaz.</value>
+  </data>
+  <data name="Write.ConfirmLockedMany" xml:space="preserve">
+    <value>{0} kilitli. "Kilidi aç" derseniz önce kilitleri açılır, sonra onlar da yazmaya açılır. "Yazmaya izin ver" derseniz kilitli ve dokunulmadan kalırlar; yazma açıkken kilitleri açılamaz.</value>
+  </data>
   <data name="Write.ConfirmText" xml:space="preserve">
     <value>{0}
 
