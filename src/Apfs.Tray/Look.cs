@@ -96,6 +96,7 @@ internal static class Look
             B("CardBackgroundFillColorDefaultBrush", dark ? Hex(0x24221F) : paper);
             B("CardBackgroundFillColorSecondaryBrush", dark ? Hex(0x2B2925) : Hex(0xFFFFFF));
             B("CardStrokeColorDefaultBrush", C(p.Hair.ToArgb()));
+            B("DividerStrokeColorDefaultBrush", C(p.Hair.ToArgb())); // ayırıcı çizgi de markanın ince çizgisi
             B("SolidBackgroundFillColorBaseBrush", dark ? paper : C(p.Washi.ToArgb()));
             B("ControlFillColorDefaultBrush", dark ? Hex(0x2B2925) : Hex(0xFFFFFF));
             B("ControlFillColorSecondaryBrush", dark ? Hex(0x33302C) : Hex(0xF7F5F0));

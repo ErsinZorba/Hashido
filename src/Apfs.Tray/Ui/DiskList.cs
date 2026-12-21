@@ -202,13 +202,16 @@ internal sealed class DiskList
     }
 
     /// <summary>
-    /// Çok bölümlü diskte bölüm grupları arasındaki ince çizgi. Renk palet rolünden (1.9.6): Fluent'in kart kenarı fırçası Windows 11
-    /// koyu temada kart zemininde görünmüyordu.
+    /// Çok bölümlü diskte bölüm grupları arasındaki ince çizgi: temanın kendi ayırıcı rengi (1.9.6) — Windows 11'de Windows'un ayırıcısı
+    /// (açıkta zeminden koyu, koyuda zeminden açık), Hashido tasarımında markanın ince çizgisi (<see cref="Look"/> ezer). Önceden kart
+    /// kenarı fırçasıydı: Windows 11 koyu temada siyahımsı, zeminde görünmüyordu.
     /// </summary>
-    private Border GroupRule() => new()
+    private Border GroupRule()
     {
-        Height = 1, Margin = Compact ? new Thickness(0, 4, 0, 6) : new Thickness(4, 8, 0, 12), Background = Look.Brush(Role.Hair),
-    };
+        var rule = new Border { Height = 1, Margin = Compact ? new Thickness(0, 4, 0, 6) : new Thickness(4, 8, 0, 12) };
+        rule.SetResourceReference(Border.BackgroundProperty, "DividerStrokeColorDefaultBrush");
+        return rule;
+    }
 
     /// <summary>Bölüm düğmesinin üstünde birim adları: soluk, tek satır, sağa yaslı, sığmazsa "…"; sağ ucu düğmenin metniyle hizalı.</summary>
     private TextBlock GroupNames(string names, ActionButton toggle)
