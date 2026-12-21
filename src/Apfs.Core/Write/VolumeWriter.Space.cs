@@ -43,7 +43,9 @@ public sealed partial class VolumeWriter
     }
 
     // Kayıt boyları (bayt; anahtar + değer + içindekiler tablosu girdisi, cömert): extent 16 + 24 + 8, fiziksel extent 8 + 20 + 8,
-    // nesne haritası 16 + 16 + 4. Ad taşıyan kayıtlar (inode NAME alanı, dizin girdisi; ad en çok 255 bayt UTF-8) en çok ~1 KiB.
+    // nesne haritası 16 + 16 + 4. Ad taşıyan kayıtlar (inode NAME alanı, dizin girdisi, kardeş bağı) 1.9.6'dan beri ad en çok
+    // 255 UTF-16 birimi = 765 bayt UTF-8: dizin girdisi ≈ 812, kardeş bağı ≈ 792, inode ≈ 930–1000 bayt → kayıt başına hâlâ ≤ 1 KiB.
+    // Bir işlem birden çok adlı kayıt büyütebilir (ad değiştirme: bkz. RenameCost).
     private const ulong ExtentRecordBytes = 56, PhysRecordBytes = 40, NamedRecordBytes = 1024, InodeGrowthBytes = 128;
     internal const ulong OmapRecordBytes = 40;
 
@@ -150,8 +152,11 @@ public sealed partial class VolumeWriter
     /// <summary>Zaman ya da gizli bayrağı: yalnız inode (anahtarı ve boyu değişmez).</summary>
     private static OpCost InodeOnlyCost => new(1, 0, 0, 0);
 
-    /// <summary>Ad değiştirme: eski ve yeni dizin girdisi, iki üst klasör, inode (NAME alanı) ve kardeş kaydı.</summary>
-    private static OpCost RenameCost => new(6, 3, 6, 2 * NamedRecordBytes);
+    /// <summary>
+    /// Ad değiştirme: eski ve yeni dizin girdisi, iki üst klasör, inode (NAME alanı) ve kardeş kaydı. Eklenen bayt üç adlı kayıt (1.9.6,
+    /// uzun adlar): sert bağlı dosyada uzun ada geçiş yeni girdi (≈ 820) + kardeş bağı (≈ 768) + inode NAME (≈ 768) ≈ 2356 bayt ekleyebilir.
+    /// </summary>
+    private static OpCost RenameCost => new(6, 3, 6, 3 * NamedRecordBytes);
 
     /// <summary>
     /// Bir aralıkla kesişen extent'ler ve fiziksel kayıtları (<see cref="Overlap"/>): paylaşılan (başvurusu 1'den çok) kayıtlar

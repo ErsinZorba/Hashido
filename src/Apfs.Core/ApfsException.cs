@@ -17,7 +17,7 @@ public enum ApfsErrorCode
     DiskFull,
     AlreadyExists,
     DirectoryNotEmpty,
-    /// <summary>Ad UTF-8'de 255 baytı aşıyor (APFS sınırı; Windows'un 255 karakteri ja/zh/ko adlarda bunu aşabilir). Sıradan hata:
+    /// <summary>Ad 255 UTF-16 birimini aşıyor (1.9.6: Windows'un ve macOS'un sınırı; 1.9.5'e dek UTF-8'de 255 bayttı). Sıradan hata:
     /// sürücü "dosya adı çok uzun" der, bildirim yok.</summary>
     NameTooLong,
     /// <summary>Ad bu sürücüde yazılamaz (1.9.1: geçersiz Mac adlarının kaçış aralığından karakter). Sıradan hata: sürücü

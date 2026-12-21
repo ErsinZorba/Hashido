@@ -30,6 +30,30 @@ public static class WinFspProbe
         return CanLoad(DllName) || (InstallDir() is { } dir && CanLoad(Path.Combine(dir, "bin", DllName)));
     }
 
+    /// <summary>
+    /// Kurulu WinFsp'nin sürümü ("2.2.26323": DLL'in dosya sürümünün ilk üç parçası; 1.9.6 — 2.2.26323'e yükseltme
+    /// yalnız sessiz güncellemede yapıldığı için sahada hangisinin çalıştığı günlükten okunur, rapora GİRMEZ); bulunamazsa null.
+    /// </summary>
+    /// <param name="dev">Geliştirme kipi: <see cref="DevDirVariable"/> verilmişse o klasör.</param>
+    public static string? InstalledVersion(bool dev)
+    {
+        string? dir = (dev ? Environment.GetEnvironmentVariable(DevDirVariable) : null) ?? InstallDir();
+        return dir is null ? null : VersionIn(dir);
+    }
+
+    /// <summary><paramref name="dir"/>'in <c>bin</c> klasöründeki DLL'in sürümü (<see cref="InstalledVersion"/>); yoksa null.</summary>
+    public static string? VersionIn(string dir)
+    {
+        try
+        {
+            string dll = Path.Combine(dir, "bin", DllName);
+            if (!File.Exists(dll)) return null;
+            var v = System.Diagnostics.FileVersionInfo.GetVersionInfo(dll);
+            return $"{v.FileMajorPart}.{v.FileMinorPart}.{v.FileBuildPart}";
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { return null; }
+    }
+
     /// <summary>Kayıttaki kurulum klasörü (32 bit görünüm: <c>WOW6432Node</c>); yoksa null.</summary>
     public static string? InstallDir()
     {

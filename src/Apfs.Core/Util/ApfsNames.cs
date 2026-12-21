@@ -9,14 +9,21 @@ namespace Apfs.Util;
 /// </summary>
 public static class ApfsNames
 {
-    /// <summary>Yazıcının kurduğu adın en çok UTF-8 bayt sayısı (NUL hariç; macOS'un da yazdığı sınır).</summary>
-    public const int MaxWritableNameBytes = 255;
+    /// <summary>
+    /// Yazıcının kurduğu adın en çok UTF-16 birimi (1.9.6): Windows'un bileşen sınırı; macOS'un sınırı da 255 birim (Mac ölçümü
+    /// 2026-12-21). Ad olduğu gibi saklanır: en çok 765 bayt UTF-8 (1.9.5'e dek sınır 255 BAYTtı ≈ 85 Çince karakter).
+    /// </summary>
+    public const int MaxWritableNameUnits = 255;
+
+    /// <summary>En uzun yazılabilir adın UTF-8 baytı NUL dahil (255 birim × en çok 3 bayt + 1; vekil çifti 2 birimde 4 bayt).</summary>
+    public const int MaxWritableNameBytesWithNul = MaxWritableNameUnits * 3 + 1;
 
     /// <summary>
-    /// Mac'in bu sınırdan uzun adla yazdığı girdi (1.9.6; APFS biçimi NUL dahil 1023 bayta dek izin verir): okunur, ama yazılabilir
-    /// sürücüde KİLİTLİ — yazıcı böyle girdinin anahtarını kurmaz, onu silmez, taşımaz, adını değiştirmez (kapı onu kabul eder).
+    /// Ad yazıcının sınırından uzun mu. Mac'in böyle adla yazdığı girdi (APFS biçimi NUL dahil 1023 bayta dek izin verir; Windows'ta
+    /// "~2"li adla görünür) okunur, ama yazılabilir sürücüde KİLİTLİ — yazıcı böyle girdinin anahtarını kurmaz, onu silmez, taşımaz,
+    /// adını değiştirmez (kapı onu kabul eder). ≤ 255 birimlik uzun Mac adı 1.9.6'dan beri sıradan girdi.
     /// </summary>
-    public static bool IsLongerThanWritable(string name) => Encoding.UTF8.GetByteCount(name) > MaxWritableNameBytes;
+    public static bool IsLongerThanWritable(string name) => name.Length > MaxWritableNameUnits;
 
     /// <summary>Normalizasyon anahtarı: NFD.</summary>
     public static string NormalizationKey(string name) => SafeNormalize(name, NormalizationForm.FormD);

@@ -286,7 +286,8 @@ public sealed partial class VolumeWriter
     public static long NowNs() => (DateTime.UtcNow - DateTime.UnixEpoch).Ticks * 100;
 
     /// <summary>
-    /// APFS ad kuralları: boş değil, "." / ".." değil, "/" ve NUL içermez, UTF-8 en fazla 255 bayt. Geçersiz UTF-8 baytlarının
+    /// APFS ad kuralları: boş değil, "." / ".." değil, "/" ve NUL içermez, en fazla 255 UTF-16 birimi (1.9.6; Windows'un ve macOS'un
+    /// sınırı; 1.9.5'e dek UTF-8'de 255 bayttı). Geçersiz UTF-8 baytlarının
     /// kaçış aralığından (<see cref="Bin.NameEscapeFirst"/>) karakter de yazılmaz: okuyucu o aralığı geçersiz Mac adlarını göstermek
     /// için kullanır; aynı karakteri yazmak ikisini karıştırırdı (1.9.1).
     /// </summary>
@@ -301,8 +302,9 @@ public sealed partial class VolumeWriter
     }
 
     /// <summary>
-    /// Mac'in 255 bayttan uzun adla yazdığı var olan girdi (1.9.6): silinmez, taşınmaz, adı değişmez, üzerine yazılmaz — hiçbir şey
-    /// yazılmadan NameTooLong. Güvence sürücünün kilidine bağlı kalmaz (sürücü zaten kilitler).
+    /// Mac'in 255 UTF-16 biriminden uzun adla yazdığı var olan girdi (1.9.6; Windows'ta "~2" ile görünür, Windows o adı adresleyemez):
+    /// silinmez, taşınmaz, adı değişmez, üzerine yazılmaz — hiçbir şey yazılmadan NameTooLong. Güvence sürücünün kilidine bağlı kalmaz
+    /// (sürücü zaten kilitler).
     /// </summary>
     private static void RefuseLongEntry(DirEntry de)
     {

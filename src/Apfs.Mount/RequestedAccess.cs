@@ -8,7 +8,7 @@ namespace Apfs.Mount;
 /// yerel <c>FspFileSystemGetOperationContext()</c> işlevinin döndürdüğü isteğin (FSP_FSCTL_TRANSACT_REQ, Create) DesiredAccess
 /// alanından okunur; DLL zaten WinFsp tarafından yüklüdür (yeni yükleme yok).
 /// <para>
-/// Yerleşim (winfsp/fsctl.h, ölçüldü 2026-11-08, WinFsp 2.1): Version u16 @0, Size u16 @2, Kind u32 @4 (1 = Create), Hint u64 @8,
+/// Yerleşim (winfsp/fsctl.h, ölçüldü 2026-11-08, WinFsp 2.1; 2.2.26323'te aynı — RequestedAccessOrderTests 2.2'de geçti, 2026-12-21): Version u16 @0, Size u16 @2, Kind u32 @4 (1 = Create), Hint u64 @8,
 /// Create.CreateOptions u32 @16, FileAttributes @20, SecurityDescriptor @24, AllocationSize u64 @32, AccessToken u64 @40,
 /// DesiredAccess u32 @48, GrantedAccess u32 @52 (dosya sistemi güvenlik tanımlayıcısı kabul etmiyorsa 0), ShareAccess u32 @56.
 /// </para>

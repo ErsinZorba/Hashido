@@ -123,10 +123,15 @@ public static partial class FullCheck
         private readonly List<byte[]> _chunks = [];
         private int _used = Size;
 
+        /// <summary>Eklenen ad sayısı ve toplam baytı (1.9.6: bütçe denetimi, <see cref="CheckNameBudget"/>).</summary>
+        public long Count, Bytes;
+
         public long Add(ReadOnlySpan<byte> s)
         {
+            Count++;
             if (s.Length == 0) return 0;
-            if (Size - _used < s.Length) { _chunks.Add(new byte[Size]); _used = 0; }
+            Bytes += s.Length;
+            if (Size - _used < s.Length) { _chunks.Add(new byte[Size]); _used = 0; CheckNameBudget(Bytes, Count); }
             long at = (long)(_chunks.Count - 1) * Size + _used;
             s.CopyTo(_chunks[^1].AsSpan(_used));
             _used += s.Length;

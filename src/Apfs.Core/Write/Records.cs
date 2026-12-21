@@ -89,7 +89,8 @@ internal static class Records
     public static byte[] DrecKey(ulong parent, string name, bool hashed, bool caseInsensitive)
     {
         var nb = Encoding.UTF8.GetBytes(name + "\0");
-        if (nb.Length > 255 + 1 && hashed) throw new ApfsException(ApfsErrorCode.InvalidArgument, CoreText.T("Records.NameTooLong"));
+        // 1.9.6: yazıcının adı en çok 255 UTF-16 birimi → NUL dahil 766 bayt, iki yolda da (karmalı anahtarın 10 bitlik alanı 1023'e dek)
+        if (nb.Length > ApfsNames.MaxWritableNameBytesWithNul) throw new ApfsException(ApfsErrorCode.InvalidArgument, CoreText.T("Records.NameTooLong"));
         if (hashed)
         {
             var k = Key(parent, JType.DirRec, 4 + nb.Length);

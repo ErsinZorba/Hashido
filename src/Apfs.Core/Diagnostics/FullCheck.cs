@@ -90,9 +90,14 @@ public sealed class CheckReport
 public static partial class FullCheck
 {
     /// <param name="keys">Kilidi açılmış birim anahtarları (parola yeniden sorulmaz); şifreli birimin dosya sistemi ancak anahtarla denetlenir.</param>
-    public static CheckReport Run(ApfsContainer c, Func<VolumeLockInfo, string?>? passwords = null, IEnumerable<Crypto.VolumeKey>? keys = null)
+    /// <param name="memoryBudget">Kapının bellek bütçesi (<see cref="MemoryEstimate"/>): verilirse adlar paydan bütçeyi aşacak kadar taşınca
+    /// <see cref="OverBudgetException"/> (1.9.6); null = sınır yok (CLI).</param>
+    public static CheckReport Run(ApfsContainer c, Func<VolumeLockInfo, string?>? passwords = null, IEnumerable<Crypto.VolumeKey>? keys = null,
+        long? memoryBudget = null)
     {
         var r = new CheckReport();
+        long? previous = NameSlack.Value;
+        NameSlack.Value = memoryBudget is long b ? Math.Max(0, b - EstimateNeeded(c)) : null;
         try
         {
             RunCore(c, passwords, keys, r);
@@ -100,6 +105,10 @@ public static partial class FullCheck
         catch (ApfsException e) when (e.Code is not ApfsErrorCode.IoError)
         {
             r.Incomplete(e);
+        }
+        finally
+        {
+            NameSlack.Value = previous; // AsyncLocal eşzamanlı yöntemde çağırana sızar
         }
         return r;
     }

@@ -102,6 +102,8 @@ internal sealed class ApfsService(IReadOnlyList<string>? images, ReportRecorder 
     protected override void OnStart(string[] args)
     {
         ServiceLog.Write(images is null ? WinText.T("Svc.Started") : WinText.T("Svc.StartedDev", images.Count));
+        // 1.9.6: kurulu WinFsp sürümü yalnız günlüğe (yükseltme yalnız sessiz güncellemede; rapora ve şemaya girmez)
+        ServiceLog.Write(WinText.T("Svc.WinFspVersion", WinFspProbe.InstalledVersion(dev: ServiceLog.EchoToConsole) ?? "?"));
         _manager = new MountManager(images, reports);
         TakeKeyHandover(_manager); // taramadan ve SCM'ye "çalışıyor" demeden önce; sessiz kurulumun setup'ı "devri okudum" işaretini bekler (1.9.6)
         _manager.ScanRequested += () => ScheduleScan(TimeSpan.FromSeconds(1));

@@ -1099,7 +1099,8 @@ internal sealed class MountManager : IDisposable
         _reports?.Record(() => Event("eject", refusal is null ? "ok" : "fail", disk, null).WithCode(refusal));
         if (result.Ok)
         {
-            AddNotice("bilgi", WinText.U("Notice.Ejected", disk.Description), requested: true);
+            // Bırakılan diskteki gibi: kayıt düştüyse yalnız "kaydedilemedi" uyarısı kalır (disk yine de çıkarıldı, yanıt başarı)
+            if (!saveFailed.Value) AddNotice("bilgi", WinText.U("Notice.Ejected", disk.Description), requested: true);
             return new UnlockResponse(true, WinText.U("Eject.Ejected"));
         }
         string? error = result.Error;

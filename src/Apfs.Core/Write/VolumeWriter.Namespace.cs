@@ -65,7 +65,7 @@ public sealed partial class VolumeWriter
 
     /// <summary>
     /// Sert bağlı dosyanın bir bağı silinir ya da taşınırsa birincil ad kalan kardeşlerden yenilenir (<see cref="SyncPrimaryName"/>):
-    /// kardeşlerden biri Mac'in 255 bayttan uzun adıysa işlem reddedilir (1.9.6, inceleme) — yazıcı uzun adı inode'a da taşımaz.
+    /// kardeşlerden biri Mac'in 255 UTF-16 biriminden uzun adıysa işlem reddedilir (1.9.6) — yazıcı o adı inode'a da taşımaz.
     /// </summary>
     private void RefuseLongSibling(ulong inodeId, InodeRecord ino)
     {
@@ -100,6 +100,7 @@ public sealed partial class VolumeWriter
         if (target.IsDirectory && target.ChildrenOrLinks != 0) throw new ApfsException(ApfsErrorCode.DirectoryNotEmpty, de.Name);
         RefuseLongSibling(de.FileId, target);
         var (key, val) = DrecRecord(parentId, de);
+        RefuseOversizedPrimaryAfterUnlink(de.FileId, target, val);
         EnsureSpace(Room.Release, DeleteCost(parentId, key, de.FileId, target)); // yer açar: pay kullanılabilir (dolu diskte silinebilsin)
         Mutate(() => DeleteCore(parentId, parent, de, target, key, val));
     }
@@ -228,11 +229,13 @@ public sealed partial class VolumeWriter
             // Delete'in denetimleri burada: değişiklik evresindeki Delete sıradan bir hatayla düşerse oturum arızalanırdı
             if (other.IsDirectory && other.ChildrenOrLinks != 0) throw new ApfsException(ApfsErrorCode.DirectoryNotEmpty, existing.Name);
             RefuseLongSibling(existing.FileId, other);
-            var (existingKey, _) = DrecRecord(dstParentId, existing);
+            var (existingKey, existingVal) = DrecRecord(dstParentId, existing);
+            RefuseOversizedPrimaryAfterUnlink(existing.FileId, other, existingVal);
             cost += DeleteCost(dstParentId, existingKey, existing.FileId, other); // içteki Delete burada denetlenir (değişiklik evresinde denetlenmez)
         }
         if (sameItem && existing!.Name == dstName) return; // değişiklik yok
         var (oldKey, val) = DrecRecord(srcParentId, de);
+        RefuseOversizedRenameRecords(de.FileId, ino, val, dstParentId, dstName);
         EnsureSpace(Room.Metadata, cost);
 
         Mutate(() =>
@@ -244,6 +247,53 @@ public sealed partial class VolumeWriter
             }
             RenameCore(srcParentId, srcParent, de, dstParentId, dstName, oldKey, val);
         });
+    }
+
+    /// <summary>
+    /// Ad değiştirmenin yazacağı adlı kayıtlar (yeni dizin girdisi, sert bağda kardeş bağı, NAME alanı yeni adla inode) düğümün yarısından
+    /// küçük mü (1.9.6; <see cref="MutableBTree.HoldsTwice"/>): Mac'in çok genişletilmiş alanlı inode'u 765 baytlık adla bu sınırı
+    /// aşabilirdi → hiçbir şey yazılmadan NameTooLong. Kural yalnız BİZİM yazdığımız yeni ada; Mac'in var olan kaydına dokunulmaz.
+    /// </summary>
+    private void RefuseOversizedRenameRecords(ulong fileId, InodeRecord ino, byte[] drecVal, ulong dstParentId, string dstName)
+    {
+        RequireHalfNode(Records.DrecKey(dstParentId, dstName, Hashed, CaseInsensitive), drecVal);
+        string primary = dstName;
+        if (SiblingIdOf(drecVal) is ulong sib)
+        {
+            RequireHalfNode(SiblingLinkKey(fileId, sib), SiblingLinkVal(dstParentId, dstName));
+            // SyncPrimaryName'in yazacağı ad: en küçük kimlikli kardeşinki (bu bağ birincil değilse inode'un adı değişmez)
+            if (Siblings(fileId) is [var first, ..] && first.Sibling != sib) primary = first.Name;
+        }
+        RequireInodeNamed(fileId, ino, primary);
+    }
+
+    /// <summary>
+    /// Sert bağlı dosyanın bir bağı silinirken (Delete, ya da Rename'in üzerine yazdığı hedef) birincil ad kalan en küçük kimlikli kardeşten
+    /// yenilenir (<see cref="SyncPrimaryName"/>): o ad (1.9.6'dan beri 765 bayta dek) inode'u düğümün yarısından büyütecekse hiçbir şey
+    /// yazılmadan NameTooLong (1.9.6).
+    /// </summary>
+    private void RefuseOversizedPrimaryAfterUnlink(ulong fileId, InodeRecord ino, byte[] drecVal)
+    {
+        if (ino.IsDirectory || ino.ChildrenOrLinks <= 1 || SiblingIdOf(drecVal) is not ulong sib) return;
+        foreach (var (s, _, name) in Siblings(fileId))
+        {
+            if (s == sib) continue;
+            RequireInodeNamed(fileId, ino, name);
+            return;
+        }
+    }
+
+    /// <summary>NAME alanı <paramref name="name"/> olan inode düğümün yarısına sığar mı (<see cref="MutableBTree.HoldsTwice"/>).</summary>
+    private void RequireInodeNamed(ulong fileId, InodeRecord ino, string name)
+    {
+        var probe = InodeRecord.Parse(ino.Encode());
+        probe.Set(Records.XtName, Records.XfDoNotCopy, Records.NameXField(name));
+        RequireHalfNode(Records.Key(fileId, JType.Inode), probe.Encode());
+    }
+
+    private void RequireHalfNode(byte[] key, byte[] value)
+    {
+        if (!_fs.HoldsTwice(key.Length, value.Length)) throw new ApfsException(ApfsErrorCode.NameTooLong, CoreText.T("VolWriter.NameTooLong"));
     }
 
     private void RenameCore(ulong srcParentId, InodeRecord srcParent, DirEntry de, ulong dstParentId, string dstName, byte[] oldKey, byte[] val)

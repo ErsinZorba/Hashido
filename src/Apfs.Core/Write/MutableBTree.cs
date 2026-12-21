@@ -33,6 +33,13 @@ internal sealed class MutableBTree
     }
 
     public TreeShape Shape => _shape;
+
+    /// <summary>
+    /// Bu boyda iki kayıt tek bir (kök) yaprağa sığar mı: kayıt düğümün yarısından küçük — bölmenin (<see cref="NodeCodec.Fits(int, int, bool, TreeShape, bool)"/>)
+    /// ve <see cref="Growth"/>'un "seviye başına en çok bir bölünme" varsayımının koşulu (1.9.6: uzun adlı kayıt yazılmadan önce).
+    /// </summary>
+    internal bool HoldsTwice(int keyBytes, int valueBytes) => NodeCodec.Fits(2, 2 * (keyBytes + valueBytes), leaf: true, _shape, isRoot: true);
+
     public ulong RootOid => _root.Oid;
     public bool IsDirty => _root.Dirty;
     public ulong KeyCount => Bin.U64(_root.Footer!, 24);

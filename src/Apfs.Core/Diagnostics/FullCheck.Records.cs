@@ -24,6 +24,29 @@ public static partial class FullCheck
     /// <summary>Bütçe tavanı (1.9.5; önce 2 GiB): 8 GiB.</summary>
     internal const long MaxBudget = 8L << 30;
 
+    /// <summary>
+    /// <see cref="BytesPerObject"/>'in tuttuğu ad başına pay, bayt (nesne başına iki ad: inode NAME + dizin girdisi; ölçülen ortalama 35 +
+    /// 512'nin 190 baytlık payının yarısı). 1.9.6: Windows 765 bayta dek ad yazar; adlar bu paydan taşınca tahmin tutmaz →
+    /// denetim adları sayarak bütçeyi korur (<see cref="OverBudgetException"/>).
+    /// </summary>
+    internal const long NameAllowanceBytes = 130;
+
+    /// <summary>Bu denetimde adların paydan taşabileceği bayt (bütçe − tahmin); null = sınır yok (CLI, testler).</summary>
+    private static readonly AsyncLocal<long?> NameSlack = new();
+
+    /// <summary>
+    /// Kapının bütçesiyle çalışan denetimde adlar paydan bütçeyi aşacak kadar taşınca (1.9.6: uzun adlı milyonlarca dosya
+    /// tahmini ~3,5 kat aşabilirdi) denetim belleği tüketmeden durur; kapı bunu tahminin aşılması gibi <c>Gate.TooManyFiles</c> ile reddeder.
+    /// <see cref="ApfsException"/> DEĞİL: denetimin "okunamayan yapı" yakalayıcılarına düşmez.
+    /// </summary>
+    public sealed class OverBudgetException() : Exception("full check memory budget exceeded by long names");
+
+    /// <summary>Ad arenası büyüdükçe: adların paydan taşan baytı bütçeyi aşıyorsa durur.</summary>
+    private static void CheckNameBudget(long nameBytes, long names)
+    {
+        if (NameSlack.Value is long slack && nameBytes - names * NameAllowanceBytes > slack) throw new OverBudgetException();
+    }
+
     private static readonly AsyncLocal<long?> BudgetForTest = new();
 
     /// <summary>Yalnız testler: bu akışta bütçe (null = gerçek).</summary>
@@ -39,7 +62,9 @@ public static partial class FullCheck
     /// bütçeyi aşarsa tam denetimi hiç başlatmaz (milyonlarca dosyalı diskte hizmet belleği tüketip donmasın); tahmin tutmaz da
     /// bellek biterse kapı çağrısının genel catch'i reddeder. CLI uyarıp yine dener.
     /// </summary>
-    public static (long Needed, long Budget) MemoryEstimate(ApfsContainer c)
+    public static (long Needed, long Budget) MemoryEstimate(ApfsContainer c) => (EstimateNeeded(c), BudgetForTest.Value ?? Budget());
+
+    private static long EstimateNeeded(ApfsContainer c)
     {
         ulong needed = 0;
         foreach (ulong oid in c.Superblock.FsOids)
@@ -55,7 +80,7 @@ public static partial class FullCheck
             catch (ApfsException e) when (e.Code is not ApfsErrorCode.IoError) { } // okunamayan birimi tam denetim bildirir
         }
         needed = SatAdd(needed, c.Superblock.BlockCount / 8);
-        return ((long)Math.Min(needed, long.MaxValue), BudgetForTest.Value ?? Budget());
+        return (long)Math.Min(needed, long.MaxValue);
     }
 
     /// <summary>Birimin fs ağacındaki kayıt sayısı (kökün btree_info_t'si, <c>bt_key_count</c>); kök şifreli ya da okunamıyorsa null.</summary>

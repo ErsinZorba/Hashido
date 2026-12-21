@@ -2,7 +2,7 @@
 
 | Bileşen | Kullanım | Lisans |
 |---|---|---|
-| [WinFsp](https://github.com/winfsp/winfsp) ve `winfsp.net` NuGet paketi | Kullanıcı modu dosya sistemi sürücüsü ve .NET bağlaması (çalışma zamanında bağlanır, kodu kopyalanmaz). Kurulum sihirbazı WinFsp'in değiştirilmemiş resmi kurulum paketini (`winfsp-2.1.25156.msi`) içerir | GPLv3 + FLOSS istisnası |
+| [WinFsp](https://github.com/winfsp/winfsp) ve `winfsp.net` NuGet paketi | Kullanıcı modu dosya sistemi sürücüsü ve .NET bağlaması (çalışma zamanında bağlanır, kodu kopyalanmaz). Kurulum sihirbazı WinFsp'in değiştirilmemiş resmi kurulum paketini (`winfsp-2.2.26323.msi`) içerir | GPLv3 + FLOSS istisnası |
 | [Inno Setup](https://jrsoftware.org/isinfo.php) | Kurulum sihirbazı (derleyici yalnızca geliştirmede; sihirbazın çalışma kodu Setup.exe içinde) | Inno Setup lisansı |
 | [xUnit](https://xunit.net) | Yalnızca testler | Apache-2.0 |
 | Unicode Character Database, `CaseFolding.txt` (Unicode 18.0) | `src/Apfs.Core/Util/CaseFoldingTable.g.cs` bu veriden `tools/gen_casefold.py` ile üretildi | [Unicode License v3](https://www.unicode.org/license.txt) |

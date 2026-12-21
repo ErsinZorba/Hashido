@@ -1,6 +1,7 @@
 ﻿; Hashido (eski adıyla APFS for Windows) kurulum sihirbazı (Inno Setup 6). Derlemek için: tools\build-installer.ps1
 ; Kurduğu her şey install.ps1 ile aynıdır: program dosyaları, LocalSystem hizmeti, oturum açılışında tepsi, WinFsp Launcher kaydı.
-; WinFsp yoksa (veya 2.1'den eskiyse) içindeki resmi WinFsp kurulum paketini sessizce kurar.
+; WinFsp yoksa (veya 2.1'den eskiyse) içindeki resmi WinFsp kurulum paketini sessizce kurar. 1.9.6: kurulu 2.1 → 2.2.26323 (CVE-2026-3006)
+; yükseltmesi YALNIZ hizmetin sessiz güncellemesinde (kip 2) ve başka bir WinFsp birimi bağlı değilken (1.9.6 ölçümü).
 
 #ifndef AppVersion
   #define AppVersion "1.9.6"
@@ -16,7 +17,8 @@
 #define DataDirName "Hashido"
 #define LegacyName "APFS for Windows"
 #define SrcDir "..\publish\APFS for Windows"
-#define WinFspMsi "winfsp-2.1.25156.msi"
+#define WinFspVersion "2.2.26323"
+#define WinFspMsi "winfsp-2.2.26323.msi"
 ; Bildirimlerin (toast) gönderen kimliği (AUMID, 1.9.4; WindowsToast.AppId, WindowsToastTests denetler). YALNIZ bildirimlerde: ad ve
 ; simgeyi tepsi kullanıcının HKCU'suna yazar (Classes\AppUserModelId); Başlat kısayolu ve tepsi pencereleri kimlik TAŞIMAZ (taşırsa eski
 ; sürümde görev çubuğuna sabitlenmiş Hashido'nun yanında ikinci düğme açılıyordu). Kaldırma, kaldıranın kaydını siler ([Registry]).
@@ -248,6 +250,8 @@ Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM apfs.exe"; Flags: runhidden;
 [Code]
 var
   NeedWinFsp: Boolean;
+  WinFspState: Integer;
+  WinFspDir: String;
   RestartNeeded: Boolean;
   TrayStopped: Boolean;
   HandoverAt: String;
@@ -266,16 +270,40 @@ begin
   Result := ExpandConstant('{param:HASHIDOUPDATE|0}') = '2';
 end;
 
-{ WinFsp yoksa veya bin\winfsp-x64.dll sürümü 2.1'den eskiyse true. (Kayıt defterinde sürüm değeri yok, yalnızca InstallDir.) }
-function DetectNeedsWinFsp: Boolean;
+{ Kurulu WinFsp (kayıtta sürüm değeri yok, yalnızca InstallDir; sürüm bin\winfsp-x64.dll'den): 0 = yok ya da 2.1'den eski (her yolda
+  kurulur; hata kutusu); 1 = 2.1 ≤ sürüm < {#WinFspVersion} (1.9.6: yalnız kip 2'de yükseltilir — yönetici oturumunda Windows Installer'ın
+  Restart Manager'ı DLL'i tutan kullanıcı programlarını kapatıyor, oturum 0'da kapatmıyor: 1.9.6 ölçümü); 2 = güncel.
+  Hashido 2.1'de de çalışır (winfsp.net 2.1 paketi 2.2 sürücüsünü de kabul eder). }
+function DetectWinFspState: Integer;
 var
   Dir: String;
   MS, LS: Cardinal;
 begin
-  Result := True;
+  Result := 0;
   if not RegQueryStringValue(HKLM32, 'SOFTWARE\WinFsp', 'InstallDir', Dir) then Exit;
   if not GetVersionNumbers(AddBackslash(Dir) + 'bin\winfsp-x64.dll', MS, LS) then Exit;
-  Result := MS < $00020001;
+  WinFspDir := Dir;
+  if MS < $00020001 then Exit;
+  { 2.2.26323: MS = 2.2, LS üst yarısı = 26323 ($66D3) }
+  if (MS > $00020002) or ((MS = $00020002) and (LS >= $66D30000)) then Result := 2 else Result := 1;
+end;
+
+{ Başka bir programın bağlı WinFsp birimi var mı (fsptool lsvol; sürücünün bütün birimleri, oturumdan bağımsız). Yükseltme eski sürücüyü
+  durdurur, o birim düşer (B2 ölçümü, tur 5/7). Hashido'nun kendi birimleri PrepareToInstall'da hizmetle birlikte kalkmıştır. fsptool
+  çalıştırılamazsa "var" sayılır (yükseltme atlanır: güvenli yön). }
+function OtherWinFspVolumeMounted: Boolean;
+var
+  Output: TExecOutput;
+  Lines: TArrayOfString;
+  I, Code: Integer;
+begin
+  Result := True;
+  if not ExecAndCaptureOutput(AddBackslash(WinFspDir) + 'bin\fsptool-x64.exe', 'lsvol', '', SW_HIDE, ewWaitUntilTerminated, Code, Output) then Exit;
+  if Code <> 0 then Exit;
+  Lines := Output.StdOut;
+  for I := 0 to GetArrayLength(Lines) - 1 do
+    if Pos('\Device\', Lines[I]) > 0 then Exit;
+  Result := False;
 end;
 
 { Sessiz güncellemenin izinden (hizmetin yazdığı HKLM 64 bit "UpdatePending" = "from=…;to=…;at=<ticks>[;session=N]") at= alanının ham
@@ -302,7 +330,10 @@ end;
 
 function InitializeSetup: Boolean;
 begin
-  NeedWinFsp := DetectNeedsWinFsp;
+  WinFspState := DetectWinFspState;
+  NeedWinFsp := (WinFspState = 0) or ((WinFspState = 1) and ServiceUpdateMode);
+  if WinFspState = 1 then
+    Log(Format('WinFsp older than {#WinFspVersion} is installed; upgrade only in the silent service update (this run: %d).', [Ord(ServiceUpdateMode)]));
   if ServiceUpdateMode then HandoverAt := PendingHandoverAt else HandoverAt := '';
   Result := True;
 end;
@@ -453,7 +484,19 @@ var
   Code: Integer;
 begin
   if CurStep <> ssPostInstall then Exit;
-  if NeedWinFsp then
+  if NeedWinFsp and (WinFspState = 1) then
+  begin
+    { Yükseltme (yalnız kip 2): tutmazsa kutu YOK — ≥ 2.1 yerinde, Hashido çalışır; sonraki sessiz güncellemede yeniden denenir }
+    if OtherWinFspVolumeMounted then
+      Log('WinFsp upgrade skipped: another WinFsp volume is mounted (or fsptool failed); retried at the next update.')
+    else
+    begin
+      Code := Run(ExpandConstant('{sys}\msiexec.exe'), '/i "' + ExpandConstant('{tmp}\{#WinFspMsi}') + '" /qn /norestart');
+      Log(Format('WinFsp upgrade to {#WinFspVersion}: msiexec exit code %d.', [Code]));
+      if Code = 3010 then RestartNeeded := True;
+    end;
+  end
+  else if NeedWinFsp then
   begin
     WizardForm.StatusLabel.Caption := CustomMessage('InstallingWinFsp');
     Code := Run(ExpandConstant('{sys}\msiexec.exe'), '/i "' + ExpandConstant('{tmp}\{#WinFspMsi}') + '" /qn /norestart');

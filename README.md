@@ -131,9 +131,6 @@ read-only again.
   by hardware (T2/Apple Silicon) or with per-file keys, disks with snapshots (e.g. Time Machine), macOS system/backup volumes, Fusion
   Drive, volumes with a quota (and, in a partition with several volumes, a reserved size), and disks whose internal structure shows
   an inconsistency. One such volume keeps its whole partition read-only.
-- A file or folder given a very long name on the Mac (over 255 bytes as the Mac stores it: more than 255 Latin letters or
-  85 Chinese characters) can be opened and copied, but stays read-only on a writable drive (a folder: with everything in it); the rest of the disk can be
-  written.
 - Files created with "Duplicate" on the Mac (clones) and files macOS stores compressed (mostly application and system files) can
   be edited since 1.9.4: on the first change a clone gets its own copy (the other copy stays as it was), and a compressed file is
   stored uncompressed from then on. A file compressed with an unsupported method, or larger than 4 GiB uncompressed, stays
@@ -295,7 +292,7 @@ download against the SHA-256 published with each release on the [Releases](https
 powershell -File tools\build-installer.ps1   # setup wizard: publish\Hashido-Setup-<version>.exe
 ```
 Needs the .NET 10 SDK, Inno Setup 6 (`winget install --id JRSoftware.InnoSetup -e`) and WinFsp's official
-`winfsp-2.1.25156.msi` package under `installer\redist\` (not added to git; the script checks its signature). For the program folder
+`winfsp-2.2.26323.msi` package under `installer\redist\` (not added to git; the script checks its signature). For the program folder
 only (`publish\APFS for Windows\`), `tools\build-release.ps1`. The programs are in `src` (`Apfs.Core` reader, `Apfs.Mount`
 WinFsp drive, `Apfs.Windows`, `Apfs.Service`, `Apfs.Tray`, `Apfs.Cli`); interface texts are in `src/Apfs.Core/Resources` and
 `src/Apfs.Windows/Resources` (`User.<language>.resx`; technical texts `Tech.resx` in English and Turkish only).

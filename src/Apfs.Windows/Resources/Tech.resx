@@ -531,6 +531,9 @@ Encrypted volumes: --password-prompt (asks for the password) or --password-stdin
   <data name="Svc.WinFspMissing" xml:space="preserve">
     <value>WinFsp could not be loaded ({0} was found neither by name nor in the WinFsp installation folder); the service stops without starting. Reinstalling the program installs WinFsp too.</value>
   </data>
+  <data name="Svc.WinFspVersion" xml:space="preserve">
+    <value>Installed WinFsp: {0}.</value>
+  </data>
   <data name="Svc.WritesResumedVerified" xml:space="preserve">
     <value>{0}: the disk identity was verified; writing continues.</value>
   </data>

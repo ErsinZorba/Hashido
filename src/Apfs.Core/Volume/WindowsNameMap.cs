@@ -100,15 +100,15 @@ public sealed class WindowsNameMap
 
     /// <summary>
     /// Windows adının girdisi; <paramref name="canonical"/> = bugünkü yolla bulundu (Mac adı eşlemeden geri çevrilmiş ad: adla yapılan
-    /// işlemler bu girdiyi hedefler). false: haritadan (tuhaf ad; yazılabilir sürücüde dokunulmaz) ya da (1.9.6) Mac'in 255
-    /// bayttan uzun adla yazdığı girdi (<see cref="ApfsNames.IsLongerThanWritable"/>): asıl adıyla görünür ve bulunur ama yazılabilir
-    /// sürücüde eşlenmiş adlar gibi KİLİTLİ (yazıcı böyle adın anahtarını kurmaz); klasörse altı da.
+    /// işlemler bu girdiyi hedefler). false: haritadan (tuhaf ad, harf büyüklüğü ikizi ya da Windows'un sınırından — 255 UTF-16 biriminden —
+    /// uzun Mac adı; yazılabilir sürücüde KİLİTLİ, klasörse altı da). 1.9.6: Mac'in ≤ 255 birimlik uzun adı sıradan girdi (yazıcı
+    /// o boyda adı kurar); 255 birimden uzunu zaten eşlenmiş (<see cref="IsMapped(string)"/>).
     /// </summary>
     public static DirEntry? Find(DirectoryIndex dir, string windowsName, out bool canonical)
     {
         if (dir.Find(WindowsNames.FromWindows(windowsName)) is { } e && !IsMapped(dir, e))
         {
-            canonical = !ApfsNames.IsLongerThanWritable(e.Name);
+            canonical = true;
             return e;
         }
         canonical = false;

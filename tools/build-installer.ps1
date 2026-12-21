@@ -3,7 +3,7 @@
   Kurulum sihirbazını derler: publish\Hashido-Setup-<sürüm>.exe
 .DESCRIPTION
   1. tools\build-release.ps1 ile programı derler (self-contained).
-  2. Gömülecek WinFsp kurulum paketini (installer\redist\winfsp-2.1.25156.msi) denetler: dosya yoksa indirme adresini söyler;
+  2. Gömülecek WinFsp kurulum paketini (installer\redist\winfsp-2.2.26323.msi) denetler: dosya yoksa indirme adresini söyler;
      Authenticode imzası geçerli ve NAVIMATICS LLC (WinFsp yazarı) değilse durur.
   3. Sürümü Directory.Build.props'tan okuyup Inno Setup (ISCC.exe) ile installer\APFS-for-Windows.iss'i derler.
   Gereken: Inno Setup 6 (winget install --id JRSoftware.InnoSetup -e).
@@ -15,9 +15,9 @@ $iscc = @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "${env:ProgramFile
     Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $iscc) { throw 'Inno Setup 6 bulunamadı. Kurmak için: winget install --id JRSoftware.InnoSetup -e' }
 
-$msi = Join-Path $root 'installer\redist\winfsp-2.1.25156.msi'
+$msi = Join-Path $root 'installer\redist\winfsp-2.2.26323.msi'
 if (-not (Test-Path $msi)) {
-    throw "WinFsp kurulum paketi yok: $msi`nİndirin: https://github.com/winfsp/winfsp/releases/download/v2.1/winfsp-2.1.25156.msi"
+    throw "WinFsp kurulum paketi yok: $msi`nİndirin: https://github.com/winfsp/winfsp/releases/download/v2.2/winfsp-2.2.26323.msi"
 }
 $sig = Get-AuthenticodeSignature $msi
 if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'CN=NAVIMATICS LLC') {

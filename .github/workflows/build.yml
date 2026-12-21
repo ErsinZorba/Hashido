@@ -28,8 +28,8 @@ jobs:
       INNO_URL: https://github.com/jrsoftware/issrc/releases/download/is-6_7_3/innosetup-6.7.3.exe
       # From the winget manifest JRSoftware.InnoSetup 6.7.3 (microsoft/winget-pkgs), InstallerSha256.
       INNO_SHA256: 9C73C3BAE7ED48D44112A0F48E66742C00090BDB5BEF71D9D3C056C66E97B732
-      WINFSP_URL: https://github.com/winfsp/winfsp/releases/download/v2.1/winfsp-2.1.25156.msi
-      WINFSP_SHA256: 073A70E00F77423E34BED98B86E600DEF93393BA5822204FAC57A29324DB9F7A
+      WINFSP_URL: https://github.com/winfsp/winfsp/releases/download/v2.2/winfsp-2.2.26323.msi
+      WINFSP_SHA256: 36CE01F9EEDBBE6842B7FB4BEDC79D7D4F71983E8ACEB6877B46A07B331C7E19
     steps:
       # The runner has core.autocrlf=true; build from the files exactly as committed.
       - name: Keep line endings as committed
@@ -62,11 +62,11 @@ jobs:
           if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { throw 'ISCC.exe not found' }
 
       # The official, unmodified WinFsp package embedded in the setup (build-installer.ps1 also checks its signature).
-      - name: WinFsp 2.1 package
+      - name: WinFsp 2.2 package
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force installer\redist | Out-Null
-          $msi = 'installer\redist\winfsp-2.1.25156.msi'
+          $msi = 'installer\redist\winfsp-2.2.26323.msi'
           Invoke-WebRequest -Uri $env:WINFSP_URL -OutFile $msi
           $hash = (Get-FileHash $msi -Algorithm SHA256).Hash
           if ($hash -ne $env:WINFSP_SHA256) { throw "WinFsp MSI SHA-256 does not match: $hash" }

@@ -8,8 +8,9 @@
     <ProjectReference Include="..\Apfs.Core\Apfs.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <!-- Kurulu WinFsp sürümüyle eşleşmeli: 2.2.x paketi 2.1 sürücüsünü reddediyor ("need 2.2, have 2.1").
-         2.1.25156 = winget'in kurduğu son kararlı WinFsp 2025. -->
+    <!-- Paket 2.1.25156'da KALIR (1.9.6): Interop CheckVersion ana sürüm eşit ve paketin alt sürümü ≤ DLL'inki ister →
+         2.1 paketi setup'a gömülen 2.2.26323 sürücüsünü (CVE-2026-3006 düzeltmeli) de, yükseltmesi tutmamış 2.1'i de kabul eder;
+         2.2.x paketi 2.1 sürücüsünü reddeder ("need 2.2, have 2.1"). -->
     <PackageReference Include="winfsp.net" Version="2.1.25156" />
   </ItemGroup>
   <ItemGroup>

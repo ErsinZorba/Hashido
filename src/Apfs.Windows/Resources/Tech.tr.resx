@@ -531,6 +531,9 @@ Seçenekler: --volume N (birim sırası, varsayılan 0), --partition N (APFS bö
   <data name="Svc.WinFspMissing" xml:space="preserve">
     <value>WinFsp yüklenemedi ({0} ne adıyla ne WinFsp kurulum klasöründe bulundu); hizmet başlamadan duruyor. Programı yeniden kurmak WinFsp'yi de kurar.</value>
   </data>
+  <data name="Svc.WinFspVersion" xml:space="preserve">
+    <value>Kurulu WinFsp: {0}.</value>
+  </data>
   <data name="Svc.WritesResumedVerified" xml:space="preserve">
     <value>{0}: disk kimliği doğrulandı; yazma sürüyor.</value>
   </data>

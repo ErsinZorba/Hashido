@@ -129,8 +129,6 @@ diski yeniden salt okunur bağlar.
   birimler, donanımla (T2/Apple Silicon) veya dosya başına anahtarla şifrelenmiş birimler, anlık görüntüsü olan (ör. Time Machine)
   diskler, macOS sistem/yedek birimleri, Fusion Drive, kotası olan birimler (birden çok birimli bölümde ayrılmış boyutu olanlar da)
   ve iç yapısında tutarsızlık görülen diskler. Böyle bir birim bulunduğu bölümün tamamını salt okunur bırakır.
-- Mac'te çok uzun bir ad verilmiş dosya ya da klasör (Mac'in sakladığı biçimde 255 bayttan uzun: 255'ten çok Latin harfi ya da
-  85'ten çok Çince karakter) açılır ve kopyalanır, ama yazılabilir sürücüde salt okunur kalır (klasörse içindeki her şeyle); diskin geri kalanına yazılabilir.
 - Mac'te "Çoğalt" ile oluşturulmuş (klon) dosyalar ve macOS'un sıkıştırarak sakladığı dosyalar (çoğunlukla uygulama ve sistem
   dosyaları) 1.9.4'ten beri düzenlenebilir: ilk değişiklikte klon kendi kopyasını alır (öbür kopya olduğu gibi kalır), sıkıştırılmış
   dosya o andan sonra sıkıştırmasız saklanır. Desteklenmeyen bir yöntemle sıkıştırılmış ya da açılmış hâli 4 GiB'tan büyük dosya
@@ -286,7 +284,7 @@ dek indirdiğiniz dosyayı [Releases](https://github.com/ErsinZorba/Hashido/rele
 powershell -File tools\build-installer.ps1   # kurulum sihirbazı: publish\Hashido-Setup-<sürüm>.exe
 ```
 .NET 10 SDK, Inno Setup 6 (`winget install --id JRSoftware.InnoSetup -e`) ve `installer\redist\` altında WinFsp'in resmi
-`winfsp-2.1.25156.msi` paketi gerekir (git'e eklenmez; betik imzasını denetler). Yalnızca program klasörü için
+`winfsp-2.2.26323.msi` paketi gerekir (git'e eklenmez; betik imzasını denetler). Yalnızca program klasörü için
 (`publish\APFS for Windows\`) `tools\build-release.ps1`. Programlar `src` altında (`Apfs.Core` okuyucu, `Apfs.Mount` WinFsp
 sürücüsü, `Apfs.Windows`, `Apfs.Service`, `Apfs.Tray`, `Apfs.Cli`); arayüz metinleri `src/Apfs.Core/Resources` ve
 `src/Apfs.Windows/Resources` içinde (`User.<dil>.resx`; teknik metinler `Tech.resx` yalnız İngilizce ve Türkçe).

@@ -149,8 +149,11 @@ public static class WriteGate
         var (needed, budget) = FullCheck.MemoryEstimate(c);
         if (needed > budget) return Refused([("Gate.TooManyFiles", CoreText.U("Gate.TooManyFiles"))], null);
 
-        // Yapısal denetim en sonda: pahalıdır ve yukarıdaki kurallar geçmeden anlamsızdır
-        var report = FullCheck.Run(c, keys: keyList);
+        // Yapısal denetim en sonda: pahalıdır ve yukarıdaki kurallar geçmeden anlamsızdır. 1.9.6: tahmin uzun adlarda tutmazsa denetim
+        // adları sayarak bütçede durur → aynı ret
+        CheckReport report;
+        try { report = FullCheck.Run(c, keys: keyList, memoryBudget: budget); }
+        catch (FullCheck.OverBudgetException) { return Refused([("Gate.TooManyFiles", CoreText.U("Gate.TooManyFiles"))], null); }
         if (!report.IsClean)
             return Refused([("Gate.Inconsistent", CoreText.U("Gate.Inconsistent"))], report, report.FirstErrorKey);
         if (report.WriteBlockers.Count > 0)

@@ -1378,7 +1378,7 @@
     <value>inode kaydı çok kısa</value>
   </data>
   <data name="Records.NameTooLong" xml:space="preserve">
-    <value>ad çok uzun (en fazla 255 bayt)</value>
+    <value>ad çok uzun (en fazla 255 karakter; emoji iki sayılır)</value>
   </data>
   <data name="Records.XFieldsOverflow" xml:space="preserve">
     <value>genişletilmiş alanlar kayda sığmıyor</value>
@@ -1525,10 +1525,10 @@
     <value>nesne {0} için birden çok omap kaydı</value>
   </data>
   <data name="VolWriter.NameTooLong" xml:space="preserve">
-    <value>ad çok uzun (en fazla 255 bayt)</value>
+    <value>ad çok uzun (en fazla 255 karakter; emoji iki sayılır)</value>
   </data>
   <data name="VolWriter.LongNameLocked" xml:space="preserve">
-    <value>bu girdi Mac'te 255 bayttan uzun adla yazılmış; Windows'tan okunur ama değiştirilemez, taşınamaz, silinemez</value>
+    <value>bu girdi Mac'te 255 karakterden (emoji iki sayılır) uzun adla yazılmış; Windows'tan okunur ama değiştirilemez, taşınamaz, silinemez</value>
   </data>
   <data name="VolWriter.NotADirectory" xml:space="preserve">
     <value>klasör değil</value>
