@@ -1,8 +1,11 @@
 blank_issues_enabled: true
 contact_links:
   - name: User guide
-    url: https://hashido.zorba.dev/guide/
-    about: Installation, writing, encrypted disks and common questions.
+    url: https://github.com/ErsinZorba/Hashido/blob/main/docs/GUIDE.md
+    about: Installation, usage, encrypted volumes, writing, ejecting and file names (also on hashido.zorba.dev/guide).
+  - name: Frequently asked questions
+    url: https://hashido.zorba.dev/#faq
+    about: Short answers to common questions, on the website.
   - name: Report a security vulnerability
     url: https://github.com/ErsinZorba/Hashido/security/advisories/new
     about: Please report security issues privately, not as a public issue.

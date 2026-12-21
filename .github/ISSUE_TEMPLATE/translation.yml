@@ -1,0 +1,55 @@
+name: Translation
+description: A text in the program reads wrong or unclear in your language.
+labels: [translation]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for helping. Only the English and Turkish texts have been reviewed by native speakers, so corrections in the
+        other languages are very welcome. One form per text (or per window) keeps things easy to follow.
+        **Issues are public: do not include the names of your personal files, folders or disks in screenshots or text.**
+  - type: dropdown
+    id: language
+    attributes:
+      label: Language
+      options:
+        - Deutsch
+        - Español
+        - Français
+        - Italiano
+        - Português (Brasil)
+        - 日本語
+        - 简体中文
+        - 한국어
+        - English
+        - Türkçe
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Hashido version
+      description: Shown in Settings › About.
+      placeholder: "1.9.6"
+  - type: input
+    id: where
+    attributes:
+      label: Where does the text appear?
+      description: The window or message, and what you were doing.
+      placeholder: "Settings › Notifications, the second choice"
+    validations:
+      required: true
+  - type: textarea
+    id: current
+    attributes:
+      label: The text as it is now
+      description: Copy it exactly, or attach a screenshot.
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: Your suggestion
+      description: How it should read, and why if it is not obvious (for example, the usual term in Windows in your language).
+    validations:
+      required: true

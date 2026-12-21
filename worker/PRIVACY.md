@@ -3,7 +3,8 @@
 Last updated: 2026-12-11. The English text is binding; the Turkish translation is for information only.
 Son güncelleme: 2026-12-11. Bağlayıcı olan İngilizce metindir; Türkçe çeviri bilgi amaçlıdır.
 
-The same text is in the README ([English](../README.md#privacy), [Türkçe](../README.tr.md#gizlilik)).
+This is the full privacy statement; the README has a short summary ([English](../README.md#privacy), [Türkçe](../README.tr.md#gizlilik)).
+Tam gizlilik açıklaması budur; README'de kısa bir özeti var ([English](../README.md#privacy), [Türkçe](../README.tr.md#gizlilik)).
 
 ## English
 
