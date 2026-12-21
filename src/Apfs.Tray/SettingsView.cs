@@ -243,13 +243,20 @@ internal sealed class SettingsView
         // Geliştiriciyi destekle (1.9.5, P2.3): tek cümle + "Sponsor ol" (tarayıcıda GitHub Sponsors; uygulama istek yapmaz). Buradan
         // destek olan kişiye ana penceredeki destek satırı bir daha gösterilmez
         body.Children.Add(Section(WinText.U("Settings.SupportHeading")));
-        var sponsor = new ActionButton(WinText.U("Action.Sponsor"), ButtonKind.SponsorBold, "\uEB52") { HorizontalAlignment = HorizontalAlignment.Left };
+        var sponsor = new ActionButton(WinText.U("Action.Sponsor"), ButtonKind.SponsorBold, "\uEB52") { Margin = new Thickness(0, 0, 8, 0) };
         sponsor.Invoked += () =>
         {
             SupportPrompt.Finish();
             UiKit.Open(SupportPrompt.SponsorUrl);
         };
-        body.Children.Add(Card(UiKit.Text(WinText.U("Settings.SupportText", Branding.ProductName), 14), sponsor));
+        // Yanında "GitHub'da yıldız ver" (1.9.6, kullanıcı 2026-12-21: Sponsor ol'u gölgelemesin): sıradan ikincil düğme, boş yıldız
+        // (E734); depo sayfası tarayıcıda açılır. Destek satırını bitirmez: yıldız veren yine de sponsor olmayı seçebilir
+        var star = new ActionButton(WinText.U("Action.StarOnGitHub"), ButtonKind.Secondary, "\uE734");
+        star.Invoked += () => UiKit.Open(MessageWindow.RepoUrl);
+        var supportRow = new WrapPanel();
+        supportRow.Children.Add(sponsor);
+        supportRow.Children.Add(star);
+        body.Children.Add(Card(UiKit.Text(WinText.U("Settings.SupportText", Branding.ProductName), 14), supportRow));
 
         // Hakkında: sürüm (Hakkında kutusu; WinFsp notu orada), günlük, sahip
         body.Children.Add(Section(WinText.U("Settings.AboutHeading")));

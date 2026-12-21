@@ -90,6 +90,9 @@
   <data name="Action.Sponsor" xml:space="preserve">
     <value>Sponsor werden</value>
   </data>
+  <data name="Action.StarOnGitHub" xml:space="preserve">
+    <value>Auf GitHub einen Stern geben</value>
+  </data>
   <data name="Action.StartService" xml:space="preserve">
     <value>Dienst starten</value>
   </data>

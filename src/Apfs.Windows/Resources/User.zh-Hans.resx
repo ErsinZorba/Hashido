@@ -90,6 +90,9 @@
   <data name="Action.Sponsor" xml:space="preserve">
     <value>成为赞助者</value>
   </data>
+  <data name="Action.StarOnGitHub" xml:space="preserve">
+    <value>在 GitHub 上加星标</value>
+  </data>
   <data name="Action.StartService" xml:space="preserve">
     <value>启动服务</value>
   </data>

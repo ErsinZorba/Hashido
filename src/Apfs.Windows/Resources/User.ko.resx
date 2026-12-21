@@ -90,6 +90,9 @@
   <data name="Action.Sponsor" xml:space="preserve">
     <value>후원하기</value>
   </data>
+  <data name="Action.StarOnGitHub" xml:space="preserve">
+    <value>GitHub에서 별표 주기</value>
+  </data>
   <data name="Action.StartService" xml:space="preserve">
     <value>서비스 시작</value>
   </data>
