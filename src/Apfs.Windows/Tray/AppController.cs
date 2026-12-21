@@ -360,7 +360,12 @@ public sealed class AppController : IDisposable
         bool foreground = notices.Any(n => n.InPlace) && _ui.IsForeground;
         var shown = notices.Where(n => !(n.InPlace && foreground) && TrayModel.ShowsNotice(mode, NoticeLevelOf([n]), n.Requested)).ToList();
         if (shown.Count == 0) return;
-        _ui.Notify(NoticeText(shown), NoticeLevelOf(shown));
+        // Hata ve uyarılar kendi bildiriminde (1.9.6, kullanıcı 2026-12-21): "bağlandı" haberleriyle birleşince uzun hata metni en sonda
+        // kalıyor, Windows bildirimin satır sınırında kesiliyordu. Bilgi önce gider: sorun haberi en yeni, bildirim merkezinde en üstte.
+        var info = shown.Where(n => NoticeLevelOf([n]) == NoticeLevel.Info).ToList();
+        var problems = shown.Where(n => NoticeLevelOf([n]) != NoticeLevel.Info).ToList();
+        if (info.Count > 0) _ui.Notify(NoticeText(info), NoticeLevel.Info);
+        if (problems.Count > 0) _ui.Notify(NoticeText(problems), NoticeLevelOf(problems));
     }
 
     /// <summary>
