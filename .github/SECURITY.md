@@ -23,11 +23,13 @@ In scope: the Hashido program, its background service, its setup and its update 
 - a crafted disk or disk image that makes Hashido crash, hang, run code or damage data,
 - a way for a local user or program to gain higher privileges through the Hashido service,
 - a way to get an update installed that was not published and signed by the developer,
-- personal data leaving the computer in a way the [privacy statement](../worker/PRIVACY.md) does not describe.
+- personal data leaving the computer in a way the [privacy statement](https://github.com/ErsinZorba/Hashido/blob/main/worker/PRIVACY.md) does not describe.
 
 Out of scope: vulnerabilities in WinFsp, .NET or Windows themselves (please report those to their projects), attacks that need
-administrator rights already, physical access to an unlocked computer, and the SmartScreen warning shown because releases are not
-code-signed yet.
+administrator rights already, physical access to an unlocked computer, a password saved with **Remember on this computer** being
+usable by anyone signed in to the same Windows account when Windows Hello is not set up (documented in the
+[guide](https://github.com/ErsinZorba/Hashido/blob/main/docs/GUIDE.md#usage)), and the SmartScreen warning shown because releases are
+not code-signed yet.
 
 ## Türkçe
 Güvenlik düzeltmesi yalnız son sürüme gelir; bildirmeden önce [Releases](https://github.com/ErsinZorba/Hashido/releases)

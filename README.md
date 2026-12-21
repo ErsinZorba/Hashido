@@ -21,7 +21,7 @@ drive. Plug the disk in and within a few seconds it shows up in File Explorer wi
   volumes (Preboot, Recovery…) are hidden.
 - **Encrypted volumes (experimental):** **Unlock** asks for the password with its hint; it is saved only if you choose
   **Remember on this computer** (Windows Credential Manager, with a Windows Hello check if it is set up).
-- **Everything the Mac stores:** macOS compressed files (zlib, LZVN, LZFSE), accented and non-Latin names, characters forbidden on
+- **Mac files as they are:** macOS compressed files (zlib, LZVN, LZFSE), accented and non-Latin names, characters forbidden on
   Windows, files over 4 GB, several volumes on one disk.
 - **Writing (experimental):** after a full check of the disk you can copy, create, rename, delete and edit files in File Explorer;
   deleted files go to the Recycle Bin.
@@ -62,8 +62,8 @@ To write to a disk, click its **Allow writing** button: the program checks the w
 ## Privacy
 - **No reports are collected or sent until you say yes.** The first time the program starts it asks once whether it may send
   anonymous reports. You can change your choice at any time in **Settings**; turning reports off also deletes the reports on
-  your computer that have not been sent yet. On a computer with several Windows accounts, one account's "No" stops them for
-  every account.
+  your computer that have not been sent yet. On a computer with several Windows accounts, a "No" from any account that used
+  the program in the last 30 days stops them for every account.
 - **What is sent:** errors, crashes and successful operations, with technical details only (program and Windows version, the
   operation, its result and error code, rough disk details). **Never sent:** file, folder, volume or disk names, file contents,
   identifiers, passwords, keys or password hints, computer or user name, file paths. Reports are deleted after 18 months. To help
@@ -78,7 +78,7 @@ Hashido is free and has no ads. If it helps you, you can [become a sponsor](http
 
 ## Contributing, security, license
 - **Contributing:** bug reports and translation fixes are welcome in [Issues](https://github.com/ErsinZorba/Hashido/issues/new/choose).
-  This is a single-developer project, so pull requests are not accepted; see [CONTRIBUTING](.github/CONTRIBUTING.md).
-- **Security:** please report vulnerabilities privately, as described in [SECURITY](.github/SECURITY.md).
+  This is a single-developer project, so pull requests are not accepted; see [CONTRIBUTING](https://github.com/ErsinZorba/Hashido/blob/main/.github/CONTRIBUTING.md).
+- **Security:** please report vulnerabilities privately, as described in [SECURITY](https://github.com/ErsinZorba/Hashido/security/policy).
 - **License:** Copyright (C) 2026 Ersin Zorba. GNU General Public License version 3 only (`GPL-3.0-only`), text in
   [LICENSE](LICENSE); third-party components in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

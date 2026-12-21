@@ -3,7 +3,7 @@
   <img src="docs/images/tr/banner-light.png" width="100%" alt="Hashido: Windows'ta APFS diskleri okuyun ve yazın. Hashido penceresi E: sürücüsü olarak bağlanan bir Mac diskini gösteriyor, Dosya Gezgini onu yerel diskin yanında listeliyor">
 </picture>
 
-<p align="center"><a href="https://github.com/ErsinZorba/Hashido/releases/latest"><b>Windows için indir</b></a> · <a href="https://hashido.zorba.dev/tr/">Web sitesi</a><br><a href="https://github.com/ErsinZorba/Hashido/releases/latest"><img src="https://img.shields.io/github/v/release/ErsinZorba/Hashido?label=release" alt="Son sürüm"></a> <a href="https://github.com/ErsinZorba/Hashido/releases"><img src="https://img.shields.io/github/downloads/ErsinZorba/Hashido/total" alt="Toplam indirme"></a> <a href="LICENSE"><img src="https://img.shields.io/github/license/ErsinZorba/Hashido" alt="Lisans"></a></p>
+<p align="center"><a href="https://github.com/ErsinZorba/Hashido/releases/latest"><b>Windows için indir</b></a> · <a href="https://hashido.zorba.dev/tr/">Web sitesi</a><br><a href="https://github.com/ErsinZorba/Hashido/releases/latest"><img src="https://img.shields.io/github/v/release/ErsinZorba/Hashido?label=s%C3%BCr%C3%BCm" alt="Son sürüm"></a> <a href="https://github.com/ErsinZorba/Hashido/releases"><img src="https://img.shields.io/github/downloads/ErsinZorba/Hashido/total?label=indirme" alt="Toplam indirme"></a> <a href="LICENSE"><img src="https://img.shields.io/github/license/ErsinZorba/Hashido?label=lisans" alt="Lisans"></a></p>
 
 [English](README.md) | **Türkçe**
 
@@ -14,14 +14,14 @@ hafif bir araç. Diski takarsınız, birkaç saniye içinde Dosya Gezgini'nde s�
 > **Önce salt okunur.** Diskler her zaman salt okunur bağlanır; program kendiliğinden diske hiçbir şey yazmaz. Yazma deneyseldir
 > ve her disk için o diskin **Yazmaya izin ver** düğmesiyle ayrıca izin verirsiniz.
 
-<p align="center"><img src="docs/images/tr/main.png" width="206" alt="Üç Mac diskiyle Hashido ana penceresi: Fotoğraflar (salt okunur), Arşiv (şifreli, kilitli) ve Projeler (yazılabilir)"> <img src="docs/images/tr/write.png" width="293" alt="Bu diske yazmaya izin verilsin mi? onayı ve deneysel özellik uyarıları"> <img src="docs/images/tr/password.png" width="304" alt="Şifreli Arşiv birimi için ipuçlu parola penceresi"></p>
+<p align="center"><img src="docs/images/tr/main.png" width="206" alt="Üç Mac diskiyle Hashido ana penceresi: Fotoğraflar (salt okunur), Arşiv (şifreli, kilitli) ve Projeler (yazılabilir)"> <img src="docs/images/tr/write.png" width="293" alt="Bu diske yazmaya izin verilsin mi? onayı ve deneysel özellik uyarıları"> <img src="docs/images/tr/password.png" width="318" alt="Şifreli Arşiv birimi için ipuçlu parola penceresi"></p>
 
 ## Özellikler
 - **Takınca kendiliğinden bağlanma:** arka planda çalışan hizmet APFS disklerini bulur; her kullanıcı birimi ayrı sürücü harfi alır,
   macOS'un iç birimleri (Önyükleme, Kurtarma…) gizlenir.
 - **Şifreli birimler (deneysel):** **Kilidi aç** parolayı ipucuyla sorar; parola yalnız **Bu bilgisayarda hatırla** seçilirse
   kaydedilir (Windows Kimlik Bilgileri Yöneticisi; Windows Hello kuruluysa onun onayıyla).
-- **Mac'in sakladığı her şey:** macOS'un sıkıştırdığı dosyalar (zlib, LZVN, LZFSE), Türkçe ve Unicode adlar, Windows'ta yasak
+- **Mac dosyaları olduğu gibi:** macOS'un sıkıştırdığı dosyalar (zlib, LZVN, LZFSE), Türkçe ve Unicode adlar, Windows'ta yasak
   karakterler, 4 GB üstü dosyalar, bir diskte birden çok birim.
 - **Yazma (deneysel):** disk baştan sona denetlendikten sonra Gezgin'de dosya kopyalayabilir, oluşturabilir, adlandırabilir,
   silebilir ve düzenleyebilirsiniz; silinenler Geri Dönüşüm Kutusu'na gider.
@@ -61,8 +61,8 @@ Bir diske yazmak için **Yazmaya izin ver** düğmesine tıklayın: program önc
 ## Gizlilik
 - **Siz evet demeden hiçbir rapor toplanmaz ve gönderilmez.** Program ilk açılışta anonim rapor gönderip gönderemeyeceğini bir
   kez sorar. Seçiminizi istediğiniz zaman **Ayarlar**'dan değiştirebilirsiniz; raporları kapatmak bilgisayarınızda henüz
-  gönderilmemiş raporları da siler. Birden çok Windows hesabı olan bilgisayarda bir hesabın "Hayır"ı raporları bütün hesaplar
-  için durdurur.
+  gönderilmemiş raporları da siler. Birden çok Windows hesabı olan bilgisayarda son 30 günde programı kullanan herhangi bir
+  hesabın "Hayır"ı raporları bütün hesaplar için durdurur.
 - **Ne gönderilir:** hatalar, çökmeler ve başarılı işlemler, yalnız teknik ayrıntılarla (program ve Windows sürümü, işlem, sonucu ve
   hata kodu, kaba disk bilgileri). **Asla gönderilmez:** dosya, klasör, birim ya da disk adları, dosya içerikleri, tanımlayıcılar,
   parolalar, anahtarlar ya da parola ipuçları, bilgisayar ya da kullanıcı adı, dosya yolları. Raporlar 18 ay sonra silinir.
@@ -78,7 +78,7 @@ Hashido ücretsizdir ve reklam içermez. İşinize yarıyorsa [sponsor olabilir]
 
 ## Katkı, güvenlik, lisans
 - **Katkı:** hata bildirimleri ve çeviri düzeltmeleri [Issues](https://github.com/ErsinZorba/Hashido/issues/new/choose)'da
-  memnuniyetle karşılanır. Proje tek geliştiricilidir, bu yüzden pull request kabul edilmez; bkz. [CONTRIBUTING](.github/CONTRIBUTING.md).
-- **Güvenlik:** açıkları lütfen gizli olarak, [SECURITY](.github/SECURITY.md)'de anlatıldığı gibi bildirin.
+  memnuniyetle karşılanır. Proje tek geliştiricilidir, bu yüzden pull request kabul edilmez; bkz. [CONTRIBUTING](https://github.com/ErsinZorba/Hashido/blob/main/.github/CONTRIBUTING.md).
+- **Güvenlik:** açıkları lütfen gizli olarak, [SECURITY](https://github.com/ErsinZorba/Hashido/security/policy)'de anlatıldığı gibi bildirin.
 - **Lisans:** Copyright (C) 2026 Ersin Zorba. GNU Genel Kamu Lisansı yalnız sürüm 3 (`GPL-3.0-only`), metni [LICENSE](LICENSE);
   üçüncü taraf bileşenler [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)'de.

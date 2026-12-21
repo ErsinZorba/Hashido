@@ -5,8 +5,8 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thank you for helping. Only the English and Turkish texts have been reviewed by native speakers, so corrections in the
-        other languages are very welcome. One form per text (or per window) keeps things easy to follow.
+        Thank you for helping. The translations other than English and Turkish have not been reviewed by native speakers, so
+        corrections are very welcome. One form per text (or per window) keeps things easy to follow.
         **Issues are public: do not include the names of your personal files, folders or disks in screenshots or text.**
   - type: dropdown
     id: language
