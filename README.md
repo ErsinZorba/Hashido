@@ -14,8 +14,7 @@ drive. Plug the disk in and within a few seconds it shows up in File Explorer wi
 > **Read-only first.** Disks are always mounted read-only; the program never writes to a disk on its own. Writing is
 > experimental, and you allow it separately for each disk with its **Allow writing** button.
 
-<p align="center"><img src="docs/images/en/main.png" width="300" alt="Hashido main window with three Mac disks: Photos (read-only), Archive (encrypted, locked) and Projects (writable)"> <img src="docs/images/en/designs.png" width="300" alt="The main window in the Windows 11 design (top) and the Hashido design (bottom), light and dark"></p>
-<p align="center"><img src="docs/images/en/write.png" width="360" alt="Allow writing to this disk? confirmation with the experimental-feature warnings"> <img src="docs/images/en/password.png" width="360" alt="Password window for the encrypted volume Archive, with its hint"></p>
+<p align="center"><img src="docs/images/en/main.png" width="206" alt="Hashido main window with three Mac disks: Photos (read-only), Archive (encrypted, locked) and Projects (writable)"> <img src="docs/images/en/write.png" width="293" alt="Allow writing to this disk? confirmation with the experimental-feature warnings"> <img src="docs/images/en/password.png" width="304" alt="Password window for the encrypted volume Archive, with its hint"></p>
 
 ## Features
 - **Automatic mounting:** a background service finds APFS disks; each user volume gets its own drive letter, and macOS internal
@@ -29,7 +28,7 @@ drive. Plug the disk in and within a few seconds it shows up in File Explorer wi
 - **Damaged disks:** the program does not crash; it tells you what happened in plain words, and intact volumes still open.
 - **Quiet updates:** new versions install in the background, only when they carry the developer's signature and never while
   a disk is open for writing or a file on a Mac disk is in use.
-- **Looks at home:** Windows 11 design (or Hashido's paper and ink), light and dark, in 10 languages.
+- **Looks at home:** Windows 11's own look, light and dark, in 10 languages.
 
 What it does not do yet (HFS+, Time Machine, DMG files and more):
 [Not supported](https://github.com/ErsinZorba/Hashido/blob/main/docs/GUIDE.md#not-supported).

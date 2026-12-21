@@ -14,8 +14,7 @@ hafif bir araç. Diski takarsınız, birkaç saniye içinde Dosya Gezgini'nde s�
 > **Önce salt okunur.** Diskler her zaman salt okunur bağlanır; program kendiliğinden diske hiçbir şey yazmaz. Yazma deneyseldir
 > ve her disk için o diskin **Yazmaya izin ver** düğmesiyle ayrıca izin verirsiniz.
 
-<p align="center"><img src="docs/images/tr/main.png" width="300" alt="Üç Mac diskiyle Hashido ana penceresi: Fotoğraflar (salt okunur), Arşiv (şifreli, kilitli) ve Projeler (yazılabilir)"> <img src="docs/images/tr/designs.png" width="300" alt="Ana pencere Windows 11 tasarımında (üstte) ve Hashido tasarımında (altta), açık ve koyu"></p>
-<p align="center"><img src="docs/images/tr/write.png" width="360" alt="Bu diske yazmaya izin verilsin mi? onayı ve deneysel özellik uyarıları"> <img src="docs/images/tr/password.png" width="360" alt="Şifreli Arşiv birimi için ipuçlu parola penceresi"></p>
+<p align="center"><img src="docs/images/tr/main.png" width="206" alt="Üç Mac diskiyle Hashido ana penceresi: Fotoğraflar (salt okunur), Arşiv (şifreli, kilitli) ve Projeler (yazılabilir)"> <img src="docs/images/tr/write.png" width="293" alt="Bu diske yazmaya izin verilsin mi? onayı ve deneysel özellik uyarıları"> <img src="docs/images/tr/password.png" width="304" alt="Şifreli Arşiv birimi için ipuçlu parola penceresi"></p>
 
 ## Özellikler
 - **Takınca kendiliğinden bağlanma:** arka planda çalışan hizmet APFS disklerini bulur; her kullanıcı birimi ayrı sürücü harfi alır,
@@ -29,7 +28,7 @@ hafif bir araç. Diski takarsınız, birkaç saniye içinde Dosya Gezgini'nde s�
 - **Bozuk diskler:** program çökmez; ne olduğunu anlaşılır bir dille söyler, sağlam birimler açılmaya devam eder.
 - **Sessiz güncellemeler:** yeni sürümler arka planda kurulur; yalnız geliştiricinin imzasını taşıyorsa ve hiçbir zaman bir disk
   yazmaya açıkken ya da Mac diskindeki bir dosya kullanılırken değil.
-- **Windows'a yakışır:** Windows 11 tasarımı (ya da Hashido'nun kâğıt-mürekkep tasarımı), açık ve koyu, 10 dilde.
+- **Windows'a yakışır:** Windows 11'in kendi görünümü, açık ve koyu, 10 dilde.
 
 Henüz desteklemedikleri (HFS+, Time Machine, DMG dosyaları ve dahası):
 [Desteklenmeyenler](https://github.com/ErsinZorba/Hashido/blob/main/docs/GUIDE.tr.md#desteklenmeyenler).
