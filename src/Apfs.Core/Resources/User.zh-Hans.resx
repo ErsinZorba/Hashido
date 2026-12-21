@@ -19,10 +19,10 @@
     <value>已存在同名的文件或文件夹。</value>
   </data>
   <data name="Error.ChecksumMismatch" xml:space="preserve">
-    <value>磁盘上某个块的校验和不匹配；磁盘的这一部分可能已损坏。没有向你的磁盘写入任何内容。请将仍可读取的文件复制到其他位置，并在 Mac 上通过磁盘工具 → 急救来检查该磁盘。</value>
+    <value>磁盘上某个块的校验和不匹配，可能已损坏。没有向你的磁盘写入任何内容。请复制仍可读取的文件，然后在 Mac 上通过磁盘工具 → 急救来检查该磁盘。</value>
   </data>
   <data name="Error.Corrupt" xml:space="preserve">
-    <value>磁盘上的某个结构似乎已损坏。无法读取这一部分；没有向你的磁盘写入任何内容。请将仍可读取的文件复制到其他位置，并在 Mac 上通过磁盘工具 → 急救来检查该磁盘。</value>
+    <value>磁盘上的某个结构似乎已损坏，无法读取。没有向你的磁盘写入任何内容。请复制仍可读取的文件，然后在 Mac 上通过磁盘工具 → 急救来检查该磁盘。</value>
   </data>
   <data name="Error.DirectoryNotEmpty" xml:space="preserve">
     <value>文件夹不为空。</value>

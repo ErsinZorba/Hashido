@@ -19,10 +19,10 @@
     <value>Eine Datei oder ein Ordner mit diesem Namen ist bereits vorhanden.</value>
   </data>
   <data name="Error.ChecksumMismatch" xml:space="preserve">
-    <value>Ein Block auf dem Datenträger hat die Prüfsummenprüfung nicht bestanden; dieser Teil des Datenträgers ist möglicherweise beschädigt. Es wurde nichts auf Ihren Datenträger geschrieben. Kopieren Sie die Dateien, die Sie noch lesen können, an einen anderen Ort und überprüfen Sie den Datenträger auf einem Mac mit dem Festplattendienstprogramm → Erste Hilfe.</value>
+    <value>Ein Block auf dem Datenträger hat die Prüfsummenprüfung nicht bestanden und ist möglicherweise beschädigt. Es wurde nichts auf Ihren Datenträger geschrieben. Kopieren Sie die Dateien, die Sie noch lesen können, und überprüfen Sie den Datenträger dann auf einem Mac mit dem Festplattendienstprogramm → Erste Hilfe.</value>
   </data>
   <data name="Error.Corrupt" xml:space="preserve">
-    <value>Eine Struktur auf dem Datenträger scheint beschädigt zu sein. Dieser Teil konnte nicht gelesen werden; es wurde nichts auf Ihren Datenträger geschrieben. Kopieren Sie die Dateien, die Sie noch lesen können, an einen anderen Ort und überprüfen Sie den Datenträger auf einem Mac mit dem Festplattendienstprogramm → Erste Hilfe.</value>
+    <value>Eine Struktur auf dem Datenträger scheint beschädigt zu sein und konnte nicht gelesen werden. Es wurde nichts auf Ihren Datenträger geschrieben. Kopieren Sie die Dateien, die Sie noch lesen können, und überprüfen Sie den Datenträger dann auf einem Mac mit dem Festplattendienstprogramm → Erste Hilfe.</value>
   </data>
   <data name="Error.DirectoryNotEmpty" xml:space="preserve">
     <value>Der Ordner ist nicht leer.</value>

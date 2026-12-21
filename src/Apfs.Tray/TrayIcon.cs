@@ -77,7 +77,7 @@ internal sealed class TrayIcon : IDisposable
     {
         var d = Data(NIF_INFO);
         d.szInfoTitle = Branding.ProductName;
-        d.szInfo = text.Length > 255 ? text[..255] : text;
+        d.szInfo = Apfs.Util.TextClamp.WithEllipsis(text, 255); // balonun alanı 256 karakter; bildirim metni 1.9.6'dan beri daha uzun olabilir
         d.uTimeoutOrVersion = timeoutMs;
         d.dwInfoFlags = level switch { NoticeLevel.Error => NIIF_ERROR, NoticeLevel.Warning => NIIF_WARNING, _ => NIIF_INFO };
         Shell_NotifyIcon(NIM_MODIFY, ref d);

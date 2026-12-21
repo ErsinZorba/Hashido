@@ -19,10 +19,10 @@
     <value>Já existe um arquivo ou pasta com este nome.</value>
   </data>
   <data name="Error.ChecksumMismatch" xml:space="preserve">
-    <value>Um bloco do disco falhou na soma de verificação; esta parte do disco pode estar danificada. Nada foi gravado no seu disco. Copie para outro lugar os arquivos que você ainda consegue ler e verifique o disco em um Mac com Utilitário de Disco → Primeiros Socorros.</value>
+    <value>Um bloco do disco falhou na soma de verificação e pode estar danificado. Nada foi gravado no seu disco. Copie os arquivos que você ainda consegue ler e depois verifique o disco em um Mac com Utilitário de Disco → Primeiros Socorros.</value>
   </data>
   <data name="Error.Corrupt" xml:space="preserve">
-    <value>Uma estrutura do disco parece estar danificada. Esta parte não pôde ser lida; nada foi gravado no seu disco. Copie para outro lugar os arquivos que você ainda consegue ler e verifique o disco em um Mac com Utilitário de Disco → Primeiros Socorros.</value>
+    <value>Uma estrutura do disco parece estar danificada e não pôde ser lida. Nada foi gravado no seu disco. Copie os arquivos que você ainda consegue ler e depois verifique o disco em um Mac com Utilitário de Disco → Primeiros Socorros.</value>
   </data>
   <data name="Error.DirectoryNotEmpty" xml:space="preserve">
     <value>A pasta não está vazia.</value>

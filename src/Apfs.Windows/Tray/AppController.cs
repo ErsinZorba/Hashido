@@ -377,11 +377,17 @@ public sealed class AppController : IDisposable
     internal static NoticeLevel NoticeLevelOf(IReadOnlyCollection<Notice> notices) =>
         notices.Any(n => n.Level == "hata") ? NoticeLevel.Error : notices.Any(n => n.Level == "uyarı") ? NoticeLevel.Warning : NoticeLevel.Info;
 
-    /// <summary>Balon metni: son 3 bildirim alt alta; 250 karakterden uzunsa "…" ile kesilir.</summary>
+    /// <summary>
+    /// Bildirim metninin en çok uzunluğu (karakter). 1.9.6'ya dek 250'ydi (eski tepsi balonunun ~255 sınırından kalma): Windows bildirimine
+    /// geçildikten sonra uzun hata iletisi sonda kesiliyordu (Almanca ~400 karakter). Yükü ayrıca <see cref="WindowsToast.MaxPayloadBytes"/> sınırlar.
+    /// </summary>
+    internal const int MaxNoticeTextChars = 1000;
+
+    /// <summary>Bildirim metni: son 3 bildirim alt alta; <see cref="MaxNoticeTextChars"/>'dan uzunsa "…" ile kesilir.</summary>
     internal static string NoticeText(IEnumerable<Notice> notices)
     {
         string text = string.Join("\n", notices.TakeLast(3).Select(n => n.Text));
-        return text.Length > 250 ? Apfs.Util.TextClamp.Prefix(text, 250) + "…" : text; // vekil çifti bölünmez
+        return text.Length > MaxNoticeTextChars ? Apfs.Util.TextClamp.Prefix(text, MaxNoticeTextChars) + "…" : text; // vekil çifti bölünmez
     }
 
     // ---------------- Parola ----------------

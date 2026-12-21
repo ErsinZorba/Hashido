@@ -19,10 +19,10 @@
     <value>Esiste già un file o una cartella con questo nome.</value>
   </data>
   <data name="Error.ChecksumMismatch" xml:space="preserve">
-    <value>Un blocco del disco non ha superato il controllo del checksum; questa parte del disco potrebbe essere danneggiata. Non è stato scritto nulla sul disco. Copia altrove i file che riesci ancora a leggere e controlla il disco su un Mac con Utility Disco → S.O.S.</value>
+    <value>Un blocco del disco non ha superato il controllo del checksum e potrebbe essere danneggiato. Non è stato scritto nulla sul disco. Copia i file che riesci ancora a leggere, poi controlla il disco su un Mac con Utility Disco → S.O.S.</value>
   </data>
   <data name="Error.Corrupt" xml:space="preserve">
-    <value>Una struttura del disco sembra danneggiata. Non è stato possibile leggere questa parte; non è stato scritto nulla sul disco. Copia altrove i file che riesci ancora a leggere e controlla il disco su un Mac con Utility Disco → S.O.S.</value>
+    <value>Una struttura del disco sembra danneggiata e non è stato possibile leggerla. Non è stato scritto nulla sul disco. Copia i file che riesci ancora a leggere, poi controlla il disco su un Mac con Utility Disco → S.O.S.</value>
   </data>
   <data name="Error.DirectoryNotEmpty" xml:space="preserve">
     <value>La cartella non è vuota.</value>

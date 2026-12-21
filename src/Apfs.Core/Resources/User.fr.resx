@@ -19,10 +19,10 @@
     <value>Un fichier ou un dossier portant ce nom existe déjà.</value>
   </data>
   <data name="Error.ChecksumMismatch" xml:space="preserve">
-    <value>Un bloc du disque n'a pas passé la vérification de sa somme de contrôle ; cette partie du disque est peut-être endommagée. Rien n'a été écrit sur votre disque. Copiez ailleurs les fichiers que vous pouvez encore lire, puis vérifiez le disque sur un Mac avec Utilitaire de disque → S.O.S.</value>
+    <value>Un bloc du disque n'a pas passé la vérification de sa somme de contrôle et est peut-être endommagé. Rien n'a été écrit sur votre disque. Copiez les fichiers que vous pouvez encore lire, puis vérifiez le disque sur un Mac avec Utilitaire de disque → S.O.S.</value>
   </data>
   <data name="Error.Corrupt" xml:space="preserve">
-    <value>Une structure du disque semble endommagée. Cette partie n'a pas pu être lue ; rien n'a été écrit sur votre disque. Copiez ailleurs les fichiers que vous pouvez encore lire, puis vérifiez le disque sur un Mac avec Utilitaire de disque → S.O.S.</value>
+    <value>Une structure du disque semble endommagée et n'a pas pu être lue. Rien n'a été écrit sur votre disque. Copiez les fichiers que vous pouvez encore lire, puis vérifiez le disque sur un Mac avec Utilitaire de disque → S.O.S.</value>
   </data>
   <data name="Error.DirectoryNotEmpty" xml:space="preserve">
     <value>Le dossier n'est pas vide.</value>

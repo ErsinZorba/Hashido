@@ -19,10 +19,10 @@
     <value>この名前のファイルまたはフォルダーは既に存在します。</value>
   </data>
   <data name="Error.ChecksumMismatch" xml:space="preserve">
-    <value>ディスク上のブロックのチェックサムが一致しません。ディスクのこの部分は破損している可能性があります。ディスクには何も書き込まれていません。読み取れるファイルを別の場所にコピーし、Mac のディスクユーティリティ → First Aid でディスクを確認してください。</value>
+    <value>ディスク上のブロックのチェックサムが一致せず、破損している可能性があります。ディスクには何も書き込まれていません。読み取れるファイルをコピーしてから、Mac のディスクユーティリティ → First Aid でディスクを確認してください。</value>
   </data>
   <data name="Error.Corrupt" xml:space="preserve">
-    <value>ディスク上の構造が破損しているようです。この部分は読み取れませんでした。ディスクには何も書き込まれていません。読み取れるファイルを別の場所にコピーし、Mac のディスクユーティリティ → First Aid でディスクを確認してください。</value>
+    <value>ディスク上の構造が破損しているようで、読み取れませんでした。ディスクには何も書き込まれていません。読み取れるファイルをコピーしてから、Mac のディスクユーティリティ → First Aid でディスクを確認してください。</value>
   </data>
   <data name="Error.DirectoryNotEmpty" xml:space="preserve">
     <value>フォルダーが空ではありません。</value>

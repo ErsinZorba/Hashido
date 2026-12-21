@@ -19,10 +19,10 @@
     <value>Ya existe un archivo o una carpeta con este nombre.</value>
   </data>
   <data name="Error.ChecksumMismatch" xml:space="preserve">
-    <value>Un bloque del disco no superó la suma de comprobación; esta parte del disco puede estar dañada. No se escribió nada en el disco. Copie a otro lugar los archivos que aún pueda leer y compruebe el disco en un Mac con Utilidad de Discos → Primera ayuda.</value>
+    <value>Un bloque del disco no superó la suma de comprobación y puede estar dañado. No se escribió nada en el disco. Copie los archivos que aún pueda leer y, después, compruebe el disco en un Mac con Utilidad de Discos → Primera ayuda.</value>
   </data>
   <data name="Error.Corrupt" xml:space="preserve">
-    <value>Una estructura del disco parece estar dañada. No se pudo leer esta parte; no se escribió nada en el disco. Copie a otro lugar los archivos que aún pueda leer y compruebe el disco en un Mac con Utilidad de Discos → Primera ayuda.</value>
+    <value>Una estructura del disco parece estar dañada y no se pudo leer. No se escribió nada en el disco. Copie los archivos que aún pueda leer y, después, compruebe el disco en un Mac con Utilidad de Discos → Primera ayuda.</value>
   </data>
   <data name="Error.DirectoryNotEmpty" xml:space="preserve">
     <value>La carpeta no está vacía.</value>
