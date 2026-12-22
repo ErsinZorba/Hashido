@@ -55,3 +55,11 @@ internal static class Bin
         return sb.ToString();
     }
 }
+
+/// <summary>Sınır kontrollü büyük sonlu okuma (HFS+ ve Apple Partition Map).</summary>
+internal static class Be
+{
+    public static ushort U16(ReadOnlySpan<byte> s, int off) => BinaryPrimitives.ReadUInt16BigEndian(Bin.Slice(s, off, 2));
+    public static uint U32(ReadOnlySpan<byte> s, int off) => BinaryPrimitives.ReadUInt32BigEndian(Bin.Slice(s, off, 4));
+    public static ulong U64(ReadOnlySpan<byte> s, int off) => BinaryPrimitives.ReadUInt64BigEndian(Bin.Slice(s, off, 8));
+}

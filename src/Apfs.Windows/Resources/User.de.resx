@@ -16,7 +16,7 @@
     <value>{0}: {1}</value>
   </data>
   <data name="About.Text" xml:space="preserve">
-    <value>Öffnet auf dem Mac formatierte APFS-Datenträger in Windows: standardmäßig schreibgeschützt, Schreiben optional (experimentell). Open Source, Lizenz GPLv3.</value>
+    <value>Öffnet auf dem Mac formatierte APFS- und HFS+-Datenträger in Windows: standardmäßig schreibgeschützt, Schreiben auf APFS optional (experimentell). Open Source, Lizenz GPLv3.</value>
   </data>
   <data name="Action.AllowWriting" xml:space="preserve">
     <value>Schreiben erlauben</value>
@@ -218,9 +218,6 @@
   <data name="List.Connecting" xml:space="preserve">
     <value>Verbindung wird hergestellt…</value>
   </data>
-  <data name="List.HfsPlus" xml:space="preserve">
-    <value>Dieser Mac-Datenträger ist nicht APFS (sondern HFS+). {0} öffnet nur APFS-Datenträger.</value>
-  </data>
   <data name="List.NoDiskBody" xml:space="preserve">
     <value>Schließen Sie Ihren Mac-Datenträger an; er erscheint innerhalb weniger Sekunden hier. Ihr Datenträger wird zunächst schreibgeschützt geöffnet; wenn Sie darauf schreiben möchten, erlauben Sie das separat über die Schaltfläche "Schreiben erlauben".</value>
   </data>
@@ -324,7 +321,7 @@
     <value>{0}: verschlüsseltes Volume</value>
   </data>
   <data name="Release.Changed" xml:space="preserve">
-    <value>wurde von einem anderen Programm geändert (z. B. neu formatiert); das APFS-Laufwerk wurde entfernt</value>
+    <value>wurde von einem anderen Programm geändert (z. B. neu formatiert); das Laufwerk wurde entfernt</value>
   </data>
   <data name="Release.Removed" xml:space="preserve">
     <value>wurde entfernt</value>
@@ -590,6 +587,9 @@ Das Schreiben ist EXPERIMENTELL. Stellen Sie sicher, dass Sie eine Sicherung Ihr
   </data>
   <data name="Write.Enabled" xml:space="preserve">
     <value>Das Schreiben auf "{0}" ist jetzt erlaubt ({1}).</value>
+  </data>
+  <data name="Write.HfsReadOnly" xml:space="preserve">
+    <value>HFS+-Datenträger können vorerst nur gelesen werden.</value>
   </data>
   <data name="Write.NoSuchPartition" xml:space="preserve">
     <value>Dieser Datenträger hat keine solche APFS-Partition.</value>

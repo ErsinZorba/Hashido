@@ -16,7 +16,7 @@
     <value>{0}：{1}</value>
   </data>
   <data name="About.Text" xml:space="preserve">
-    <value>Mac でフォーマットされた APFS ディスクを Windows で開きます。既定では読み取り専用で、書き込みも選択できます（試験的）。オープンソース、GPLv3 ライセンス。</value>
+    <value>Mac でフォーマットされた APFS および HFS+ ディスクを Windows で開きます。既定では読み取り専用で、APFS では書き込みも選択できます（試験的）。オープンソース、GPLv3 ライセンス。</value>
   </data>
   <data name="Action.AllowWriting" xml:space="preserve">
     <value>書き込みを許可</value>
@@ -218,9 +218,6 @@
   <data name="List.Connecting" xml:space="preserve">
     <value>接続しています…</value>
   </data>
-  <data name="List.HfsPlus" xml:space="preserve">
-    <value>この Mac ディスクは APFS ではありません (HFS+ です)。{0} が開けるのは APFS ディスクのみです。</value>
-  </data>
   <data name="List.NoDiskBody" xml:space="preserve">
     <value>Mac のディスクを接続してください。数秒以内にここに表示されます。ディスクはまず読み取り専用で開かれます。書き込みたい場合は、"書き込みを許可" ボタンで別途許可してください。</value>
   </data>
@@ -324,7 +321,7 @@
     <value>{0}：暗号化されたボリューム</value>
   </data>
   <data name="Release.Changed" xml:space="preserve">
-    <value>は別のプログラムによって変更された（再フォーマットなど）ため、APFS ドライブを取り外しました</value>
+    <value>は別のプログラムによって変更された（再フォーマットなど）ため、ドライブを取り外しました</value>
   </data>
   <data name="Release.Removed" xml:space="preserve">
     <value>は取り外されました</value>
@@ -590,6 +587,9 @@
   </data>
   <data name="Write.Enabled" xml:space="preserve">
     <value>"{0}"（{1}）で書き込みが許可されました。</value>
+  </data>
+  <data name="Write.HfsReadOnly" xml:space="preserve">
+    <value>HFS+ ディスクは現在のところ読み取りのみ可能です。</value>
   </data>
   <data name="Write.NoSuchPartition" xml:space="preserve">
     <value>このディスクにはそのような APFS パーティションはありません。</value>

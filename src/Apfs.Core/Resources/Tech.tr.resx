@@ -1173,6 +1173,51 @@
   <data name="Fs.WriteBackFailed" xml:space="preserve">
     <value>Değişiklikler diske yazılamadı: {0}</value>
   </data>
+  <data name="Hfs.BlockSize" xml:space="preserve">
+    <value>geçersiz HFS+ blok boyu: {0}</value>
+  </data>
+  <data name="Hfs.BTree" xml:space="preserve">
+    <value>HFS+ {0} ağacı bozuk ({1})</value>
+  </data>
+  <data name="Hfs.CatalogRecord" xml:space="preserve">
+    <value>HFS+ katalog kaydı geçersiz ({0})</value>
+  </data>
+  <data name="Hfs.ExtentOutsideVolume" xml:space="preserve">
+    <value>HFS+ parçası birimin dışında (blok {0}, {1} blok)</value>
+  </data>
+  <data name="Hfs.ForkSize" xml:space="preserve">
+    <value>HFS+ çatalı ayrılan yerden büyük ({0} bayt, ayrılan {1})</value>
+  </data>
+  <data name="Hfs.Journal" xml:space="preserve">
+    <value>HFS+ günlüğü geçersiz ({0})</value>
+  </data>
+  <data name="Hfs.JournalExternal" xml:space="preserve">
+    <value>Bu HFS+ biriminin günlüğü başka bir aygıtta; Mac'te yapılan son değişiklikler eksik olabilir.</value>
+  </data>
+  <data name="Hfs.JournalUnreadable" xml:space="preserve">
+    <value>Bu HFS+ biriminin günlüğü okunamadı; Mac'te yapılan son değişiklikler eksik olabilir: {0}</value>
+  </data>
+  <data name="Hfs.LinkTarget" xml:space="preserve">
+    <value>sert bağın hedefi bulunamadı ({0})</value>
+  </data>
+  <data name="Hfs.NoSignature" xml:space="preserve">
+    <value>HFS+ birim başlığı bulunamadı</value>
+  </data>
+  <data name="Hfs.OpenLimit" xml:space="preserve">
+    <value>HFS+ birimini açmak için diskin çok büyük bir kısmını okumak gerekti</value>
+  </data>
+  <data name="Hfs.OverflowExtents" xml:space="preserve">
+    <value>{0} numaralı dosyanın taşan HFS+ parçaları {1}. bloktan sonra eksik</value>
+  </data>
+  <data name="Hfs.PlainHfs" xml:space="preserve">
+    <value>eski HFS biçimi (1998 öncesi) desteklenmiyor</value>
+  </data>
+  <data name="Hfs.VolumeSize" xml:space="preserve">
+    <value>geçersiz HFS+ birim boyu ({1} baytlık {0} blok)</value>
+  </data>
+  <data name="Hfs.Wrapper" xml:space="preserve">
+    <value>HFS sarmalayıcısı bölümün dışını gösteriyor ({0}, {1} bayt)</value>
+  </data>
   <data name="Io.DeviceClosed" xml:space="preserve">
     <value>aygıt kapatıldı</value>
   </data>

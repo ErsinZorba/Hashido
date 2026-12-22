@@ -16,7 +16,7 @@
     <value>{0}: {1}</value>
   </data>
   <data name="About.Text" xml:space="preserve">
-    <value>Abre en Windows discos APFS formateados en un Mac: de solo lectura de forma predeterminada, con escritura opcional (experimental). Código abierto, licencia GPLv3.</value>
+    <value>Abre en Windows discos APFS y HFS+ formateados en un Mac: de solo lectura de forma predeterminada, con escritura opcional en APFS (experimental). Código abierto, licencia GPLv3.</value>
   </data>
   <data name="Action.AllowWriting" xml:space="preserve">
     <value>Permitir escritura</value>
@@ -218,9 +218,6 @@
   <data name="List.Connecting" xml:space="preserve">
     <value>Conectando…</value>
   </data>
-  <data name="List.HfsPlus" xml:space="preserve">
-    <value>Este disco de Mac no es APFS (es HFS+). {0} solo abre discos APFS.</value>
-  </data>
   <data name="List.NoDiskBody" xml:space="preserve">
     <value>Conecte su disco de Mac; aparecerá aquí en unos segundos. El disco se abre primero en modo de solo lectura; si quiere escribir en él, puede permitirlo por separado con el botón "Permitir escritura".</value>
   </data>
@@ -324,7 +321,7 @@
     <value>{0}: volumen cifrado</value>
   </data>
   <data name="Release.Changed" xml:space="preserve">
-    <value>fue modificado por otro programa (p. ej., se volvió a formatear); se quitó la unidad APFS</value>
+    <value>fue modificado por otro programa (p. ej., se volvió a formatear); se quitó la unidad</value>
   </data>
   <data name="Release.Removed" xml:space="preserve">
     <value>se desconectó</value>
@@ -590,6 +587,9 @@ La escritura es EXPERIMENTAL. Asegúrese de tener una copia de seguridad de sus 
   </data>
   <data name="Write.Enabled" xml:space="preserve">
     <value>Ahora se permite la escritura en "{0}" ({1}).</value>
+  </data>
+  <data name="Write.HfsReadOnly" xml:space="preserve">
+    <value>Por ahora, los discos HFS+ solo se pueden leer.</value>
   </data>
   <data name="Write.NoSuchPartition" xml:space="preserve">
     <value>Este disco no tiene esa partición APFS.</value>

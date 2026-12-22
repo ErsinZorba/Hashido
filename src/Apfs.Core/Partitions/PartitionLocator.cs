@@ -10,10 +10,16 @@ namespace Apfs.Partitions;
 /// verisinden ayrılmasın), salt okunur açılır; yazmaya açılmaz (yazıcı öbür bölümün verisine yazabilirdi).</param>
 public sealed record ApfsPartition(long Offset, long Length, int Index, string Description, bool OverlapsOther = false);
 
-/// <summary>Bir diskin sınıflaması (1.9.6): APFS bölümleri ve APFS yoksa diskin HFS+ (Mac'in eski biçimi) olup olmadığı.</summary>
-public sealed record DiskSurvey(IReadOnlyList<ApfsPartition> Apfs, bool HfsPlus);
+/// <summary>Bir aygıtta bulunan HFS+ bölümü (1.9.7). Birimin kendisi HFS sarmalayıcısının içinde olabilir
+/// (<see cref="Hfs.HfsVolume.Open"/> çözer).</summary>
+public sealed record HfsPartition(long Offset, long Length, int Index, string Description);
 
-/// <summary>GPT bölüm tablosunu okuyup APFS bölümlerini bulur. Bölüm tablosu yoksa aygıtın tamamını kapsayıcı kabul eder.</summary>
+/// <summary>Bir diskin sınıflaması (1.9.6; HFS+ bölümleri 1.9.7). <paramref name="Scheme"/>: bölüm tablosunun türü ("gpt", "mbr", "apm");
+/// tablo yoksa ya da tanınan bölüm bulunmadıysa null.</summary>
+public sealed record DiskSurvey(IReadOnlyList<ApfsPartition> Apfs, IReadOnlyList<HfsPartition> Hfs, string? Scheme);
+
+/// <summary>Bölüm tablosunu okuyup APFS (GPT) ve HFS+ (GPT, MBR, Apple Partition Map) bölümlerini bulur. Bölüm tablosu yoksa aygıtın
+/// tamamını kapsayıcı ya da birim kabul eder.</summary>
 public static class PartitionLocator
 {
     public static readonly Guid ApfsPartitionType = Guid.Parse("7C3457EF-0000-11AA-AA11-00306543ECAC");
@@ -25,29 +31,31 @@ public static class PartitionLocator
     /// </summary>
     private const long MaxTableBytes = 4L << 20;
     private const int MaxApfsPartitions = 1024;
+    /// <summary>Bir diskte en çok bu kadar HFS+ bölümü alınır (bozuk tablo hizmetin bölüm başına işini büyütmesin).</summary>
+    private const int MaxHfsPartitions = 32;
+    /// <summary>Apple Partition Map'in en çok okunan girdisi.</summary>
+    private const int MaxAppleMapEntries = 256;
 
     /// <summary>Apple'ın HFS+ bölüm türü (GPT).</summary>
     public static readonly Guid HfsPlusPartitionType = Guid.Parse("48465300-0000-11AA-AA11-00306543ECAC");
     /// <summary>MBR'de Apple HFS/HFS+ bölüm türü baytı.</summary>
     private const byte MbrHfsType = 0xAF;
-    /// <summary>HFS+ birim başlığı birimin başından bu kadar sonra; imza "H+" (sürüm 4) ya da "HX" (sürüm 5), büyük sonlu.</summary>
-    private const int HfsHeaderOffset = 1024;
 
     public static IReadOnlyList<ApfsPartition> FindApfsPartitions(IBlockDevice device) => Survey(device).Apfs;
 
     /// <summary>
-    /// Diskin APFS bölümleri; APFS yoksa diskin Mac'in eski biçimi HFS+ olup olmadığı (1.9.6: böyle disk sessizce atlanıyordu,
-    /// kullanıcı "takılı değil" sanıyordu). HFS+: GPT'de Apple HFS+ bölüm türü; gerçek (koruyucu olmayan) MBR'de 0xAF türü VE
-    /// bölümün başında HFS+ imzası; bölüm tablosu yoksa diskin başında imza (MBR ve bölümsüz yolda imza şart: yanlış eşleşme
-    /// olmasın). MBR bölümünün imzası okunamazsa sessizce "HFS+ değil" (bugün sessiz olan disk "okunamadı" uyarısı üretmesin).
-    /// APFS'li diskte <see cref="DiskSurvey.HfsPlus"/> hep false (bugünkü akış).
+    /// Diskin APFS ve HFS+ (Mac'in eski biçimi) bölümleri. HFS+: GPT'de Apple HFS+ bölüm türü; gerçek (koruyucu olmayan) MBR'de 0xAF
+    /// türü VE imza; Apple Partition Map'te Apple_HFS/Apple_HFSX türü VE imza; bölüm tablosu yoksa diskin başında imza (GPT dışında imza
+    /// şart: yanlış eşleşme olmasın; imza HFS sarmalayıcısının içindeki HFS+ da olabilir). GPT'siz yolda okunamayan imza sessizce
+    /// "HFS+ değil" (sessiz disk "okunamadı" uyarısı üretmesin). GPT'de HFS+ bölümünün başı BİLEREK okunmaz: bu yol APFS yazma
+    /// oturumundan da geçer, okunamayan bir HFS+ bölümü APFS'i düşürmesin; imzayı birimi açan denetler.
     /// </summary>
     public static DiskSurvey Survey(IBlockDevice device)
     {
         // Doğrudan bir APFS kapsayıcısı mı (bölüm tablosu olmayan görüntü)? Yalnız süper bloğun başı okunur: LBA 1 okunamayan
         // diskte yedek GPT'ye düşme bozulmasın (HFS+ imzası sonda, ayrı ve sessiz okunur)
         if (LooksLikeContainer(device, 0))
-            return new([new ApfsPartition(0, device.Length, 0, CoreText.U("Partition.Unpartitioned"))], false);
+            return new([new ApfsPartition(0, device.Length, 0, CoreText.U("Partition.Unpartitioned"))], [], null);
 
         // GPT başlığı 1. LBA'dadır; sektör boyutu 512 veya 4096 olabilir.
         bool? protectiveMbr = null;
@@ -61,46 +69,111 @@ public static class PartitionLocator
             // Birincil imza kayıpsa, MBR'ye çevrilmiş disklerde kalmış eski bir GPT yedeğini kullanma.
             if (!hasPrimary && !(protectiveMbr ??= HasProtectiveMbr(device, ref readError))) continue;
 
-            var partitions = ParseGpt(device, hasPrimary ? primary : null, sector, ref readError, out string? candidateProblem, out bool hfs);
-            if (partitions is not null) return new(partitions, partitions.Count == 0 && hfs);
+            var partitions = ParseGpt(device, hasPrimary ? primary : null, sector, ref readError, out string? candidateProblem, out var hfs);
+            if (partitions is not null) return new(partitions, hfs, "gpt");
             problem ??= candidateProblem;
         }
         if (readError is not null) ExceptionDispatchInfo.Throw(readError);
         if (problem is not null) throw ApfsException.Corrupt(problem);
-        return new([], protectiveMbr != true && device.Length >= ApfsConstants.MinBlockSize && IsHfsWithoutGpt(device));
+        if (protectiveMbr == true || device.Length < ApfsConstants.MinBlockSize) return new([], [], null);
+        return FindHfsWithoutGpt(device);
     }
 
     /// <summary>
-    /// GPT'siz disk HFS+ mı: geçerli MBR'de bölüm girdisi varsa yalnız 0xAF türlü bir bölümün başındaki imza; MBR boşsa (imza yok ya da
-    /// bütün girdiler boş) diskin başındaki imza (bölümsüz HFS+ birimi). Okunamayan her şey sessizce "HFS+ değil".
+    /// GPT'siz diskin HFS+ bölümleri: Apple Partition Map ("ER"); değilse geçerli MBR'de bölüm girdisi varsa yalnız 0xAF türlü bölümler;
+    /// MBR boşsa (imza yok ya da bütün girdiler boş) diskin tamamı (bölümsüz birim). Hepsinde imza şart; okunamayan her şey sessizce
+    /// "HFS+ değil".
     /// </summary>
-    private static bool IsHfsWithoutGpt(IBlockDevice device)
+    private static DiskSurvey FindHfsWithoutGpt(IBlockDevice device)
     {
         Exception? ignored = null;
+        var result = new List<HfsPartition>();
         var head = new byte[512];
-        if (!TryRead(device, 0, head, ref ignored)) return false;
+        if (!TryRead(device, 0, head, ref ignored)) return new([], [], null);
+        if (head[0] == (byte)'E' && head[1] == (byte)'R')
+        {
+            foreach (int block in new[] { (head[2] << 8) | head[3], 512 }.Distinct())
+                if (block is 512 or 1024 or 2048 or 4096 && ParseAppleMap(device, block, result)) return new([], result, result.Count > 0 ? "apm" : null);
+        }
         bool mbr = Bin.U16(head, 510) == 0xAA55;
         bool anyEntry = false;
-        for (int o = 446; mbr && o < 510; o += 16)
+        for (int o = 446, index = 1; mbr && o < 510; o += 16, index++)
         {
             byte type = head[o + 4];
             if (type == 0) continue;
             anyEntry = true;
             if (type != MbrHfsType) continue;
             long start = Bin.U32(head, o + 8), count = Bin.U32(head, o + 12);
-            long offset = start * device.SectorSize;
-            if (start == 0 || count == 0 || offset + HfsHeaderOffset + 4 > device.Length) continue;
-            var sig = new byte[4];
-            if (TryRead(device, offset + HfsHeaderOffset, sig, ref ignored) && IsHfsSignature(sig)) return true;
+            if (start != 0) AddIfHfs(device, start * device.SectorSize, count * device.SectorSize, index, "", result);
         }
-        if (anyEntry) return false;
-        var bare = new byte[4];
-        return TryRead(device, HfsHeaderOffset, bare, ref ignored) && IsHfsSignature(bare);
+        if (anyEntry) return new([], result, result.Count > 0 ? "mbr" : null);
+        if (HasHfsHeader(device, 0, device.Length)) result.Add(new HfsPartition(0, device.Length, 0, CoreText.U("Partition.Unpartitioned")));
+        return new([], result, null);
     }
 
-    /// <summary>HFS+ birim başlığının imzası ve sürümü: "H+" 4 ya da "HX" 5 (büyük sonlu).</summary>
-    private static bool IsHfsSignature(ReadOnlySpan<byte> s) =>
-        s.Length >= 4 && s[0] == (byte)'H' && s[2] == 0 && (s[1] == (byte)'+' && s[3] == 4 || s[1] == (byte)'X' && s[3] == 5);
+    /// <summary>
+    /// Apple Partition Map (PowerPC dönemi diskler): 1. bloktan başlayan 512 baytlık "PM" girdileri, alanlar büyük sonlu. İlk girdi "PM"
+    /// değilse false (başka blok boyu denensin).
+    /// </summary>
+    private static bool ParseAppleMap(IBlockDevice device, int block, List<HfsPartition> result)
+    {
+        Exception? ignored = null;
+        long entries = 1;
+        for (int i = 1; i <= entries && i <= MaxAppleMapEntries; i++)
+        {
+            var e = new byte[512];
+            if (!TryReadInside(device, (long)i * block, e, ref ignored) || e[0] != (byte)'P' || e[1] != (byte)'M') return i > 1;
+            entries = Be.U32(e, 4);
+            string type = Ascii(e.AsSpan(48, 32));
+            if (type is not ("Apple_HFS" or "Apple_HFSX")) continue;
+            AddIfHfs(device, (long)Be.U32(e, 8) * block, (long)Be.U32(e, 12) * block, i, Ascii(e.AsSpan(16, 32)), result);
+        }
+        return true;
+
+        static string Ascii(ReadOnlySpan<byte> s)
+        {
+            int nul = s.IndexOf((byte)0);
+            return System.Text.Encoding.Latin1.GetString(nul >= 0 ? s[..nul] : s);
+        }
+    }
+
+    /// <summary>Aynı yeri gösteren ikinci girdi atlanır (bozuk tablo): kopya girdiler bütün sürücü harflerini tüketmesin.</summary>
+    private static bool Overlaps(List<HfsPartition> taken, long offset, long length) =>
+        taken.Exists(t => offset < t.Offset + t.Length && t.Offset < offset + length);
+
+    /// <summary>GPT'siz diskteki HFS+ türlü girdi: aralığı diskin içinde başlıyor ve başında imza varsa listeye (diski taşan boy kırpılır).</summary>
+    private static void AddIfHfs(IBlockDevice device, long offset, long length, int index, string name, List<HfsPartition> result)
+    {
+        if (result.Count >= MaxHfsPartitions || length <= 0 || offset >= device.Length) return;
+        length = Math.Min(length, device.Length - offset);
+        if (Overlaps(result, offset, length)) return;
+        if (!HasHfsHeader(device, offset, length)) return;
+        result.Add(new HfsPartition(offset, length, index, name.Length == 0 ? CoreText.U("Partition.Numbered", index) : name));
+    }
+
+    /// <summary>Verilen yerde HFS+ birimi var mı: birim başlığının imzası ya da HFS+ taşıyan HFS sarmalayıcısı. Okunamazsa false.</summary>
+    private static bool HasHfsHeader(IBlockDevice device, long offset, long length)
+    {
+        Exception? ignored = null;
+        var header = new byte[Hfs.HfsVolumeHeader.Size];
+        if (length < Hfs.HfsVolumeHeader.Offset + header.Length
+            || !TryReadInside(device, offset + Hfs.HfsVolumeHeader.Offset, header, ref ignored)) return false;
+        return Hfs.HfsVolumeHeader.IsSignature(header) || Hfs.HfsVolumeHeader.IsWrapper(header);
+    }
+
+    private static bool TryReadInside(IBlockDevice device, long offset, Span<byte> buffer, ref Exception? readError) =>
+        offset >= 0 && offset <= device.Length - buffer.Length && TryRead(device, offset, buffer, ref readError);
+
+    /// <summary>
+    /// HFS+ bölümünün kimliği (1.9.7): konumu, boyu ve ilk 4 KiB'ının (birim başlığı içinde) SHA-256'sı. <see cref="Fingerprint"/>'e BİLEREK
+    /// girmez: HFS+ bölümündeki bir sorun APFS yazma oturumunu düşürmesin. Okuma hatasını YUKARI verir ("içerik değişti" sanılmasın).
+    /// </summary>
+    public static string HfsFingerprint(IBlockDevice device, HfsPartition p)
+    {
+        var head = new byte[Math.Min(4096, p.Length)];
+        device.Read(p.Offset, head);
+        return $"{p.Offset}+{p.Length}:{Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(head))}";
+    }
 
     /// <summary>
     /// Diskteki APFS kapsayıcılarının kimliği: bölüm konumu/boyu + bölüm başındaki ilk 4 KiB'ın (blok 0) SHA-256'sı.
@@ -167,16 +240,16 @@ public static class PartitionLocator
     /// <see cref="ParseEntries"/> atlar.
     /// </summary>
     private static List<ApfsPartition>? ParseGpt(IBlockDevice device, byte[]? primary, int sector,
-        ref Exception? readError, out string? problem, out bool hfsPlus)
+        ref Exception? readError, out string? problem, out List<HfsPartition> hfs)
     {
         long sectors = device.Length / sector;
         problem = null;
-        hfsPlus = false;
+        hfs = [];
         byte[] table;
         if (primary is not null)
         {
             if (TryReadTable(device, primary, sector, 1, ref readError, out table, out string primaryProblem))
-                return ParseEntries(device, primary, table, sector, out hfsPlus);
+                return ParseEntries(device, primary, table, sector, out hfs);
             problem = primaryProblem;
         }
 
@@ -188,7 +261,7 @@ public static class PartitionLocator
             var backup = new byte[sector];
             if (!TryRead(device, lba * sector, backup, ref readError) || !HasGptSignature(backup)) continue;
             if (TryReadTable(device, backup, sector, lba, ref readError, out table, out _))
-                return ParseEntries(device, backup, table, sector, out hfsPlus);
+                return ParseEntries(device, backup, table, sector, out hfs);
             problem ??= CoreText.T("Partition.GptHeaderInvalid");
         }
         return null;
@@ -238,10 +311,10 @@ public static class PartitionLocator
         return true;
     }
 
-    /// <param name="hfsPlus">Tabloda Apple HFS+ türlü (aralığı ters olmayan) bir girdi var.</param>
-    private static List<ApfsPartition> ParseEntries(IBlockDevice device, byte[] header, byte[] table, int sector, out bool hfsPlus)
+    /// <param name="hfs">Tablodaki Apple HFS+ türlü, aralığı geçerli girdiler (imzaya bakılmadan; bkz. <see cref="Survey"/>).</param>
+    private static List<ApfsPartition> ParseEntries(IBlockDevice device, byte[] header, byte[] table, int sector, out List<HfsPartition> hfs)
     {
-        hfsPlus = false;
+        hfs = [];
         uint count = Bin.U32(header, 80);
         uint entrySize = Bin.U32(header, 84);
         ulong firstUsable = Bin.U64(header, 40), lastUsable = Bin.U64(header, 48);
@@ -258,7 +331,12 @@ public static class PartitionLocator
             ulong f = Bin.U64(entry, 32), l = Bin.U64(entry, 40);
             if (f > l) continue;
             others.Add((f, l));
-            if (type == HfsPlusPartitionType) hfsPlus = true;
+            if (type != HfsPlusPartitionType || hfs.Count >= MaxHfsPartitions) continue;
+            // APFS girdileriyle aynı sınır: kullanılabilir aralığın ya da diskin dışındaki girdi atlanır
+            if (f < firstUsable || l > lastUsable || l >= sectors) continue;
+            long hfsOffset = (long)f * sector, hfsLength = (long)(l - f + 1) * sector;
+            if (Overlaps(hfs, hfsOffset, hfsLength)) continue;
+            hfs.Add(new HfsPartition(hfsOffset, hfsLength, i + 1, PartitionName(entry, i + 1)));
         }
         // En çok 1024 APFS bölümü (önceki tablo sınırının izin verdiği kadar): çok girdili tablo örtüşme denetimini (n²)
         // ve hizmetin bölüm başına işini büyütmesin; gerçek disklerde birkaç APFS bölümü olur
@@ -278,10 +356,15 @@ public static class PartitionLocator
             taken.Add((first, last));
             long offset = (long)first * sector;
             long length = (long)(last - first + 1) * sector;
-            string name = System.Text.Encoding.Unicode.GetString(entry.Slice(56, 72)).TrimEnd('\0');
             bool overlaps = others.Exists(o => first <= o.Last && o.First <= last);
-            result.Add(new ApfsPartition(offset, length, i + 1, string.IsNullOrEmpty(name) ? CoreText.U("Partition.Numbered", i + 1) : name, overlaps));
+            result.Add(new ApfsPartition(offset, length, i + 1, PartitionName(entry, i + 1), overlaps));
         }
         return result;
+    }
+
+    private static string PartitionName(ReadOnlySpan<byte> entry, int number)
+    {
+        string name = System.Text.Encoding.Unicode.GetString(entry.Slice(56, 72)).TrimEnd('\0');
+        return name.Length == 0 ? CoreText.U("Partition.Numbered", number) : name;
     }
 }

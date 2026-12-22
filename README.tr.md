@@ -7,8 +7,8 @@
 
 [English](README.md) | **Türkçe**
 
-Hashido, Mac'te biçimlendirilmiş **APFS** diskleri Windows 10 ve 11'de normal bir sürücü gibi açmanızı sağlayan açık kaynaklı,
-hafif bir araç. Diski takarsınız, birkaç saniye içinde Dosya Gezgini'nde sürücü harfi olarak belirir; dosyaları açar, kopyalarsınız.
+Hashido, Mac'te biçimlendirilmiş **APFS** ve **HFS+** diskleri Windows 10 ve 11'de normal bir sürücü gibi açmanızı sağlayan açık
+kaynaklı, hafif bir araç. Diski takarsınız, birkaç saniye içinde Dosya Gezgini'nde sürücü harfi olarak belirir; dosyaları açar, kopyalarsınız.
 
 > [!NOTE]
 > **Önce salt okunur.** Diskler her zaman salt okunur bağlanır; program kendiliğinden diske hiçbir şey yazmaz. Yazma deneyseldir
@@ -17,20 +17,21 @@ hafif bir araç. Diski takarsınız, birkaç saniye içinde Dosya Gezgini'nde s�
 <p align="center"><img src="docs/images/tr/main.png" width="206" alt="Üç Mac diskiyle Hashido ana penceresi: Fotoğraflar (salt okunur), Arşiv (şifreli, kilitli) ve Projeler (yazılabilir)"> <img src="docs/images/tr/write.png" width="293" alt="Bu diske yazmaya izin verilsin mi? onayı ve deneysel özellik uyarıları"> <img src="docs/images/tr/password.png" width="318" alt="Şifreli Arşiv birimi için ipuçlu parola penceresi"></p>
 
 ## Özellikler
-- **Takınca kendiliğinden bağlanma:** arka planda çalışan hizmet APFS disklerini bulur; her kullanıcı birimi ayrı sürücü harfi alır,
+- **Takınca kendiliğinden bağlanma:** arka planda çalışan hizmet Mac disklerini bulur; her kullanıcı birimi ayrı sürücü harfi alır,
   macOS'un iç birimleri (Önyükleme, Kurtarma…) gizlenir.
+- **Eski Mac diskleri de:** Mac'in önceki biçimi HFS+ (Mac OS Genişletilmiş) ile biçimlendirilmiş diskler salt okunur açılır.
 - **Şifreli birimler (deneysel):** **Kilidi aç** parolayı ipucuyla sorar; parola yalnız **Bu bilgisayarda hatırla** seçilirse
   kaydedilir (Windows Kimlik Bilgileri Yöneticisi; Windows Hello kuruluysa onun onayıyla).
 - **Mac dosyaları olduğu gibi:** macOS'un sıkıştırdığı dosyalar (zlib, LZVN, LZFSE), Türkçe ve Unicode adlar, Windows'ta yasak
   karakterler, 4 GB üstü dosyalar, bir diskte birden çok birim.
-- **Yazma (deneysel):** disk baştan sona denetlendikten sonra Gezgin'de dosya kopyalayabilir, oluşturabilir, adlandırabilir,
+- **APFS'e yazma (deneysel):** disk baştan sona denetlendikten sonra Gezgin'de dosya kopyalayabilir, oluşturabilir, adlandırabilir,
   silebilir ve düzenleyebilirsiniz; silinenler Geri Dönüşüm Kutusu'na gider.
 - **Bozuk diskler:** program çökmez; ne olduğunu anlaşılır bir dille söyler, sağlam birimler açılmaya devam eder.
 - **Sessiz güncellemeler:** yeni sürümler arka planda kurulur; yalnız geliştiricinin imzasını taşıyorsa ve hiçbir zaman bir disk
   yazmaya açıkken ya da Mac diskindeki bir dosya kullanılırken değil.
 - **Windows'a yakışır:** Windows 11'in kendi görünümü, açık ve koyu, 10 dilde.
 
-Henüz desteklemedikleri (HFS+, Time Machine, DMG dosyaları ve dahası):
+Henüz desteklemedikleri (HFS+'a yazma, Time Machine anlık görüntüleri, DMG dosyaları ve dahası):
 [Desteklenmeyenler](https://github.com/ErsinZorba/Hashido/blob/main/docs/GUIDE.tr.md#desteklenmeyenler).
 
 ## İndirme ve kurulum
@@ -47,7 +48,7 @@ bilgisayarınızı korudu") gösterir. İndirdiğiniz dosyayı her sürümle yay
    yanındaki kırmızı mühür).
 3. Diski çekmeden önce **Güvenle çıkar**'a tıklayın.
 
-Bir diske yazmak için **Yazmaya izin ver** düğmesine tıklayın: program önce diski baştan sona denetler, sonra yazılabilir bağlar;
+APFS bir diske yazmak için **Yazmaya izin ver** düğmesine tıklayın: program önce diski baştan sona denetler, sonra yazılabilir bağlar;
 **Salt okunura dön** değişiklikleri kaydeder. Önce önemli dosyalarınızı yedekleyin.
 
 ## Belgeler

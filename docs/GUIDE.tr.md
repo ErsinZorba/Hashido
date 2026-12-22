@@ -6,7 +6,7 @@
 
 [English](GUIDE.md) | **Türkçe**
 
-Mac'te biçimlendirilmiş **APFS** diskleri Windows 10 ve 11'de normal bir sürücü gibi açmanızı sağlayan açık kaynaklı, hafif bir araç.
+Mac'te biçimlendirilmiş **APFS** ve **HFS+** diskleri Windows 10 ve 11'de normal bir sürücü gibi açmanızı sağlayan açık kaynaklı, hafif bir araç.
 Diski takarsınız, birkaç saniye içinde Dosya Gezgini'nde sürücü harfi olarak belirir; dosyaları açar, kopyalarsınız.
 
 > **Önce salt okunur.** Diskler her zaman salt okunur bağlanır; program kendiliğinden diske hiçbir şey yazmaz. Bir diske yazmak
@@ -18,9 +18,10 @@ Diski takarsınız, birkaç saniye içinde Dosya Gezgini'nde sürücü harfi ola
 ## Neler destekleniyor
 | | |
 |---|---|
-| Takınca kendiliğinden bağlanma | Arka planda çalışan hizmet APFS disklerini bulur ve bağlar |
+| Takınca kendiliğinden bağlanma | Arka planda çalışan hizmet APFS ve HFS+ disklerini bulur ve bağlar |
 | Sade arayüz | Ana pencere ve tepside küçük bir panel: diskler, "Aç", "Kilidi aç", "Güvenle çıkar" |
 | Birden çok birim | Her kullanıcı birimi ayrı sürücü harfi alır; macOS'un iç birimleri (Önyükleme, Kurtarma…) gizlenir |
+| HFS+ diskler (salt okunur) | Mac'in önceki biçimi Mac OS Genişletilmiş: günlüklü ya da günlüksüz, harf duyarlı ya da duyarsız (1.9.7) |
 | Şifreli birimler (deneysel) | Tepsi simgesi parolayı sorar (ipucuyla); parola yalnız "Bu bilgisayarda hatırla" seçilirse kaydedilir |
 | Sıkıştırılmış dosyalar | zlib, LZVN, LZFSE (macOS'un şeffaf sıkıştırması) |
 | Türkçe ve Unicode adlar | ç, ğ, ı, İ, ö, ş, ü; Mac'in NFD biçimi; Windows'ta yasak karakterler (`: ? *` …) |
@@ -29,7 +30,7 @@ Diski takarsınız, birkaç saniye içinde Dosya Gezgini'nde sürücü harfi ola
 | 10 arayüz dili | Türkçe, English, Deutsch, Français, Español, Português (Brasil), Italiano, 日本語, 简体中文, 한국어 |
 
 ## Kurulum
-`Hashido-Setup-1.9.6.exe` dosyasını çalıştırın ve sihirbazı izleyin (İleri › Kur › Son). Windows 10/11 (64 bit) yeter;
+`Hashido-Setup-1.9.7.exe` dosyasını çalıştırın ve sihirbazı izleyin (İleri › Kur › Son). Windows 10/11 (64 bit) yeter;
 başka bir şey kurmanız gerekmez: .NET programla birlikte gelir, [WinFsp](https://winfsp.dev) sürücüsü yoksa sihirbaz onu da kurar.
 Kurulumdan sonra Başlat menüsünde **Hashido** bulunur ve tepsi simgesi her oturumda kendiliğinden açılır.
 
@@ -51,8 +52,8 @@ kaldıran hesap için silinir; indirilmiş güncellemeler (`C:\ProgramData\Hashi
   çıkar** ile listelenir; altında her birim için bir satır: sürücü harfi, boş alanı gösteren ince çubuk ("465 GB içinde 153 GB boş";
   %10'dan az boşsa kırmızı) ve tek düğme: **Aç** (Gezgin'de açar), şifreliyse **Kilidi aç**, açılamadıysa **Ayrıntı**. "Yeniden tara"
   ve "Ayarlar" üstteki simge düğmeleridir. Pencereyi kapatmak programı kapatmaz; diskler bağlı kalır ve program tepside çalışmaya
-  devam eder. HFS+ (Mac OS Genişletilmiş) biçimli bir Mac diski, APFS olmadığını söyleyen bir satırla listelenir; açılmaz. Arka
-  plandaki hizmet çalışmıyorsa pencere bunu söyler ve hizmet devre dışı değilse **Hizmeti başlat** düğmesini gösterir (Windows
+  devam eder. HFS+ (Mac OS Genişletilmiş) biçimli bir Mac diski de aynı şekilde açılır (1.9.7); satırında "Salt okunur · HFS+"
+  yazar ve **Yazmaya izin ver** düğmesi yoktur. Arka plandaki hizmet çalışmıyorsa pencere bunu söyler ve hizmet devre dışı değilse **Hizmeti başlat** düğmesini gösterir (Windows
   izin ister).
 - **Tepsi paneli**: saatin yanındaki Hashido simgesine (kırmızı mühür) sol tıklayın; aynı işlemler küçük bir panelde. Sağ tık
   menüsünde "Ana pencereyi aç", disk başına "güvenle çıkar", "Yeniden tara", "Günlüğü aç" ve "Çıkış" bulunur.
@@ -114,7 +115,7 @@ diski yeniden salt okunur bağlar.
 - Yazma yarıda kesilirse (kablo çekilmesi, elektrik kesintisi) disk bir önceki kaydedilmiş hâliyle açılır; Mac diskiniz bozulmaz.
   Son birkaç saniyenin değişiklikleri kaybolabilir. (Bazı USB kutuları "diske boşalt" komutuna uymaz; o durumda kaybolan süre
   biraz uzayabilir, disk yine bir önceki sağlam hâliyle açılır.)
-- Hangi diskler yazmaya açılır: APFS bölümleri, **şifresiz** ya da Mac'te **parolayla şifrelenmiş** (Disk İzlencesi'nde
+- Hangi diskler yazmaya açılır (HFS+ diskler şimdilik yalnız okunabilir): APFS bölümleri, **şifresiz** ya da Mac'te **parolayla şifrelenmiş** (Disk İzlencesi'nde
   "APFS (Şifreli)"; 1.2.0). Şifreli birimde önce **Kilidi aç**, sonra **Yazmaya izin ver**: dosyalar diske yine şifreli yazılır.
   Parola yazmaya açarken yeniden sorulmaz, "Salt okunura dön"de de sorulmaz (anahtar yalnızca bellekte tutulur; disk çıkarılınca
   ya da hizmet durunca silinir, hiçbir yere kaydedilmez; hizmet bir güncellemeyi kurarken anahtar yeni sürüme bellekte devredilir,
@@ -153,19 +154,23 @@ Gezgin'de sürücünün sağ tık menüsünde "Çıkar" görünmez (WinFsp sür�
 bir diski doğrudan çekmek diske zarar vermez; yalnızca o anda süren bir kopyalama yarıda kalır. Yazılabilir bir diski de doğrudan
 çekmek diski bozmaz (bir önceki kayıtlı hâliyle açılır), ama son değişiklikler kaybolabilir: önce Güvenle çıkar.
 
-Disk takılıyken başka bir programla (Rufus, Disk Yönetimi…) biçimlendirilirse APFS sürücüsü en geç 15 saniye içinde kaldırılır.
+Disk takılıyken başka bir programla (Rufus, Disk Yönetimi…) biçimlendirilirse sürücüsü en geç 15 saniye içinde kaldırılır.
 Disk yazmaya açıksa kaydedilmemiş son değişiklikler, yeni içeriği bozmamak için diske yazılmaz.
 
 ## Nasıl çalışır
 - **WinFsp** üzerinde çalışan kullanıcı modu bir dosya sistemi. Çekirdek sürücüsü yazılmadı; bir hata olsa bile sistem çökmez.
-- APFS okuyucusu, Apple'ın *Apple File System Reference* belgesi temel alınarak C# ile sıfırdan yazıldı.
+- APFS okuyucusu, Apple'ın *Apple File System Reference* belgesi temel alınarak C# ile sıfırdan yazıldı; HFS+ okuyucusu da aynı
+  şekilde, Apple'ın TN1150 teknik notu (*HFS Plus Volume Format*) temel alınarak.
 - Salt okunur bağlamada disk işletim sistemi seviyesinde **yalnızca okuma izniyle** açılır; ayrıca birim Windows'a salt okunur
   olarak bildirilir ve değiştiren her işlem reddedilir. Diske yazabilen kod yalnızca yazma kapısının (tam denetim) verdiği izinle
   çalışabilir.
 - Yazma, APFS'in kendi güvenlik düzenine uyar: hiçbir kayıtlı yapı yerinde değiştirilmez; değişiklikler yeni bloklara yazılır ve en
   sonda tek bir "kontrol noktası" işareti ilerletilir (iki ayrı "diske boşalt" adımıyla). Yazma yarıda kesilirse disk bir önceki
   kontrol noktasıyla açılır.
-- Diskteki her yapı sağlama toplamıyla doğrulanır. Bozuk bir yapı bulunduğunda program çökmez; ne olduğunu anlaşılır bir dille söyler.
+- Diskteki her APFS yapısı sağlama toplamıyla doğrulanır (HFS+ yapılarında sağlama toplamı yoktur; tutarlılıkları denetlenir).
+  Bozuk bir yapı bulunduğunda program çökmez; ne olduğunu anlaşılır bir dille söyler.
+- HFS+ bir disk Mac'ten çıkarılmadan çekildiyse son değişiklikleri diskin günlüğünde bekliyor olabilir. Hashido bunları okurken
+  yalnız bellekte uygular; diske hiçbir şey yazılmaz.
 - Bileşenler: `apfs-service` (LocalSystem hizmeti: diskleri bulur ve bağlar), `apfs-tray` (ana pencere, tepsi simgesi ve paneli,
   parola penceresi, bildirimler), `apfs` (komut satırı aracı).
 - WinFsp - Windows File System Proxy, Copyright (C) Bill Zissimopoulos — <https://github.com/winfsp/winfsp>. Kurulum sihirbazı
@@ -183,6 +188,7 @@ apfs dump <kaynak> [yol]               Geliştirme: iç yapı dökümü (yol ver
 apfs mount <kaynak> [X:]               Elle bağlama (Ctrl+C ile ayır); iç birimler için --all
 ```
 `<kaynak>`: disk görüntüsü dosyası veya `\\.\PhysicalDriveN` (yönetici gerekir). Şifreli birimler için `--password-prompt`.
+`check` ve `dump` yalnız APFS'te çalışır; öbür komutlar HFS+'ı da okur.
 Kurulumdan sonra araç PATH'e eklenmez; tam yoluyla çalıştırın: `& "C:\Program Files\Hashido\apfs.exe" info \\.\PhysicalDrive2`
 (1.3.0 ya da daha eski sürümden yükselttiyseniz: `C:\Program Files\APFS for Windows\apfs.exe`).
 
@@ -206,7 +212,7 @@ halleriyle gösterilir. Desteklenmeyen bir yöntemle (ör. LZBITMAP) sıkıştı
 
 ## Desteklenmeyenler
 Kilitli şifreli birime yazma; şifreli birimin parolasını değiştirme, şifreleme/şifre çözme; onarım, biçimlendirme; anlık görüntüler (snapshot) ve Time Machine yapısı;
-Fusion Drive; mühürlü macOS sistem birimi; DMG/sparsebundle dosyaları; HFS+ (böyle bir disk listelenir ama açılmaz); Apple Silicon/T2 dahili disk donanım şifrelemesi.
+Fusion Drive; mühürlü macOS sistem birimi; DMG/sparsebundle dosyaları; HFS+ disklere yazma, şifreli HFS+ birimleri, 1998 öncesinin eski HFS biçimi; Apple Silicon/T2 dahili disk donanım şifrelemesi.
 
 ## Kod imzalama
 Sürümler henüz kod imzalı değil; bu yüzden kurulumu çalıştırdığınızda Windows bir SmartScreen uyarısı ("Windows kişisel bilgisayarınızı korudu") gösterir.
@@ -222,8 +228,8 @@ powershell -File tools\build-installer.ps1   # kurulum sihirbazı: publish\Hashi
 (`publish\APFS for Windows\`) `tools\build-release.ps1`. Programlar `src` altında (`Apfs.Core` okuyucu, `Apfs.Mount` WinFsp
 sürücüsü, `Apfs.Windows`, `Apfs.Service`, `Apfs.Tray`, `Apfs.Cli`); arayüz metinleri `src/Apfs.Core/Resources` ve
 `src/Apfs.Windows/Resources` içinde (`User.<dil>.resx`; teknik metinler `Tech.resx` yalnız İngilizce ve Türkçe).
-Okuma ve yazma bağımsız hakemlerle sınanır (7-Zip, Linux'un APFS araçları apfsprogs ve linux-apfs-rw, macOS'un kendi İlk Yardım'ı);
-testler ve geliştirme araçları bu depoda yer almaz.
+Okuma ve yazma bağımsız hakemlerle sınanır (7-Zip, Linux'un APFS araçları apfsprogs ve linux-apfs-rw, macOS'un kendi İlk Yardım'ı),
+HFS+ okuma da macOS'un ve Linux'un yazdığı disklerle; testler ve geliştirme araçları bu depoda yer almaz.
 
 ## Ad
 Hashido (橋戸) Japoncada "köprü kapısı" demektir; gerçek bir soyadı ve yer adıdır: Mac diskinizle Windows arasında bir kapı.

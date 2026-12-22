@@ -11,8 +11,9 @@ namespace Apfs.Windows.Reporting;
 
 /// <summary>Diskin aygıt düzeyi bilgileri (hizmet takarken bir kez toplar). Kişiyi ya da diski tanımlamaz.</summary>
 /// <param name="Bus">Bağlantı türü simgesi (<see cref="ReportEvents.BusToken"/>).</param>
-/// <param name="Scheme">"gpt" ya da "none" (bölüm tablosu yok, doğrudan kapsayıcı).</param>
-public sealed record DiskFacts(string Bus, int SectorSize, string Scheme, int ApfsPartitions);
+/// <param name="Scheme">"gpt" ya da "none" (bölüm tablosu yok, doğrudan kapsayıcı ya da birim); null: şemada adı olmayan tablo (HFS+ diskin MBR'si ya da
+/// Apple Partition Map'i, 1.9.7), alan yazılmaz.</param>
+public sealed record DiskFacts(string Bus, int SectorSize, string? Scheme, int ApfsPartitions);
 
 /// <summary>Yazma oturumunun sayaçları (yazılabilir sürücüden; ham sayılar, rapora aralık olarak geçer).</summary>
 public sealed record WriteCounters(long Commits, long Bytes, long Operations);
@@ -176,7 +177,7 @@ public static partial class ReportEvents
         {
             d["bus"] = disk.Bus;
             d["sector"] = disk.SectorSize;
-            d["scheme"] = disk.Scheme;
+            if (disk.Scheme is not null) d["scheme"] = disk.Scheme;
             d["apfsParts"] = Math.Min(disk.ApfsPartitions, 64);
         }
         if (container is not null)

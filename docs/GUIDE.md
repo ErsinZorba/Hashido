@@ -6,7 +6,7 @@
 
 **English** | [Türkçe](GUIDE.tr.md)
 
-A lightweight, open-source tool that lets you open Mac-formatted **APFS** disks on Windows 10 and 11 like any other drive.
+A lightweight, open-source tool that lets you open Mac-formatted **APFS** and **HFS+** disks on Windows 10 and 11 like any other drive.
 Plug the disk in and within a few seconds it shows up in File Explorer with a drive letter; open and copy your files.
 
 > **Read-only first.** Disks are always mounted read-only; the program never writes to a disk on its own. If you want to write to
@@ -18,9 +18,10 @@ Plug the disk in and within a few seconds it shows up in File Explorer with a dr
 ## What is supported
 | | |
 |---|---|
-| Automatic mounting | A background service finds APFS disks and mounts them |
+| Automatic mounting | A background service finds APFS and HFS+ disks and mounts them |
 | Simple interface | A main window and a small panel in the notification area: disks, "Open", "Unlock", "Safely eject" |
 | Multiple volumes | Each user volume gets its own drive letter; macOS internal volumes (Preboot, Recovery…) are hidden |
+| HFS+ disks (read-only) | Disks in the Mac's earlier format, Mac OS Extended: journaled or not, case-sensitive or not (1.9.7) |
 | Encrypted volumes (experimental) | The tray icon asks for the password (with its hint); it is saved only if you choose "Remember on this computer" |
 | Compressed files | zlib, LZVN, LZFSE (macOS transparent compression) |
 | Unicode names | Accented and non-Latin names; the Mac's NFD form; characters forbidden on Windows (`: ? *` …) |
@@ -29,7 +30,7 @@ Plug the disk in and within a few seconds it shows up in File Explorer with a dr
 | 10 interface languages | English, Türkçe, Deutsch, Français, Español, Português (Brasil), Italiano, 日本語, 简体中文, 한국어 |
 
 ## Installation
-Run `Hashido-Setup-1.9.6.exe` and follow the wizard (Next › Install › Finish). Windows 10/11 (64-bit) is all you need;
+Run `Hashido-Setup-1.9.7.exe` and follow the wizard (Next › Install › Finish). Windows 10/11 (64-bit) is all you need;
 nothing else has to be installed: .NET comes with the program, and if the [WinFsp](https://winfsp.dev) driver is missing the wizard
 installs it too. After installation, **Hashido** is in the Start menu and the tray icon starts automatically at every sign-in.
 
@@ -52,8 +53,8 @@ deleted for the account that uninstalls; downloaded updates (`C:\ProgramData\Has
   465 GB"; red when less than 10% is free) and one button: **Open** (opens it in File Explorer), **Unlock** if it is encrypted,
   **Details** if it could not be opened. "Scan again" and "Settings" are the icon buttons at the top. Closing the window does not
   close the program; the disks stay mounted and the program keeps running in the notification area. A Mac disk formatted as
-  HFS+ (Mac OS Extended) is listed with a line saying it is not APFS; it is not opened. If the background service is not
-  running, the window says so and, unless the service is disabled, offers **Start the service** (Windows asks for permission).
+  HFS+ (Mac OS Extended) opens the same way (1.9.7); its row says "Read-only · HFS+" and there is no **Allow writing** button for
+  it. If the background service is not running, the window says so and, unless the service is disabled, offers **Start the service** (Windows asks for permission).
 - **Tray panel**: left-click the Hashido icon (the red seal) next to the clock; the same actions in a small panel. The right-click
   menu has "Open main window", "safely eject" for each disk, "Scan again", "Open log" and "Exit".
 - **Appearance:** two designs, Windows 11 (Windows' own look and accent color; the default) and Hashido (paper and ink), each light
@@ -115,7 +116,7 @@ read-only again.
 - If writing is interrupted (cable pulled, power cut), the disk opens in its previously saved state; your Mac disk is not damaged.
   The changes of the last few seconds may be lost. (Some USB enclosures ignore the "flush to disk" command; then the lost period
   can be a little longer, and the disk still opens in its previous intact state.)
-- Which disks can be opened for writing: APFS partitions, **unencrypted** or **password-encrypted** on the Mac
+- Which disks can be opened for writing (HFS+ disks can only be read for now): APFS partitions, **unencrypted** or **password-encrypted** on the Mac
   ("APFS (Encrypted)" in Disk Utility; 1.2.0). On an encrypted volume first **Unlock**, then **Allow writing**: files are written to
   the disk encrypted. The password is not asked again when allowing writing or on "Back to read-only" (the key is kept only in
   memory; it is erased when the disk is removed or the service stops, and is never saved anywhere; when the service installs
@@ -156,20 +157,23 @@ File Explorer does not show "Eject" in the drive's right-click menu (WinFsp driv
 read-only disk directly does not harm it; only a copy in progress is cut short. Unplugging a writable disk directly does not corrupt
 it either (it opens in its previously saved state), but the latest changes may be lost: use Safely eject first.
 
-If the disk is reformatted by another program (Rufus, Disk Management…) while it is attached, the APFS drive is removed within
+If the disk is reformatted by another program (Rufus, Disk Management…) while it is attached, its drive is removed within
 15 seconds at most. If the disk was open for writing, the latest unsaved changes are not written, so as not to damage the new content.
 
 ## How it works
 - A user-mode file system running on **WinFsp**. No kernel driver was written; even if something goes wrong, the system does not crash.
-- The APFS reader was written from scratch in C#, based on Apple's *Apple File System Reference*.
+- The APFS reader was written from scratch in C#, based on Apple's *Apple File System Reference*; the HFS+ reader likewise, based on
+  Apple's Technical Note TN1150, *HFS Plus Volume Format*.
 - When mounted read-only, the disk is opened at the operating system level **with read permission only**; in addition the volume is
   reported to Windows as read-only and every modifying operation is refused. Code that can write to a disk can only run with the
   permission granted by the write gate (a full check).
 - Writing follows APFS's own safety scheme: no saved structure is changed in place; changes are written to new blocks and at the
   very end a single "checkpoint" marker is advanced (with two separate "flush to disk" steps). If writing is interrupted, the disk
   opens with the previous checkpoint.
-- Every structure on the disk is verified with its checksum. When a damaged structure is found, the program does not crash; it tells
-  you what happened in plain words.
+- Every APFS structure on the disk is verified with its checksum (HFS+ structures carry no checksums; they are checked for
+  consistency). When a damaged structure is found, the program does not crash; it tells you what happened in plain words.
+- If an HFS+ disk was unplugged from the Mac without ejecting, its last changes may still be waiting in the disk's journal. Hashido
+  applies them in memory only, while reading; nothing is written to the disk.
 - Components: `apfs-service` (LocalSystem service: finds and mounts disks), `apfs-tray` (main window, tray icon and panel, password
   window, notifications), `apfs` (command-line tool).
 - WinFsp - Windows File System Proxy, Copyright (C) Bill Zissimopoulos — <https://github.com/winfsp/winfsp>. The setup wizard
@@ -187,6 +191,7 @@ apfs dump <source> [path]              Development: internal structure dump (wit
 apfs mount <source> [X:]               Manual mount (Ctrl+C unmounts); --all for internal volumes
 ```
 `<source>`: a disk image file or `\\.\PhysicalDriveN` (requires administrator). For encrypted volumes `--password-prompt`.
+`check` and `dump` work on APFS only; the other commands also read HFS+.
 After installation the tool is not added to PATH; run it with its full path: `& "C:\Program Files\Hashido\apfs.exe" info \\.\PhysicalDrive2`
 (after an upgrade from 1.3.0 or earlier: `C:\Program Files\APFS for Windows\apfs.exe`).
 
@@ -211,7 +216,7 @@ supported" error when opened, and the reason is written to the log.
 ## Not supported
 Writing to a locked encrypted volume; changing the password of an encrypted volume, encrypting/decrypting;
 repair, formatting; snapshots and the Time Machine structure; Fusion Drive; the sealed macOS system volume; DMG/sparsebundle files;
-HFS+ (such a disk is listed, but not opened); hardware encryption of Apple Silicon/T2 internal disks.
+writing to HFS+ disks, encrypted HFS+ volumes, the older HFS format used before 1998; hardware encryption of Apple Silicon/T2 internal disks.
 
 ## Code signing
 Releases are not code-signed yet, so Windows shows a SmartScreen warning ("Windows protected your PC") when you run the setup. An application to
@@ -228,7 +233,7 @@ only (`publish\APFS for Windows\`), `tools\build-release.ps1`. The programs are 
 WinFsp drive, `Apfs.Windows`, `Apfs.Service`, `Apfs.Tray`, `Apfs.Cli`); interface texts are in `src/Apfs.Core/Resources` and
 `src/Apfs.Windows/Resources` (`User.<language>.resx`; technical texts `Tech.resx` in English and Turkish only).
 Reading and writing are tested against independent referees (7-Zip, Linux's APFS tools apfsprogs and linux-apfs-rw, and macOS's
-own First Aid); the tests and development tools are not part of this repository.
+own First Aid), and HFS+ reading against disks written by macOS and by Linux; the tests and development tools are not part of this repository.
 
 ## The name
 Hashido (橋戸) is Japanese for "bridge gate", a real family and place name: a gate between your Mac disk and Windows.

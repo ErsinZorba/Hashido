@@ -5,15 +5,15 @@ using Fsp;
 namespace Apfs.Mount;
 
 /// <summary>
-/// Bir APFS birimini sürücü harfine bağlar ve ayırır. Bağlama başarılı olunca birim sürücünündür: ayrılınca atılır (şifreli birimin
+/// Bir APFS ya da HFS+ birimini salt okunur sürücü harfine bağlar ve ayırır. Bağlama başarılı olunca birim sürücünündür: ayrılınca atılır (şifreli birimin
 /// şifreleyicisi bellekte kalmasın; 1.9.1); bağlama düşerse birim çağıranda kalır.
 /// </summary>
 public sealed class ApfsMount : IDisposable
 {
     private readonly FileSystemHost _host;
-    private readonly ApfsVolume _volume;
+    private readonly IFileVolume _volume;
 
-    private ApfsMount(FileSystemHost host, ApfsFileSystem fs, string mountPoint, ApfsVolume volume)
+    private ApfsMount(FileSystemHost host, ApfsFileSystem fs, string mountPoint, IFileVolume volume)
     {
         _host = host;
         FileSystem = fs;
@@ -26,12 +26,9 @@ public sealed class ApfsMount : IDisposable
 
     /// <param name="mountPoint">"X:" biçiminde sürücü harfi; null ise <see cref="DriveLetterAllocator"/> seçer (T'den F'ye geriye).</param>
     /// <param name="onLog">Yalnız günlüğe gidecek bilgi (<see cref="ApfsFileSystem.Log"/>; bildirim değil).</param>
-    public static ApfsMount Mount(ApfsVolume volume, string? mountPoint, Action<string>? onError = null, Action<string>? onLog = null)
+    public static ApfsMount Mount(IFileVolume volume, string? mountPoint, Action<string>? onError = null, Action<string>? onLog = null)
     {
-        var c = volume.Container;
-        // APFS birimleri kapsayıcının alanını paylaşır: her birimde toplam = kapsayıcı boyutu, boş = kapsayıcıdaki boş alan.
-        long total = (long)c.Superblock.BlockCount * c.BlockSize;
-        var fs = new ApfsFileSystem(volume, total, c.FreeBytes);
+        var fs = new ApfsFileSystem(volume, volume.TotalBytes, volume.FreeBytes);
         if (onError is not null) fs.Error += onError;
         if (onLog is not null) fs.Log += onLog;
 

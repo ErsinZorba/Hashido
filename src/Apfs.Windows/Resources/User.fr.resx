@@ -16,7 +16,7 @@
     <value>{0} : {1}</value>
   </data>
   <data name="About.Text" xml:space="preserve">
-    <value>Ouvre dans Windows les disques APFS formatés sur Mac : lecture seule par défaut, écriture facultative (expérimentale). Open source, licence GPLv3.</value>
+    <value>Ouvre dans Windows les disques APFS et HFS+ formatés sur Mac : lecture seule par défaut, écriture facultative sur APFS (expérimentale). Open source, licence GPLv3.</value>
   </data>
   <data name="Action.AllowWriting" xml:space="preserve">
     <value>Autoriser l'écriture</value>
@@ -218,9 +218,6 @@
   <data name="List.Connecting" xml:space="preserve">
     <value>Connexion…</value>
   </data>
-  <data name="List.HfsPlus" xml:space="preserve">
-    <value>Ce disque Mac n'est pas en APFS (il est en HFS+). {0} n'ouvre que les disques APFS.</value>
-  </data>
   <data name="List.NoDiskBody" xml:space="preserve">
     <value>Branchez votre disque Mac ; il apparaîtra ici en quelques secondes. Votre disque s'ouvre d'abord en lecture seule ; si vous souhaitez y écrire, vous l'autorisez séparément avec le bouton "Autoriser l'écriture".</value>
   </data>
@@ -324,7 +321,7 @@
     <value>{0} : volume chiffré</value>
   </data>
   <data name="Release.Changed" xml:space="preserve">
-    <value>a été modifié par un autre programme (p. ex. reformaté) ; le lecteur APFS a été retiré</value>
+    <value>a été modifié par un autre programme (p. ex. reformaté) ; le lecteur a été retiré</value>
   </data>
   <data name="Release.Removed" xml:space="preserve">
     <value>a été retiré</value>
@@ -590,6 +587,9 @@ L'écriture est EXPÉRIMENTALE. Assurez-vous d'avoir une sauvegarde de vos fichi
   </data>
   <data name="Write.Enabled" xml:space="preserve">
     <value>L'écriture est maintenant autorisée sur "{0}" ({1}).</value>
+  </data>
+  <data name="Write.HfsReadOnly" xml:space="preserve">
+    <value>Les disques HFS+ ne peuvent être que lus pour l'instant.</value>
   </data>
   <data name="Write.NoSuchPartition" xml:space="preserve">
     <value>Ce disque ne contient pas cette partition APFS.</value>

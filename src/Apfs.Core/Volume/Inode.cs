@@ -57,6 +57,27 @@ public sealed class Inode
     /// </summary>
     public uint WindowsAttributes { get; internal set; }
 
+    /// <summary>HFS+ katalog kaydından (<see cref="Hfs.HfsCatalog"/>; 1.9.7). Zamanlar Unix nanosaniyesi.</summary>
+    internal static Inode FromHfs(ulong id, ulong parentId, ushort mode, uint bsdFlags, uint owner, uint group, int childrenOrLinks,
+        long createNs, long modifyNs, long changeNs, long accessNs, ulong dataSize, ulong allocated) => new()
+    {
+        Id = id,
+        ParentId = parentId,
+        PrivateId = id,
+        Mode = mode,
+        BsdFlags = bsdFlags,
+        Owner = owner,
+        Group = group,
+        ChildrenOrLinks = childrenOrLinks,
+        CreateTimeNs = createNs,
+        ModTimeNs = modifyNs,
+        ChangeTimeNs = changeNs,
+        AccessTimeNs = accessNs,
+        DataSize = dataSize,
+        AllocatedSize = allocated,
+        HasDataStream = dataSize != 0,
+    };
+
     internal static Inode Parse(ulong id, byte[] v)
     {
         if (v.Length < 92) throw ApfsException.Corrupt(CoreText.T("Volume.InodeRecordShort", id));

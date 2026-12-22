@@ -1,11 +1,25 @@
 using System.Text.RegularExpressions;
 using Apfs.Container;
+using Apfs.Hfs;
 using Apfs.IO;
 using Apfs.Partitions;
 
 namespace Apfs.Windows;
 
-/// <summary>Kullanıcının verdiği kaynağı (görüntü dosyası veya fiziksel disk) açıp APFS kapsayıcısına ulaştırır.</summary>
+/// <summary>Kaynağın seçilen bölümü (1.9.7): APFS kapsayıcısı ya da HFS+ birimi (ikisinden tam biri).</summary>
+public sealed class OpenedSource(ApfsContainer? container, HfsVolume? hfs) : IDisposable
+{
+    public ApfsContainer? Container { get; } = container;
+    public HfsVolume? Hfs { get; } = hfs;
+
+    public void Dispose()
+    {
+        Container?.Dispose();
+        Hfs?.Dispose();
+    }
+}
+
+/// <summary>Kullanıcının verdiği kaynağı (görüntü dosyası veya fiziksel disk) açıp APFS kapsayıcısına ya da HFS+ birimine ulaştırır.</summary>
 public static partial class SourceOpener
 {
     [GeneratedRegex(@"^(?:\\\\\.\\)?PhysicalDrive(\d{1,3})$", RegexOptions.IgnoreCase)]
@@ -20,6 +34,34 @@ public static partial class SourceOpener
 
     public static IBlockDevice OpenDevice(string source) =>
         ParsePhysicalDrive(source) is int n ? new RawDiskDevice(n) : new FileImageDevice(source);
+
+    /// <summary>
+    /// Kaynağın <paramref name="partitionIndex"/>. Mac bölümünü açar (1.9.7): önce APFS bölümleri, sonra HFS+ bölümleri sayılır — HFS+
+    /// bölümü APFS bölümlerinin numarasını kaydırmaz (<see cref="OpenContainer(IBlockDevice, int, bool)"/> ve yazma aynı sırayı kullanır).
+    /// </summary>
+    public static OpenedSource OpenVolumes(string source, int partitionIndex = 0)
+    {
+        var device = OpenDevice(source);
+        try
+        {
+            var survey = PartitionLocator.Survey(device);
+            int hfs = partitionIndex - survey.Apfs.Count;
+            if (partitionIndex < 0 || hfs < 0 || survey.Hfs.Count == 0)
+                return new OpenedSource(OpenContainer(device, partitionIndex, ownsDevice: true), null);
+            if (hfs >= survey.Hfs.Count)
+                throw new ApfsException(ApfsErrorCode.InvalidArgument, WinText.T("Source.PartitionIndex", partitionIndex, survey.Apfs.Count + survey.Hfs.Count));
+            return new OpenedSource(null, OpenHfs(device, survey.Hfs[hfs], ownsDevice: true));
+        }
+        catch
+        {
+            device.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>Açık aygıttaki HFS+ bölümünün birimi. <paramref name="ownsDevice"/>=false ise aygıtı birim kapatmaz.</summary>
+    public static HfsVolume OpenHfs(IBlockDevice device, HfsPartition p, bool ownsDevice) =>
+        HfsVolume.Open(p.Offset == 0 && p.Length == device.Length ? device : new OffsetDevice(device, p.Offset, p.Length, ownsInner: ownsDevice), ownsDevice);
 
     /// <summary>Kaynaktaki <paramref name="partitionIndex"/>. APFS kapsayıcısını açar (varsayılan: ilki).</summary>
     public static ApfsContainer OpenContainer(string source, int partitionIndex = 0)

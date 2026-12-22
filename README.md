@@ -7,8 +7,8 @@
 
 **English** | [Türkçe](README.tr.md)
 
-Hashido is a lightweight, open-source tool that lets you open Mac-formatted **APFS** disks on Windows 10 and 11 like any other
-drive. Plug the disk in and within a few seconds it shows up in File Explorer with a drive letter; open and copy your files.
+Hashido is a lightweight, open-source tool that lets you open Mac-formatted **APFS** and **HFS+** disks on Windows 10 and 11 like
+any other drive. Plug the disk in and within a few seconds it shows up in File Explorer with a drive letter; open and copy your files.
 
 > [!NOTE]
 > **Read-only first.** Disks are always mounted read-only; the program never writes to a disk on its own. Writing is
@@ -17,20 +17,21 @@ drive. Plug the disk in and within a few seconds it shows up in File Explorer wi
 <p align="center"><img src="docs/images/en/main.png" width="206" alt="Hashido main window with three Mac disks: Photos (read-only), Archive (encrypted, locked) and Projects (writable)"> <img src="docs/images/en/write.png" width="293" alt="Allow writing to this disk? confirmation with the experimental-feature warnings"> <img src="docs/images/en/password.png" width="304" alt="Password window for the encrypted volume Archive, with its hint"></p>
 
 ## Features
-- **Automatic mounting:** a background service finds APFS disks; each user volume gets its own drive letter, and macOS internal
+- **Automatic mounting:** a background service finds Mac disks; each user volume gets its own drive letter, and macOS internal
   volumes (Preboot, Recovery…) are hidden.
+- **Older Mac disks too:** disks in the Mac's earlier format, HFS+ (Mac OS Extended), open read-only.
 - **Encrypted volumes (experimental):** **Unlock** asks for the password with its hint; it is saved only if you choose
   **Remember on this computer** (Windows Credential Manager, with a Windows Hello check if it is set up).
 - **Mac files as they are:** macOS compressed files (zlib, LZVN, LZFSE), accented and non-Latin names, characters forbidden on
   Windows, files over 4 GB, several volumes on one disk.
-- **Writing (experimental):** after a full check of the disk you can copy, create, rename, delete and edit files in File Explorer;
+- **Writing to APFS (experimental):** after a full check of the disk you can copy, create, rename, delete and edit files in File Explorer;
   deleted files go to the Recycle Bin.
 - **Damaged disks:** the program does not crash; it tells you what happened in plain words, and intact volumes still open.
 - **Quiet updates:** new versions install in the background, only when they carry the developer's signature and never while
   a disk is open for writing or a file on a Mac disk is in use.
 - **Looks at home:** Windows 11's own look, light and dark, in 10 languages.
 
-What it does not do yet (HFS+, Time Machine, DMG files and more):
+What it does not do yet (writing to HFS+, Time Machine snapshots, DMG files and more):
 [Not supported](https://github.com/ErsinZorba/Hashido/blob/main/docs/GUIDE.md#not-supported).
 
 ## Download and install
@@ -48,7 +49,7 @@ You can check your download against the SHA-256 published with each release.
    clock).
 3. **Click Safely eject** before you unplug the disk.
 
-To write to a disk, click its **Allow writing** button: the program checks the whole disk first, then mounts it writable;
+To write to an APFS disk, click its **Allow writing** button: the program checks the whole disk first, then mounts it writable;
 **Back to read-only** saves the changes. Make a backup of your important files first.
 
 ## Documentation

@@ -5,7 +5,7 @@ using Apfs.Util;
 namespace Apfs.Volume;
 
 /// <summary>APFS birimi (apfs_superblock_t) ve dosya sistemi ağacı üzerinde salt okunur işlemler.</summary>
-public sealed class ApfsVolume : IDisposable
+public sealed class ApfsVolume : IFileVolume
 {
     private readonly ApfsContainer _container;
     private readonly ObjectMap _omap;
@@ -115,6 +115,9 @@ public sealed class ApfsVolume : IDisposable
     public long LastModTimeNs { get; }
 
     public ApfsContainer Container => _container;
+    public string FormatName => "APFS";
+    public long TotalBytes => (long)_container.Superblock.BlockCount * _container.BlockSize;
+    public long FreeBytes => _container.FreeBytes;
     public bool IsCaseInsensitive => (IncompatibleFeatures & ApfsConstants.ApfsIncompatCaseInsensitive) != 0;
     public bool IsNormalizationInsensitive => (IncompatibleFeatures & ApfsConstants.ApfsIncompatNormalizationInsensitive) != 0;
     public bool IsSealed => (IncompatibleFeatures & ApfsConstants.ApfsIncompatSealedVolume) != 0;

@@ -16,7 +16,7 @@
     <value>{0}: {1}</value>
   </data>
   <data name="About.Text" xml:space="preserve">
-    <value>Opens Mac-formatted APFS disks in Windows: read-only by default, optional writing (experimental). Open source, GPLv3 license.</value>
+    <value>Opens Mac-formatted APFS and HFS+ disks in Windows: read-only by default, optional writing on APFS (experimental). Open source, GPLv3 license.</value>
   </data>
   <data name="Action.AllowWriting" xml:space="preserve">
     <value>Allow writing</value>
@@ -218,9 +218,6 @@
   <data name="List.Connecting" xml:space="preserve">
     <value>Connecting…</value>
   </data>
-  <data name="List.HfsPlus" xml:space="preserve">
-    <value>This Mac disk is not APFS (it is HFS+). {0} opens only APFS disks.</value>
-  </data>
   <data name="List.NoDiskBody" xml:space="preserve">
     <value>Plug in your Mac disk; it appears here within a few seconds. Your disk opens read-only first; if you want to write to it, you allow that separately with its "Allow writing" button.</value>
   </data>
@@ -324,7 +321,7 @@
     <value>{0}: encrypted volume</value>
   </data>
   <data name="Release.Changed" xml:space="preserve">
-    <value>was changed by another program (e.g. reformatted); the APFS drive was removed</value>
+    <value>was changed by another program (e.g. reformatted); the drive was removed</value>
   </data>
   <data name="Release.Removed" xml:space="preserve">
     <value>was removed</value>
@@ -590,6 +587,9 @@ Writing is EXPERIMENTAL. Make sure you have a backup of your important files.
   </data>
   <data name="Write.Enabled" xml:space="preserve">
     <value>Writing is now allowed on "{0}" ({1}).</value>
+  </data>
+  <data name="Write.HfsReadOnly" xml:space="preserve">
+    <value>HFS+ disks can only be read for now.</value>
   </data>
   <data name="Write.NoSuchPartition" xml:space="preserve">
     <value>This disk has no such APFS partition.</value>

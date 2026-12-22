@@ -50,7 +50,7 @@ public static class Decmpfs
         new(ApfsErrorCode.Unsupported, CoreText.T("Decmpfs.UnsupportedType", TypeName(type)));
 
     /// <summary>Sıkıştırılmış dosyanın okuyucusunu açar.</summary>
-    public static IDataReader Open(ApfsVolume volume, Inode inode)
+    public static IDataReader Open(IFileVolume volume, Inode inode)
     {
         var attr = volume.ReadXattr(inode.Id, AttrName)
             ?? throw new ApfsException(ApfsErrorCode.Corrupt, CoreText.T("Decmpfs.NoCompressionInfo"));

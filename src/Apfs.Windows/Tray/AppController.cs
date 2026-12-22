@@ -278,7 +278,7 @@ public sealed class AppController : IDisposable
     private void RaiseIfChanged()
     {
         string sig = JsonSerializer.Serialize(new { ServiceDown, WinFspMissing, Rescanning, Disks = ServiceDown ? null : Status?.Disks,
-            Others = ServiceDown ? null : Status?.Others, Start = ServiceStart, Ejecting = _ejecting.Order(), Switching = _switching.Order(), Chaining = _chaining.Order() });
+            Start = ServiceStart, Ejecting = _ejecting.Order(), Switching = _switching.Order(), Chaining = _chaining.Order() });
         if (sig == _signature) return;
         _signature = sig;
         // Artık bağlı olmayan harflerin alanını unut (aynı harfe başka birim bağlanırsa eski değer görünmesin)

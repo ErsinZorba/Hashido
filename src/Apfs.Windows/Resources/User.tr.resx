@@ -16,7 +16,7 @@
     <value>{0}: {1}</value>
   </data>
   <data name="About.Text" xml:space="preserve">
-    <value>Mac'te biçimlendirilmiş APFS diskleri Windows'ta açar: varsayılan olarak salt okunur, isteğe bağlı yazma (deneysel). Açık kaynak, GPLv3 lisansı.</value>
+    <value>Mac'te biçimlendirilmiş APFS ve HFS+ diskleri Windows'ta açar: varsayılan olarak salt okunur, APFS'te isteğe bağlı yazma (deneysel). Açık kaynak, GPLv3 lisansı.</value>
   </data>
   <data name="Action.AllowWriting" xml:space="preserve">
     <value>Yazmaya izin ver</value>
@@ -218,9 +218,6 @@
   <data name="List.Connecting" xml:space="preserve">
     <value>Bağlanıyor…</value>
   </data>
-  <data name="List.HfsPlus" xml:space="preserve">
-    <value>Bu Mac diski APFS değil (HFS+). {0} yalnız APFS diskleri açar.</value>
-  </data>
   <data name="List.NoDiskBody" xml:space="preserve">
     <value>Mac diskinizi takın; birkaç saniye içinde burada görünür. Diskiniz önce salt okunur açılır; yazmak isterseniz "Yazmaya izin ver" düğmesiyle ayrıca izin verirsiniz.</value>
   </data>
@@ -324,7 +321,7 @@
     <value>{0}: şifreli birim</value>
   </data>
   <data name="Release.Changed" xml:space="preserve">
-    <value>içeriği başka bir program tarafından değiştirildi (ör. yeniden biçimlendirildi); APFS sürücüsü kaldırıldı</value>
+    <value>içeriği başka bir program tarafından değiştirildi (ör. yeniden biçimlendirildi); sürücüsü kaldırıldı</value>
   </data>
   <data name="Release.Removed" xml:space="preserve">
     <value>çıkarıldı</value>
@@ -590,6 +587,9 @@ Yazma özelliği DENEYSELDİR. Önemli dosyalarınızın bir yedeği olsun.
   </data>
   <data name="Write.Enabled" xml:space="preserve">
     <value>"{0}" yazmaya açıldı ({1}).</value>
+  </data>
+  <data name="Write.HfsReadOnly" xml:space="preserve">
+    <value>HFS+ diskler şimdilik yalnız okunabilir.</value>
   </data>
   <data name="Write.NoSuchPartition" xml:space="preserve">
     <value>Bu diskte böyle bir APFS bölümü yok.</value>

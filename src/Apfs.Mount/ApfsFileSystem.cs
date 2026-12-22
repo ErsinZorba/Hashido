@@ -10,7 +10,7 @@ using VolumeInfo = Fsp.Interop.VolumeInfo;
 namespace Apfs.Mount;
 
 /// <summary>
-/// APFS birimini WinFsp üzerinden Windows'a salt okunur bir sürücü olarak sunar.
+/// APFS ya da HFS+ birimini (<see cref="IFileVolume"/>) WinFsp üzerinden Windows'a salt okunur bir sürücü olarak sunar.
 /// Değiştiren her işlem STATUS_MEDIA_WRITE_PROTECTED ile reddedilir; birim ayrıca çekirdek seviyesinde
 /// salt okunur (ReadOnlyVolume) olarak işaretlenir.
 /// </summary>
@@ -38,7 +38,7 @@ public sealed class ApfsFileSystem : FileSystemBase
     /// <summary>Herkese yalnızca okuma ve çalıştırma izni; sahibi Yöneticiler. Yazma izni hiç kimseye verilmez.</summary>
     private const string SecurityDescriptorSddl = "O:BAG:BAD:P(A;;0x1200A9;;;WD)";
 
-    private readonly ApfsVolume _volume;
+    private readonly IFileVolume _volume;
     private readonly long _totalBytes;
     private readonly long _freeBytes;
     private readonly byte[] _securityDescriptor;
@@ -54,7 +54,7 @@ public sealed class ApfsFileSystem : FileSystemBase
 
     private int _namesLogged; // ek alan adlar günlüğe bir kez
 
-    public ApfsFileSystem(ApfsVolume volume, long totalBytes, long freeBytes)
+    public ApfsFileSystem(IFileVolume volume, long totalBytes, long freeBytes)
     {
         _volume = volume;
         _totalBytes = totalBytes;
@@ -140,7 +140,7 @@ public sealed class ApfsFileSystem : FileSystemBase
         // değişince" seçeneği Cleanup'ı hiç göndermez.
         host.PostCleanupWhenModifiedOnly = false;
         host.PassQueryDirectoryPattern = false;
-        host.FileSystemName = "APFS";
+        host.FileSystemName = _volume.FormatName;
         host.VolumeCreationTime = (ulong)ToFileTime(_volume.LastModTimeNs);
         host.VolumeSerialNumber = BitConverter.ToUInt32(_volume.Uuid.ToByteArray(), 0);
         KernelReadOnlyFlagSet = TrySetReadOnlyVolume(host);
@@ -598,7 +598,7 @@ public sealed class ApfsFileSystem : FileSystemBase
             }
         }
 
-        public IDataReader GetReader(ApfsVolume v) =>
+        public IDataReader GetReader(IFileVolume v) =>
             _reader ??= Stream is null ? v.OpenFile(Inode) : v.OpenXattrStream(Inode.Id, Stream) ?? throw new ApfsException(ApfsErrorCode.NotFound, Stream);
 
         public IEnumerable<(string Name, FileInfo Info)> GetChildren(ApfsFileSystem fs)

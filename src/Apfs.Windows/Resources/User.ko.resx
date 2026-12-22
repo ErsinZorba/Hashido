@@ -16,7 +16,7 @@
     <value>{0}: {1}</value>
   </data>
   <data name="About.Text" xml:space="preserve">
-    <value>Mac에서 포맷한 APFS 디스크를 Windows에서 엽니다. 기본적으로 읽기 전용이며, 쓰기는 선택 사항입니다(실험적 기능). 오픈 소스, GPLv3 라이선스.</value>
+    <value>Mac에서 포맷한 APFS 및 HFS+ 디스크를 Windows에서 엽니다. 기본적으로 읽기 전용이며, APFS에서는 쓰기를 선택할 수 있습니다(실험적 기능). 오픈 소스, GPLv3 라이선스.</value>
   </data>
   <data name="Action.AllowWriting" xml:space="preserve">
     <value>쓰기 허용</value>
@@ -218,9 +218,6 @@
   <data name="List.Connecting" xml:space="preserve">
     <value>연결 중…</value>
   </data>
-  <data name="List.HfsPlus" xml:space="preserve">
-    <value>이 Mac 디스크는 APFS가 아닙니다(HFS+입니다). {0}은(는) APFS 디스크만 열 수 있습니다.</value>
-  </data>
   <data name="List.NoDiskBody" xml:space="preserve">
     <value>Mac 디스크를 연결하세요. 몇 초 안에 여기에 표시됩니다. 디스크는 처음에 읽기 전용으로 열리며, 디스크에 쓰려면 "쓰기 허용" 버튼으로 따로 허용하면 됩니다.</value>
   </data>
@@ -324,7 +321,7 @@
     <value>{0}: 암호화된 볼륨</value>
   </data>
   <data name="Release.Changed" xml:space="preserve">
-    <value>은(는) 다른 프로그램에 의해 내용이 바뀌어(예: 다시 포맷되어) APFS 드라이브가 제거되었습니다</value>
+    <value>은(는) 다른 프로그램에 의해 내용이 바뀌어(예: 다시 포맷되어) 드라이브가 제거되었습니다</value>
   </data>
   <data name="Release.Removed" xml:space="preserve">
     <value>은(는) 분리되었습니다</value>
@@ -590,6 +587,9 @@
   </data>
   <data name="Write.Enabled" xml:space="preserve">
     <value>이제 "{0}"({1})에 쓸 수 있습니다.</value>
+  </data>
+  <data name="Write.HfsReadOnly" xml:space="preserve">
+    <value>HFS+ 디스크는 현재 읽기만 가능합니다.</value>
   </data>
   <data name="Write.NoSuchPartition" xml:space="preserve">
     <value>이 디스크에는 해당 APFS 파티션이 없습니다.</value>

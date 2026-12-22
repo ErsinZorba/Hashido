@@ -463,18 +463,29 @@ internal sealed class FakeChannel(string scenario) : ITrayChannel
     {
         if (scenario is "down" or "down-off") throw new TimeoutException();
         if (request.Op != "status") return Task.FromResult<T?>(default);
-        object status = new StatusResponse(Disks(), [], 0, Others: Others());
+        object status = new StatusResponse(Disks(), [], 0);
         return Task.FromResult((T?)status);
     }
 
-    /// <summary>1.9.6: "hfs" bir APFS diskinin altında APFS'siz HFS+ disk; "hfs-only" yalnız o.</summary>
-    private List<OtherDiskStatus> Others() => scenario is "hfs" or "hfs-only"
-        ? [new("PhysicalDrive7", WinText.U("Disk.PhysicalName", 7, "465 GB"), 500_107_862_016L, OtherDiskStatus.HfsPlus)]
-        : [];
+    /// <summary>1.9.7: yalnız HFS+ birimi olan disk.</summary>
+    private static DiskStatus HfsDisk() => new("PhysicalDrive7", @"\\.\PhysicalDrive7", WinText.U("Disk.PhysicalName", 7, "465 GB"),
+        [new(0, "Time Machine", VolumeStatus.Mounted, "H:", null, null, Format: VolumeStatus.HfsPlus)]);
 
     private List<DiskStatus> Disks() => scenario switch
     {
-        "empty" or "hfs-only" => [],
+        "empty" => [],
+        "hfs-only" => [HfsDisk()],
+        // 1.9.7: karışık disk (yazmaya açılabilen APFS bölümü + düğmesiz HFS+ bölümü + açılamayan HFS+ bölümü) ve altında HFS+ disk
+        "hfs" =>
+        [
+            new("3", @"\\.\PhysicalDrive3", "Disk 3 (298 GB)",
+            [
+                new(0, "Photos", VolumeStatus.Mounted, "F:", null, null, Container: 0),
+                new(0, "Old Mac", VolumeStatus.Mounted, "K:", null, null, Container: 1, Format: VolumeStatus.HfsPlus),
+                new(0, "Backup", VolumeStatus.Failed, null, null, FailedText, Container: 2, Format: VolumeStatus.HfsPlus),
+            ]),
+            HfsDisk(),
+        ],
         // 1.9.6: aygıtın adı başlıkta (USB kutusu sürücünün adını geçiriyor)
         "model" =>
         [

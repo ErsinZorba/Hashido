@@ -16,7 +16,7 @@
     <value>{0}：{1}</value>
   </data>
   <data name="About.Text" xml:space="preserve">
-    <value>在 Windows 中打开 Mac 格式的 APFS 磁盘：默认只读，可选择写入（实验性）。开源软件，GPLv3 许可证。</value>
+    <value>在 Windows 中打开 Mac 格式的 APFS 和 HFS+ 磁盘：默认只读，APFS 可选择写入（实验性）。开源软件，GPLv3 许可证。</value>
   </data>
   <data name="Action.AllowWriting" xml:space="preserve">
     <value>允许写入</value>
@@ -218,9 +218,6 @@
   <data name="List.Connecting" xml:space="preserve">
     <value>正在连接…</value>
   </data>
-  <data name="List.HfsPlus" xml:space="preserve">
-    <value>此 Mac 磁盘不是 APFS（而是 HFS+）。{0} 只能打开 APFS 磁盘。</value>
-  </data>
   <data name="List.NoDiskBody" xml:space="preserve">
     <value>请插入你的 Mac 磁盘；几秒钟内它就会显示在这里。磁盘会先以只读方式打开；如果想写入，请使用"允许写入"按钮另行允许。</value>
   </data>
@@ -324,7 +321,7 @@
     <value>{0}：加密卷</value>
   </data>
   <data name="Release.Changed" xml:space="preserve">
-    <value>已被其他程序更改（例如重新格式化）；APFS 驱动器已移除</value>
+    <value>已被其他程序更改（例如重新格式化）；驱动器已移除</value>
   </data>
   <data name="Release.Removed" xml:space="preserve">
     <value>已被移除</value>
@@ -590,6 +587,9 @@
   </data>
   <data name="Write.Enabled" xml:space="preserve">
     <value>现已允许写入 "{0}"（{1}）。</value>
+  </data>
+  <data name="Write.HfsReadOnly" xml:space="preserve">
+    <value>HFS+ 磁盘目前只能读取。</value>
   </data>
   <data name="Write.NoSuchPartition" xml:space="preserve">
     <value>此磁盘上没有这样的 APFS 分区。</value>

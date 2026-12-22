@@ -17,8 +17,8 @@ internal static partial class MountCommand
         string source = o.Require(0, WinText.T("Cli.ArgSource"));
         string? mountPoint = o.Positional.Count > 1 ? ParseMountPoint(o.Positional[1]) : null;
 
-        using var container = SourceOpener.OpenContainer(source, o.Partition);
-        var volumes = SelectVolumes(container, o.Has("--volume-set") ? o.Volume : null, o.Has("--all"), Console.Error.WriteLine, Passwords.FromOptions(o));
+        using var opened = SourceOpener.OpenVolumes(source, o.Partition);
+        var volumes = SelectVolumes(opened, o.Has("--volume-set") ? o.Volume : null, o.Has("--all"), Console.Error.WriteLine, Passwords.FromOptions(o));
         if (volumes.Count == 0)
             throw new ApfsException(ApfsErrorCode.NotFound, WinText.T("Cli.NoMountableVolume"));
         if (mountPoint is not null && volumes.Count > 1)
@@ -33,7 +33,8 @@ internal static partial class MountCommand
                 var mount = ApfsMount.Mount(volume, mountPoint, warn, onLog: warn);
                 mount.FileSystem.Stats.Enabled = o.Has("--stats");
                 mounts.Add(mount);
-                Console.WriteLine(WinText.T("Cli.Mounted", mount.MountPoint, volume.Name, (volume.RoleName.Length > 0 ? $" [{volume.RoleName}]" : ""), (mount.FileSystem.KernelReadOnlyFlagSet ? "" : WinText.T("Cli.KernelFlagNotSet"))));
+                string role = volume is ApfsVolume { RoleName: { Length: > 0 } name } ? $" [{name}]" : "";
+                Console.WriteLine(WinText.T("Cli.Mounted", mount.MountPoint, volume.Name, role, (mount.FileSystem.KernelReadOnlyFlagSet ? "" : WinText.T("Cli.KernelFlagNotSet"))));
             }
             Console.WriteLine(WinText.T("Cli.PressCtrlC"));
             using var stop = new ManualResetEventSlim();
@@ -48,6 +49,16 @@ internal static partial class MountCommand
             foreach (var m in mounts) m.Dispose();
         }
         return 0;
+    }
+
+    /// <summary>Bağlanacak birimler: HFS+ bölümünde tek birim (yalnız 0 numaralı), APFS'te kapsayıcının seçilenleri.</summary>
+    private static List<IFileVolume> SelectVolumes(OpenedSource source, int? index, bool includeSystem, Action<string> report,
+        Func<VolumeLockInfo, string?>? passwords = null)
+    {
+        if (source.Hfs is not { } hfs) return [.. SelectVolumes(source.Container!, index, includeSystem, report, passwords)];
+        if (index is > 0) throw new ApfsException(ApfsErrorCode.InvalidArgument, WinText.T("Cli.NoSuchVolume", index));
+        foreach (var w in hfs.Warnings) report(w);
+        return [hfs];
     }
 
     /// <summary>
@@ -88,7 +99,7 @@ internal static partial class MountCommand
 
     /// <summary>
     /// WinFsp Launcher (LocalSystem) tarafından başlatılır. Yetki sınırı: yalnızca \\.\PhysicalDriveN kabul edilir ve
-    /// disk bir APFS bölümü içermelidir. Görüntü dosyası yolu kabul edilmez (SYSTEM yetkisiyle başkasının dosyasını okutmamak için).
+    /// disk bir APFS ya da HFS+ bölümü içermelidir. Görüntü dosyası yolu kabul edilmez (SYSTEM yetkisiyle başkasının dosyasını okutmamak için).
     /// </summary>
     public static int RunFromLauncher(CliOptions o)
     {
@@ -125,15 +136,15 @@ internal static partial class MountCommand
     /// <summary>WinFsp hizmet çatısı: Launcher durdurduğunda OnStop çağrılır.</summary>
     private sealed class LauncherService(string disk, string? mountPoint, int? volumeIndex) : Fsp.Service("apfs")
     {
-        private ApfsContainer? _container;
+        private OpenedSource? _source;
         private readonly List<ApfsMount> _mounts = [];
 
         protected override void OnStart(string[] args)
         {
             try
             {
-                _container = SourceOpener.OpenContainer(disk);
-                var volumes = SelectVolumes(_container, volumeIndex, includeSystem: false, msg => ServiceLog.Write($"{disk}: {msg}"));
+                _source = SourceOpener.OpenVolumes(disk);
+                var volumes = SelectVolumes(_source, volumeIndex, includeSystem: false, msg => ServiceLog.Write($"{disk}: {msg}"));
                 if (volumes.Count == 0) throw new ApfsException(ApfsErrorCode.NotFound, WinText.T("Cli.NoMountableVolume"));
                 foreach (var volume in volumes)
                 {
@@ -147,7 +158,7 @@ internal static partial class MountCommand
             {
                 ServiceLog.Write(WinText.T("Cli.LauncherMountFailed", disk, e.Message));
                 foreach (var m in _mounts) m.Dispose();
-                _container?.Dispose();
+                _source?.Dispose();
                 throw;
             }
         }
@@ -155,7 +166,7 @@ internal static partial class MountCommand
         protected override void OnStop()
         {
             foreach (var m in _mounts) m.Dispose();
-            _container?.Dispose();
+            _source?.Dispose();
             ServiceLog.Write(WinText.T("Cli.LauncherUnmounted", disk));
         }
     }

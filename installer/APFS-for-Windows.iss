@@ -4,7 +4,7 @@
 ; yükseltmesi YALNIZ hizmetin sessiz güncellemesinde (kip 2) ve başka bir WinFsp birimi bağlı değilken (1.9.6 ölçümü).
 
 #ifndef AppVersion
-  #define AppVersion "1.9.6"
+  #define AppVersion "1.9.7"
 #endif
 ; Görünen ad: src/Apfs.Windows/Branding.cs ProductName ile aynı olmalı (BrandingTests). Metinler adı {#AppName} ile alır.
 #define AppName "Hashido"

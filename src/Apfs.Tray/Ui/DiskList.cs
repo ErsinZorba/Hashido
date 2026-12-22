@@ -44,11 +44,7 @@ internal sealed class DiskList
         _stack.Children.Clear();
         var model = DiskViewModel.From(_app);
         if (model.Screen != ListScreen.Disks) _stack.Children.Add(Message(model));
-        else
-        {
-            foreach (var d in model.Disks) _stack.Children.Add(DiskBlock(d));
-            foreach (var o in model.Others) _stack.Children.Add(OtherBlock(o));
-        }
+        else foreach (var d in model.Disks) _stack.Children.Add(DiskBlock(d));
     }
 
     // ---------------- Boş ekranlar (B6) ----------------
@@ -88,23 +84,6 @@ internal sealed class DiskList
             p.Children.Add(button);
         }
         return p;
-    }
-
-    // ---------------- APFS'siz HFS+ disk (1.9.6) ----------------
-
-    /// <summary>Başlık + tek bilgi satırı ("Bu Mac diski APFS değil (HFS+)…"); düğme yok.</summary>
-    private FrameworkElement OtherBlock(OtherDiskModel m)
-    {
-        var block = new StackPanel { Margin = Compact ? new Thickness(0, 0, 0, 6) : new Thickness(0, 6, 0, 10) };
-        var header = new DockPanel { Margin = Compact ? new Thickness(0) : new Thickness(4, 0, 0, 8), MinHeight = Compact ? 32 : 36 };
-        var title = Compact ? UiKit.Text(m.Title, 12, Role.InkSoft, wrap: false) : Look.Heading(UiKit.Text(m.Title, 17, wrap: false));
-        title.VerticalAlignment = VerticalAlignment.Center;
-        title.TextTrimming = TextTrimming.CharacterEllipsis;
-        header.Children.Add(title);
-        block.Children.Add(header);
-        var line = UiKit.Text(m.Line, Compact ? 12 : 14, Role.InkSoft);
-        block.Children.Add(Compact ? UiKit.Margin(line, 0, 4, 0, 4) : Card(line));
-        return block;
     }
 
     // ---------------- Disk kaydı ----------------

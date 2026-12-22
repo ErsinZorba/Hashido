@@ -15,6 +15,9 @@
   <data name="Cli.AdminRequired" xml:space="preserve">
     <value>this command must be run as administrator</value>
   </data>
+  <data name="Cli.ApfsOnly" xml:space="preserve">
+    <value>"{0}" works only on APFS volumes; this partition is HFS+</value>
+  </data>
   <data name="Cli.ArgMissing" xml:space="preserve">
     <value>&lt;{0}&gt; missing</value>
   </data>
@@ -103,7 +106,7 @@
     <value>ERROR: {0}</value>
   </data>
   <data name="Cli.Help" xml:space="preserve">
-    <value>{0}: opens Mac APFS disks read-only on Windows.
+    <value>{0}: opens Mac APFS and HFS+ disks read-only on Windows.
 
 Usage:
   apfs info &lt;source&gt;                         Shows container and volume information
@@ -117,7 +120,8 @@ Usage:
   apfs register / unregister                 (Administrator) WinFsp registration for physical disks
 
 &lt;source&gt;: disk image file or \\.\PhysicalDriveN (requires administrator rights)
-Options: --volume N (volume index, default 0), --partition N (APFS partition index)
+Options: --volume N (volume index, default 0), --partition N (partition index: APFS partitions first, then HFS+)
+HFS+ disks: info, ls, extract and mount; check and dump work on APFS only
 Encrypted volumes: --password-prompt (asks for the password) or --password-stdin (reads the password from standard input)</value>
   </data>
   <data name="Cli.HelpHint" xml:space="preserve">
@@ -140,6 +144,18 @@ Encrypted volumes: --password-prompt (asks for the password) or --password-stdin
   </data>
   <data name="Cli.InfoFingerprint" xml:space="preserve">
     <value>  Fingerprint     {0} (block 0 + {1} checkpoint blocks)</value>
+  </data>
+  <data name="Cli.InfoHfsContents" xml:space="preserve">
+    <value>  Contents        {0:N0} files, {1:N0} folders</value>
+  </data>
+  <data name="Cli.InfoHfsJournal" xml:space="preserve">
+    <value>  Journal         {0}</value>
+  </data>
+  <data name="Cli.InfoHfsUsedFree" xml:space="preserve">
+    <value>  Used            {0}, free {1}</value>
+  </data>
+  <data name="Cli.InfoHfsVolume" xml:space="preserve">
+    <value>HFS+ volume "{0}" ({1})</value>
   </data>
   <data name="Cli.InfoSize" xml:space="preserve">
     <value>  Size            {0} ({1:N0} blocks)</value>
@@ -390,8 +406,14 @@ Encrypted volumes: --password-prompt (asks for the password) or --password-stdin
   <data name="Svc.EjectAlreadyRemoved" xml:space="preserve">
     <value>{0}: eject: the device was already removed (Windows reported it so); counted as ejected.</value>
   </data>
-  <data name="Svc.HfsPlusDisk" xml:space="preserve">
-    <value>{0}: HFS+ disk (not APFS); shown in the tray, not mounted</value>
+  <data name="Svc.HfsPartitionChanged" xml:space="preserve">
+    <value>{0}: HFS+ partition {1}: its content was changed by another program; the drive was removed</value>
+  </data>
+  <data name="Svc.HfsPartitionUnreadable" xml:space="preserve">
+    <value>{0}: HFS+ partition {1} cannot be read any more; the drive was removed, it will be tried again</value>
+  </data>
+  <data name="Svc.HfsWarning" xml:space="preserve">
+    <value>{0}: HFS+ partition {1}: {2}</value>
   </data>
   <data name="Svc.KeyHandoverFailed" xml:space="preserve">
     <value>Unlocked volume keys could not be handed to the new version ({0}); it will ask for the password.</value>

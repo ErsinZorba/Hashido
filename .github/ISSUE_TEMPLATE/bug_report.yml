@@ -14,7 +14,7 @@ body:
     attributes:
       label: Hashido version
       description: Shown in Settings › About.
-      placeholder: "1.9.6"
+      placeholder: "1.9.7"
     validations:
       required: true
   - type: input

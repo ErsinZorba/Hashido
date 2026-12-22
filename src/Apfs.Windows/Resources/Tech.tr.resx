@@ -15,6 +15,9 @@
   <data name="Cli.AdminRequired" xml:space="preserve">
     <value>bu komut yönetici olarak çalıştırılmalı</value>
   </data>
+  <data name="Cli.ApfsOnly" xml:space="preserve">
+    <value>"{0}" yalnız APFS birimlerinde çalışır; bu bölüm HFS+</value>
+  </data>
   <data name="Cli.ArgMissing" xml:space="preserve">
     <value>&lt;{0}&gt; eksik</value>
   </data>
@@ -103,7 +106,7 @@
     <value>HATA: {0}</value>
   </data>
   <data name="Cli.Help" xml:space="preserve">
-    <value>{0}: Mac APFS disklerini Windows'ta salt okunur açar.
+    <value>{0}: Mac APFS ve HFS+ disklerini Windows'ta salt okunur açar.
 
 Kullanım:
   apfs info &lt;kaynak&gt;                         Kapsayıcı ve birim bilgilerini gösterir
@@ -117,7 +120,8 @@ Kullanım:
   apfs register / unregister                 (Yönetici) Fiziksel diskler için WinFsp kaydı
 
 &lt;kaynak&gt;: disk görüntüsü dosyası veya \\.\PhysicalDriveN (yönetici yetkisi gerekir)
-Seçenekler: --volume N (birim sırası, varsayılan 0), --partition N (APFS bölümü sırası)
+Seçenekler: --volume N (birim sırası, varsayılan 0), --partition N (bölüm sırası: önce APFS, sonra HFS+ bölümleri)
+HFS+ diskler: info, ls, extract ve mount; check ve dump yalnız APFS'te çalışır
 Şifreli birimler: --password-prompt (parolayı sorar) veya --password-stdin (parolayı standart girdiden okur)</value>
   </data>
   <data name="Cli.HelpHint" xml:space="preserve">
@@ -140,6 +144,18 @@ Seçenekler: --volume N (birim sırası, varsayılan 0), --partition N (APFS bö
   </data>
   <data name="Cli.InfoFingerprint" xml:space="preserve">
     <value>  Parmak izi      {0} (blok 0 + {1} checkpoint bloğu)</value>
+  </data>
+  <data name="Cli.InfoHfsContents" xml:space="preserve">
+    <value>  İçerik          {0:N0} dosya, {1:N0} klasör</value>
+  </data>
+  <data name="Cli.InfoHfsJournal" xml:space="preserve">
+    <value>  Günlük          {0}</value>
+  </data>
+  <data name="Cli.InfoHfsUsedFree" xml:space="preserve">
+    <value>  Kullanılan      {0}, boş {1}</value>
+  </data>
+  <data name="Cli.InfoHfsVolume" xml:space="preserve">
+    <value>HFS+ birimi "{0}" ({1})</value>
   </data>
   <data name="Cli.InfoSize" xml:space="preserve">
     <value>  Boyut           {0} ({1:N0} blok)</value>
@@ -390,8 +406,14 @@ Seçenekler: --volume N (birim sırası, varsayılan 0), --partition N (APFS bö
   <data name="Svc.EjectAlreadyRemoved" xml:space="preserve">
     <value>{0}: çıkarma: aygıt zaten çıkarılmış (Windows böyle bildirdi); çıkarıldı sayılıyor.</value>
   </data>
-  <data name="Svc.HfsPlusDisk" xml:space="preserve">
-    <value>{0}: HFS+ disk (APFS değil); tepside gösterilir, bağlanmaz</value>
+  <data name="Svc.HfsPartitionChanged" xml:space="preserve">
+    <value>{0}: {1}. HFS+ bölümünün içeriği başka bir program tarafından değiştirildi; sürücüsü kaldırıldı</value>
+  </data>
+  <data name="Svc.HfsPartitionUnreadable" xml:space="preserve">
+    <value>{0}: {1}. HFS+ bölümü artık okunamıyor; sürücüsü kaldırıldı, yeniden denenecek</value>
+  </data>
+  <data name="Svc.HfsWarning" xml:space="preserve">
+    <value>{0}: {1}. HFS+ bölümü: {2}</value>
   </data>
   <data name="Svc.KeyHandoverFailed" xml:space="preserve">
     <value>Kilidi açık birimlerin anahtarları yeni sürüme devredilemedi ({0}); yeni sürüm parola soracak.</value>

@@ -27,7 +27,7 @@ internal static class WindowsPath
     /// Nesnenin Windows'a akış olarak gösterilen xattr'ları: (xattr adı, boy). <paramref name="shown"/>: hangi adların gösterildiği
     /// (verilmezse <see cref="WindowsStreams.IsStream"/>; salt okunur sürücü <see cref="WindowsStreams.IsShownReadOnly"/>).
     /// </summary>
-    public static IEnumerable<(string Name, ulong Size)> Streams(ApfsVolume volume, ulong id, Func<string, bool>? shown = null)
+    public static IEnumerable<(string Name, ulong Size)> Streams(IFileVolume volume, ulong id, Func<string, bool>? shown = null)
     {
         shown ??= WindowsStreams.IsStream;
         foreach (var (name, flags, data) in volume.ListXattrs(id))
@@ -39,17 +39,17 @@ internal static class WindowsPath
     }
 
     /// <summary>Windows'un istediği akışın xattr adı (<see cref="WindowsStreams.Find"/>) ya da null.</summary>
-    public static string? FindStream(ApfsVolume volume, ulong id, string stream, Func<string, bool>? shown = null) =>
+    public static string? FindStream(IFileVolume volume, ulong id, string stream, Func<string, bool>? shown = null) =>
         WindowsStreams.Find(volume.ListXattrs(id).Select(x => x.Name), stream, shown);
 
     /// <summary>
-    /// Yolu bileşen bileşen çözer (APFS adında "\" geçebileceği için yol bir bütün olarak bölünmez). <paramref name="shown"/>:
+    /// Yolu bileşen bileşen çözer (Mac adında "\" geçebileceği için yol bir bütün olarak bölünmez). <paramref name="shown"/>:
     /// bileşenlerin Windows'ta gösterilen adları; <paramref name="name"/>: son bileşenin Mac adı (kökte boş);
     /// <paramref name="canonical"/>: BÜTÜN bileşenler bugünkü yolla bulundu — false ise en az biri haritadan (tuhaf ad ya da tuhaf
     /// adlı klasörün altı; yazılabilir sürücüde dokunulmaz: harita yeniden kurulunca "~2" başka bir girdiye kayabilir, yazma yanlış
     /// yere giderdi — 1.9.1). Bulunamazsa ya da aradaki bileşen klasör değilse NotFound.
     /// </summary>
-    public static Inode Resolve(ApfsVolume volume, IReadOnlyList<string> parts, out List<string> shown, out string name, out bool canonical)
+    public static Inode Resolve(IFileVolume volume, IReadOnlyList<string> parts, out List<string> shown, out string name, out bool canonical)
     {
         var inode = volume.Root;
         shown = new List<string>(parts.Count);

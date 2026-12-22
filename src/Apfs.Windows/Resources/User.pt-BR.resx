@@ -16,7 +16,7 @@
     <value>{0}: {1}</value>
   </data>
   <data name="About.Text" xml:space="preserve">
-    <value>Abre no Windows discos APFS formatados em um Mac: somente leitura por padrão, com gravação opcional (experimental). Código aberto, licença GPLv3.</value>
+    <value>Abre no Windows discos APFS e HFS+ formatados em um Mac: somente leitura por padrão, com gravação opcional em APFS (experimental). Código aberto, licença GPLv3.</value>
   </data>
   <data name="Action.AllowWriting" xml:space="preserve">
     <value>Permitir gravação</value>
@@ -218,9 +218,6 @@
   <data name="List.Connecting" xml:space="preserve">
     <value>Conectando…</value>
   </data>
-  <data name="List.HfsPlus" xml:space="preserve">
-    <value>Este disco de Mac não é APFS (é HFS+). O {0} abre apenas discos APFS.</value>
-  </data>
   <data name="List.NoDiskBody" xml:space="preserve">
     <value>Conecte seu disco do Mac; ele aparecerá aqui em alguns segundos. Seu disco é aberto primeiro como somente leitura; se quiser gravar nele, permita isso separadamente com o botão "Permitir gravação".</value>
   </data>
@@ -324,7 +321,7 @@
     <value>{0}: volume criptografado</value>
   </data>
   <data name="Release.Changed" xml:space="preserve">
-    <value>foi alterado por outro programa (por exemplo, reformatado); a unidade APFS foi removida</value>
+    <value>foi alterado por outro programa (por exemplo, reformatado); a unidade foi removida</value>
   </data>
   <data name="Release.Removed" xml:space="preserve">
     <value>foi removido</value>
@@ -590,6 +587,9 @@ A gravação é EXPERIMENTAL. Verifique se você tem um backup dos seus arquivos
   </data>
   <data name="Write.Enabled" xml:space="preserve">
     <value>A gravação agora está permitida em "{0}" ({1}).</value>
+  </data>
+  <data name="Write.HfsReadOnly" xml:space="preserve">
+    <value>Por enquanto, discos HFS+ só podem ser lidos.</value>
   </data>
   <data name="Write.NoSuchPartition" xml:space="preserve">
     <value>Este disco não tem essa partição APFS.</value>

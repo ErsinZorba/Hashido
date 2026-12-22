@@ -1173,6 +1173,51 @@
   <data name="Fs.WriteBackFailed" xml:space="preserve">
     <value>Changes could not be written to the disk: {0}</value>
   </data>
+  <data name="Hfs.BlockSize" xml:space="preserve">
+    <value>invalid HFS+ block size: {0}</value>
+  </data>
+  <data name="Hfs.BTree" xml:space="preserve">
+    <value>HFS+ {0} tree is damaged ({1})</value>
+  </data>
+  <data name="Hfs.CatalogRecord" xml:space="preserve">
+    <value>HFS+ catalog record is invalid ({0})</value>
+  </data>
+  <data name="Hfs.ExtentOutsideVolume" xml:space="preserve">
+    <value>HFS+ extent is outside the volume (block {0}, {1} blocks)</value>
+  </data>
+  <data name="Hfs.ForkSize" xml:space="preserve">
+    <value>HFS+ fork is larger than its allocation ({0} bytes, {1} allocated)</value>
+  </data>
+  <data name="Hfs.Journal" xml:space="preserve">
+    <value>HFS+ journal is invalid ({0})</value>
+  </data>
+  <data name="Hfs.JournalExternal" xml:space="preserve">
+    <value>The journal of this HFS+ volume is on another device; the last changes made on the Mac may be missing.</value>
+  </data>
+  <data name="Hfs.JournalUnreadable" xml:space="preserve">
+    <value>The journal of this HFS+ volume could not be read; the last changes made on the Mac may be missing: {0}</value>
+  </data>
+  <data name="Hfs.LinkTarget" xml:space="preserve">
+    <value>hard link target not found ({0})</value>
+  </data>
+  <data name="Hfs.NoSignature" xml:space="preserve">
+    <value>HFS+ volume header not found</value>
+  </data>
+  <data name="Hfs.OpenLimit" xml:space="preserve">
+    <value>too much of the disk had to be read to open the HFS+ volume</value>
+  </data>
+  <data name="Hfs.OverflowExtents" xml:space="preserve">
+    <value>HFS+ overflow extents of file {0} are missing at block {1}</value>
+  </data>
+  <data name="Hfs.PlainHfs" xml:space="preserve">
+    <value>the older HFS format (before 1998) is not supported</value>
+  </data>
+  <data name="Hfs.VolumeSize" xml:space="preserve">
+    <value>invalid HFS+ volume size ({0} blocks of {1} bytes)</value>
+  </data>
+  <data name="Hfs.Wrapper" xml:space="preserve">
+    <value>HFS wrapper points outside the partition ({0}, {1} bytes)</value>
+  </data>
   <data name="Io.DeviceClosed" xml:space="preserve">
     <value>device closed</value>
   </data>

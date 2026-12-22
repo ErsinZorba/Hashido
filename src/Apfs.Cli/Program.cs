@@ -4,6 +4,7 @@ using System.Text;
 using Apfs;
 using Apfs.Cli;
 using Apfs.Container;
+using Apfs.Hfs;
 using Apfs.Volume;
 using Apfs.Windows;
 using Apfs.Windows.Localization;
@@ -57,7 +58,9 @@ static int Help()
 
 static int Info(CliOptions o)
 {
-    using var c = SourceOpener.OpenContainer(o.Require(0, WinText.T("Cli.ArgSource")), o.Partition);
+    using var opened = SourceOpener.OpenVolumes(o.Require(0, WinText.T("Cli.ArgSource")), o.Partition);
+    if (opened.Hfs is { } hfs) return HfsInfo(hfs, o);
+    var c = opened.Container!;
     var sb = c.Superblock;
     Console.WriteLine(WinText.T("Cli.InfoContainer", sb.Uuid));
     Console.WriteLine(WinText.T("Cli.InfoBlockSize", sb.BlockSize));
@@ -79,7 +82,7 @@ static int Info(CliOptions o)
     Console.WriteLine();
     foreach (var r in c.OpenVolumes())
     {
-        using var opened = r.Volume;
+        using var volume = r.Volume;
         if (r.Volume is { } v)
         {
             Console.WriteLine(WinText.T("Cli.VolumeHeader", r.Index, v.Name, (v.RoleName.Length > 0 ? $"  [{v.RoleName}]" : "")));
@@ -97,13 +100,28 @@ static int Info(CliOptions o)
     return 0;
 }
 
+static int HfsInfo(HfsVolume v, CliOptions o)
+{
+    if (o.Has("--fingerprint")) throw CliErrors.ApfsOnly("info --fingerprint");
+    Console.WriteLine(WinText.T("Cli.InfoHfsVolume", v.Name, v.IsHfsx ? "HFSX" : "HFS+"));
+    Console.WriteLine($"  UUID            {v.Uuid}");
+    Console.WriteLine(WinText.T("Cli.InfoBlockSize", v.BlockSize));
+    Console.WriteLine(WinText.T("Cli.InfoSize", FormatSize(v.TotalBytes), v.TotalBytes / v.BlockSize));
+    Console.WriteLine(WinText.T("Cli.InfoHfsUsedFree", FormatSize(v.TotalBytes - v.FreeBytes), FormatSize(v.FreeBytes)));
+    Console.WriteLine(WinText.T("Cli.InfoCaseSensitivity", v.IsCaseInsensitive ? WinText.T("Cli.CaseInsensitive") : WinText.T("Cli.CaseSensitive")));
+    Console.WriteLine(WinText.T("Cli.InfoHfsContents", v.FileCount, v.FolderCount));
+    Console.WriteLine(WinText.T("Cli.InfoHfsJournal", v.JournalStatus));
+    foreach (var w in v.Warnings) Console.WriteLine(WinText.T("Cli.Warning", w));
+    return 0;
+}
+
 static int Dump(CliOptions o)
 {
-    using var c = SourceOpener.OpenContainer(o.Require(0, WinText.T("Cli.ArgSource")), o.Partition);
+    using var c = CliErrors.OpenApfs(o, "dump");
     if (o.Positional.Count > 1)
     {
         // apfs dump <kaynak> <yol>: o yolun ham kayıtları (geliştirme)
-        using var v = OpenVolume(c, o.Volume, Passwords.FromOptions(o));
+        using var v = OpenApfsVolume(c, o.Volume, Passwords.FromOptions(o));
         foreach (var line in Apfs.Diagnostics.RecordDump.Lines(v, o.Positional[1])) Console.WriteLine(line);
         return 0;
     }
@@ -119,8 +137,8 @@ static int Dump(CliOptions o)
 
 static int List(CliOptions o)
 {
-    using var c = SourceOpener.OpenContainer(o.Require(0, WinText.T("Cli.ArgSource")), o.Partition);
-    using var v = OpenVolume(c, o.Volume, Passwords.FromOptions(o));
+    using var opened = SourceOpener.OpenVolumes(o.Require(0, WinText.T("Cli.ArgSource")), o.Partition);
+    using var v = OpenVolume(opened, o.Volume, Passwords.FromOptions(o));
     string path = o.Positional.Count > 1 ? o.Positional[1] : "/";
     var start = v.Lookup(path);
     if (!start.IsDirectory)
@@ -129,20 +147,29 @@ static int List(CliOptions o)
         return 0;
     }
     // klasörler de "görüldü" kümesinde (APFS'te klasörün sert bağı yok: ikinci kez görülen klasör bozuk veridir, içine
-    // inilmez) ve derinlik `check` ile aynı sınırda (yığın taşmasın); ikisinde de liste sürer, çıkış 1
+    // inilmez) ve derinlik `check` ile aynı sınırda (yığın taşmasın); ikisinde de liste sürer, çıkış 1. HFS+'ta klasörün sert bağı
+    // vardır (Time Machine): küme yalnız üstteki klasörlerdir, içerik her bağın altında listelenir
+    bool directoryLinks = v is HfsVolume;
     var seen = new HashSet<ulong> { start.Id };
     int problems = 0;
     void Walk(Inode dir, string prefix, int depth)
     {
         foreach (var e in v.ListDirectory(dir.Id).OrderBy(e => e.Name, StringComparer.Ordinal))
         {
-            var ino = v.GetInode(e.FileId);
             string p = prefix.Length == 0 ? e.Name : $"{prefix}/{e.Name}";
+            Inode ino;
+            try { ino = v.GetInode(e.FileId); }
+            catch (ApfsException x) when (directoryLinks && x.Code is not ApfsErrorCode.IoError) // hedefsiz sert bağ: liste sürer
+            {
+                Problem(CoreText.T("Fs.EntryUnreadable", p, x.Message));
+                continue;
+            }
             PrintEntry(v, p, ino, o.Has("--hash"));
             if (!ino.IsDirectory || !o.Has("-r")) continue;
             if (!seen.Add(ino.Id)) { Problem(WinText.T("Cli.DirectoryLoop", p)); continue; }
             if (depth + 1 > CheckCommand.MaxDepth) { Problem(WinText.T("Cli.DepthExceeded", p)); continue; }
             Walk(ino, p, depth + 1);
+            if (directoryLinks) seen.Remove(ino.Id);
         }
     }
     void Problem(string text)
@@ -154,7 +181,7 @@ static int List(CliOptions o)
     return problems == 0 ? 0 : 1;
 }
 
-static void PrintEntry(ApfsVolume v, string path, Inode ino, bool hash)
+static void PrintEntry(IFileVolume v, string path, Inode ino, bool hash)
 {
     if (ino.IsDirectory)
         Console.WriteLine($"{path}\td\t-\t-");
@@ -172,7 +199,7 @@ static void PrintEntry(ApfsVolume v, string path, Inode ino, bool hash)
     }
 }
 
-static string HashFile(ApfsVolume v, Inode ino)
+static string HashFile(IFileVolume v, Inode ino)
 {
     var reader = v.OpenFile(ino);
     using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
@@ -189,8 +216,8 @@ static string HashFile(ApfsVolume v, Inode ino)
 
 static int Extract(CliOptions o)
 {
-    using var c = SourceOpener.OpenContainer(o.Require(0, WinText.T("Cli.ArgSource")), o.Partition);
-    using var v = OpenVolume(c, o.Volume, Passwords.FromOptions(o));
+    using var opened = SourceOpener.OpenVolumes(o.Require(0, WinText.T("Cli.ArgSource")), o.Partition);
+    using var v = OpenVolume(opened, o.Volume, Passwords.FromOptions(o));
     string source = o.Require(1, WinText.T("Cli.ArgPath"));
     var ino = v.Lookup(source);
     string target = o.Require(2, WinText.T("Cli.ArgTarget"));
@@ -225,7 +252,13 @@ static int Extract(CliOptions o)
     return 0;
 }
 
-static ApfsVolume OpenVolume(ApfsContainer c, int index, Func<VolumeLockInfo, string?>? passwords)
+static IFileVolume OpenVolume(OpenedSource source, int index, Func<VolumeLockInfo, string?>? passwords)
+{
+    if (source.Hfs is not { } hfs) return OpenApfsVolume(source.Container!, index, passwords);
+    return index == 0 ? hfs : throw new ApfsException(ApfsErrorCode.InvalidArgument, WinText.T("Cli.NoSuchVolumeCount", index, 1));
+}
+
+static ApfsVolume OpenApfsVolume(ApfsContainer c, int index, Func<VolumeLockInfo, string?>? passwords)
 {
     var all = c.OpenVolumes(passwords);
     var r = all.FirstOrDefault(x => x.Index == index);

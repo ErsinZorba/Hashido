@@ -18,7 +18,7 @@ internal static class CheckCommand
 
     public static int Run(CliOptions o)
     {
-        using var c = SourceOpener.OpenContainer(o.Require(0, WinText.T("Cli.ArgSource")), o.Partition);
+        using var c = CliErrors.OpenApfs(o, "check");
         var passwords = Passwords.FromOptions(o);
         if (o.Has("--gate")) return RunGate(c, passwords);
         if (o.Has("--full")) return RunFull(c, passwords, o.Has("--gizle"));
