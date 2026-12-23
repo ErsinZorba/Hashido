@@ -207,8 +207,9 @@ internal sealed partial class MountManager
                     onLog: msg => ServiceLog.Write($"{disk.Description} \"{name}\": {msg}"), recycleBin: recycleBin);
                 tv.State = VolumeStatus.Mounted;
             }
-            if (raw is RawDiskWriter rw) write.RemovalWatch = DeviceNotifications.WatchHandle(rw.Handle, a => OnHandleEvent(key, a));
-            bool attached;
+            if (raw is RawDiskWriter rw) write.RemovalWatch = DeviceNotifications.WatchHandle(rw.Handle, a => OnHandleEvent(disk, a));
+            else if (_imageSources is not null) write.RemovalWatch = DevWatch(key, a => OnHandleEvent(disk, a));
+            bool attached, inDoubt = false;
             lock (_gate)
             {
                 attached = _disks.TryGetValue(key, out var current) && ReferenceEquals(current, disk);
@@ -219,7 +220,19 @@ internal sealed partial class MountManager
                     disk.Writes[container] = write;
                     disk.WriteBlockReasons.Remove(container);
                     disk.Volumes.AddRange(tracked);
+                    // Açarken kimlik okuması düştüyse (1.9.9; salt okunur disk artık ilk hatada bırakılmıyor) oturum bekletilmiş başlar:
+                    // kimliği doğrulanmamış diske yazılmaz, sıradaki denetim açar ya da bırakır
+                    if (inDoubt = disk.IdentityInDoubt)
+                    {
+                        write.IdentityHold = true;
+                        foreach (var tv in writers) tv.WritableMount!.FileSystem.SetWriteHold(true);
+                    }
                 }
+            }
+            if (inDoubt)
+            {
+                ServiceLog.Write(WinText.T("Svc.WritesHeldUnreadable", key));
+                ScanRequested?.Invoke();
             }
             if (!attached) throw new ApfsException(ApfsErrorCode.NotFound, WinText.T("Svc.DiskRemovedMeanwhile"));
             if (slept) throw new ApfsException(ApfsErrorCode.IoError, WinText.T("Svc.SleptDuringEnable"));
@@ -375,7 +388,7 @@ internal sealed partial class MountManager
             if (abandon)
             {
                 // Sürücüler durdu (yeni değişiklik gelmez); terk edilen değişiklik var mı, oturum bırakılmadan önce (uykuda: karar bildirimi)
-                if (sleep == SleepNone) lock (write.Session.SyncRoot) lostChanges = write.Session.HasUncommittedChanges;
+                if (sleep == SleepNone) lock (write.Session.SyncRoot) lostChanges = write.Session.HasUncommittedChanges || write.Session.IsFaulted;
                 else if (frozenUnmarked)
                     lock (write.Session.SyncRoot)
                     {

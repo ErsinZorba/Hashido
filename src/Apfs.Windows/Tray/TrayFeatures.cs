@@ -334,8 +334,9 @@ public sealed partial class TrayFeatures : IDisposable
                 {
                     if (trigger == UpdateTrigger.Startup) await TryAutoInstallAsync(atStartup: true);
                     // Zamanlayıcı kurmaz (kurulum anı açılış ve ana pencere kapanışı), ama haber verir (1.9.1): yoksa tepsisi günlerce
-                    // açık kalan yönetici indirilen sürümü hiç duymuyordu
-                    else if (trigger == UpdateTrigger.Timer) AnnounceTimerReady(got);
+                    // açık kalan yönetici indirilen sürümü hiç duymuyordu. Yanıtsız kalan açılış denetiminin yerine geçen yeniden deneme
+                    // ve uyanış da (1.9.9)
+                    else if (trigger is UpdateTrigger.Timer or UpdateTrigger.Retry or UpdateTrigger.Resume) AnnounceTimerReady(got);
                 }
             }
             return result;
@@ -357,9 +358,10 @@ public sealed partial class TrayFeatures : IDisposable
             _lastFailure = reason;
             _services.Log(WinText.T("Update.CheckFailed", reason));
         }
-        ReportUpdate(current, "fail", "Check" + reason);
         UserSettings.UpdateFailedUtc = Now;
         _failures++;
+        // Ağ hatası ancak art arda ikincide rapor edilir (1.9.9): açılıştan 10 sn sonra ağ çoğu zaman daha hazır değil, 2 dk sonra düzeliyor
+        if (_failures > 1 || reason is not ("Network" or "Timeout")) ReportUpdate(current, "fail", "Check" + reason);
         _retryPending = true;
         _retryTimer?.Dispose();
         var timer = new UiTimer(_ui, UpdatePolicy.RetryDelay(_failures), _time);
@@ -551,6 +553,11 @@ public sealed partial class TrayFeatures : IDisposable
             ReportUpdate(ready.Version, "busy", "DiskAttached", "auto"); // kendiliğinden kurulumu yalnız takılı disk bekletiyor
         }
         if (!UpdatePolicy.ShouldAutoInstall(c)) return;
+        if (WorkInProgress) // başka oturumdaki ya da komut satırındaki iş (1.9.9): kesilmez, yalnız haber
+        {
+            AnnounceReady(version);
+            return;
+        }
         if (!UpdatePolicy.ReleasesDisks(c))
         {
             AnnounceInstalling(version);
@@ -570,8 +577,8 @@ public sealed partial class TrayFeatures : IDisposable
                 AnnounceReady(version); // açık dosya ya da çıkarılamayan disk: kurulum anı gelmedi, yalnız haber
                 return;
             }
-            // Bu arada kullanıcının elle başlattığı başka bir setup ya da bırakılan sürüm
-            if (_ready != ready || SetupRunning || _services.AnySetupRunning())
+            // Bu arada kullanıcının elle başlattığı başka bir setup, bırakılan sürüm ya da başlayan bir iş
+            if (_ready != ready || SetupRunning || _services.AnySetupRunning() || WorkInProgress)
             {
                 await _disks.Restore();
                 return;
@@ -732,7 +739,7 @@ public sealed partial class TrayFeatures : IDisposable
     /// sırada kullanılabilir kalır) → her takılı disk "Güvenle çıkar" akışıyla çıkarılır (biri çıkarılamaz ya da vazgeçilirse
     /// güncelleme iptal) → hizmete TAZE sorulur: arada takılan disk de çıkarılır, yine kalırsa iptal → setup başlar (izni Windows
     /// sorar). İptalde, setup başlamazsa ya da izin verilmezse bu akışın çıkardığı diskler yeniden taranıp bağlanır. Setup bilgisi
-    /// yoksa, denetlenemezse ya da indirilemezse Release sayfası açılır. Sürerken ya da setup çalışırken yeni tıklama yok sayılır.
+    /// yoksa, denetlenemezse (hizmette hazır setup da yoksa) ya da indirilemezse Release sayfası açılır. Sürerken ya da setup çalışırken yeni tıklama yok sayılır.
     /// </summary>
     /// <param name="owner">Bağlantının penceresi (onay ve çıkarma kutularının sahibi).</param>
     public async Task UpdateNowAsync(AppController app, object? owner)
@@ -750,8 +757,10 @@ public sealed partial class TrayFeatures : IDisposable
             var known = AvailableUpdate;
             var result = await CheckNowAsync();
             var info = result.Update;
-            // Hizmet sessiz yolu sunuyorsa (1.9.5, P3.6) önce o; kurulum başlamazsa (hizmet vazgeçti, ağına ulaşamıyor) bugünkü UAC'li yol
-            if (info is not null && ServiceOffers && await ServiceInstallAsync(app, owner)) return;
+            // Hizmet sessiz yolu sunuyorsa (1.9.5, P3.6) önce o; kurulum başlamazsa (hizmet vazgeçti, ağına ulaşamıyor) bugünkü UAC'li yol.
+            // Bu denetim yanıtsız kaldıysa da, hizmetin elinde doğrulanmış setup varsa (1.9.9): kurmak için ağ gerekmez
+            bool readyAnyway = !result.Answered && _serviceUpdate?.Invoke() is { Phase: ServiceUpdateStatus.Ready };
+            if ((info is not null || readyAnyway) && ServiceOffers && await ServiceInstallAsync(app, owner)) return;
             if (info?.Setup is null || !_localUpdates) // setup bilgisi yok ya da indirme klasörü ağ yolunda: Release sayfası
             {
                 if (result.Answered && info is null) return; // sunucu "güncel" dedi: sürüm geri çekilmiş, bağlantı kalktı (sayfası yok)
@@ -781,6 +790,12 @@ public sealed partial class TrayFeatures : IDisposable
                     return;
                 }
                 setup = fresh;
+            }
+            if (WorkInProgress) // çıkarma sürerken başladı; geri bağlamadan ÖNCE okunur (o, kendi görüntülerimizi açıp işareti geri koyar)
+            {
+                if (restore is not null) await restore();
+                await InformWorkInProgressAsync(owner);
+                return;
             }
             if (!StartSetup(setup, restore))
             {
@@ -847,9 +862,19 @@ public sealed partial class TrayFeatures : IDisposable
             UpdateChanged?.Invoke();
             return true; // setup tepsiyi kapatır; hizmet açılınca "güncellendi"yle yeniden açar
         }
+        // Hizmet süren iş yüzünden reddettiyse izin pencereli yol da onu öldürürdü (1.9.9). Geri bağlamadan ÖNCE okunur: o, kendi
+        // görüntülerimizi yeniden açıp işareti geri koyar
+        bool working = WorkInProgress;
         if (ejected) await app.RestoreDisksAsync();
-        return false;
+        if (working) await InformWorkInProgressAsync(owner);
+        return working;
     }
+
+    /// <summary>Bu bilgisayarda birinin, kurulumun öldüreceği süren bir işi var (<see cref="UpdateServices.WorkInProgress"/>).</summary>
+    private bool WorkInProgress => _services.WorkInProgress?.Invoke() == true;
+
+    private Task InformWorkInProgressAsync(object? owner) =>
+        AppController.ModalAsync(() => _host.InformAsync(owner, null, WinText.U("Update.WorkInProgress"), InformIcon.Info));
 
     /// <summary>Düğmede hizmet sürümü bilmiyorken (boşta) en çok bu kadar beklenir.</summary>
     public static readonly TimeSpan ServiceIdleWait = TimeSpan.FromSeconds(20);
@@ -870,7 +895,8 @@ public sealed partial class TrayFeatures : IDisposable
 
     /// <summary>
     /// Açık disk görüntülerini kapatır, sonra her takılı diski "Güvenle çıkar" akışıyla çıkarır; indirme/çıkarma sürerken takılan disk de (bir tur daha). Biri çıkarılamaz ya da
-    /// vazgeçilirse çıkarılanlar geri bağlanır, Ok false. Hizmet yanıt vermiyorsa disk yok sayılır (setup onu da kurar).
+    /// vazgeçilirse çıkarılanlar geri bağlanır, Ok false. Görüntüler kapanınca hâlâ süren bir iş varsa (1.9.9; başka oturum, komut satırı) hiçbir
+    /// disk çıkarılmadan durur ve söyler: Windows çıkarılmış harici diski kendiliğinden geri getirmez. Hizmet yanıt vermiyorsa disk yok sayılır (setup onu da kurar).
     /// </summary>
     private async Task<(bool Ok, bool Ejected)> EjectAllAsync(AppController app, object? owner)
     {
@@ -879,6 +905,12 @@ public sealed partial class TrayFeatures : IDisposable
         {
             await app.RestoreDisksAsync();
             return (false, true);
+        }
+        if (WorkInProgress)
+        {
+            await InformWorkInProgressAsync(owner); // önce neden: parolalı görüntü yeniden açılırken parola sorar
+            if (ejected) await app.RestoreDisksAsync();
+            return (false, ejected);
         }
         for (int round = 0; ; round++)
         {

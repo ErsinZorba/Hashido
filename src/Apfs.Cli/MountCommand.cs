@@ -14,6 +14,7 @@ internal static partial class MountCommand
 
     public static int Run(CliOptions o)
     {
+        using var busy = BusyMarker.Hold(); // sessiz güncelleme sürücüyü koparmasın; "launcher-mount" tutmaz (SYSTEM'de kalıcı bağlama güncellemeyi hep durdururdu)
         string source = o.Require(0, WinText.T("Cli.ArgSource"));
         string? mountPoint = o.Positional.Count > 1 ? ParseMountPoint(o.Positional[1]) : null;
 
@@ -25,13 +26,15 @@ internal static partial class MountCommand
             throw new CliUsageException(WinText.T("Cli.MultipleVolumesNeedIndex"));
         if (o.Snapshot is not null) volumes = [SnapshotOption.Apply(volumes[0], o)];
 
+        // İndirilmiş görüntünün internet işareti dosyalarında da görünsün (tepsiden açılanda olduğu gibi)
+        var options = SourceOpener.ParsePhysicalDrive(source) is null ? new MountOptions(ZoneIdentifier: ZoneMark.Read(source)) : null;
         var mounts = new List<ApfsMount>();
         try
         {
             foreach (var volume in volumes)
             {
                 Action<string> warn = msg => Console.Error.WriteLine(WinText.T("Cli.MountWarning", msg));
-                var mount = ApfsMount.Mount(volume, mountPoint, warn, onLog: warn);
+                var mount = ApfsMount.Mount(volume, mountPoint, warn, onLog: warn, options);
                 mount.FileSystem.Stats.Enabled = o.Has("--stats");
                 mounts.Add(mount);
                 string role = volume is ApfsVolume { RoleName: { Length: > 0 } name } ? $" [{name}]" : "";

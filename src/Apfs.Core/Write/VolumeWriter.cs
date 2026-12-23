@@ -172,6 +172,32 @@ public sealed partial class VolumeWriter
         return id;
     }
 
+    /// <summary>
+    /// Ağaç başına bellekte tutulacak düğüm sayısı (4 KiB'lık düğümle ~64 MiB; oturumda ~110 000 dosyadan azı gezilirse hiç aşılmaz).
+    /// Her yazıcı kendi değerini kurulurken alır (<see cref="NodeLimit"/>); varsayılanı yalnız ayrı süreçte koşan test turu değiştirir.
+    /// </summary>
+    internal static int DefaultNodeLimit = 16_384;
+
+    /// <summary>Bu yazıcının düğüm sınırı (testler küçültür).</summary>
+    internal int NodeLimit { get; set; } = DefaultNodeLimit;
+
+    /// <summary>Kaç kez bir ağacın düğümleri bırakıldı (testler).</summary>
+    internal long NodeDrops { get; private set; }
+
+    /// <summary>Üç ağacın bellekteki düğüm sayısı (<see cref="MutableBTree.LoadedNodes"/>; testler).</summary>
+    internal int LoadedNodes => _fs.LoadedNodes + _extRef.LoadedNodes + _omap.LoadedNodes;
+
+    /// <summary>
+    /// Sınırı aşan ağaçların düğümlerini bırakır (1.9.9): yazma açıkken gezilen her klasörün düğümleri oturum bitene dek bellekte
+    /// kalıyordu (bir milyon dosyada ~1 GB). Kaydedilmemiş değişiklik varken ya da bir işlemin değişiklik evresinde hiçbir şey yapmaz.
+    /// </summary>
+    internal void TrimNodes()
+    {
+        if (_dirty || _mutationDepth > 0) return;
+        foreach (var tree in new[] { _fs, _extRef, _omap })
+            if (tree.LoadedNodes > NodeLimit && tree.DropCleanNodes()) NodeDrops++;
+    }
+
     private bool _dirtyEver;
     private void Touch() { _dirty = true; _dirtyEver = true; }
 

@@ -13,7 +13,9 @@ public readonly record struct RecoveryProgress(RecoveryPhase Phase, long Done, l
 /// <summary>
 /// Hasarlı diskin üstündeki salt okunur görünüm (1.9.8). Okunamayan yer bir kez denenip hatırlanır: ölmekte olan diskte aynı kötü sektör
 /// her soruluşta saniyeler sürerdi. Toplu okumada (<see cref="Bulk"/>: dosya verisi, tarama) art arda hata sürdükçe büyüyen aralıklar
-/// denenmeden atlanır; <see cref="RetrySkipped"/> sonda onlara bir tur daha şans verir. Üstveri okumaları hiç atlanmaz. İş parçacığı güvenli.
+/// denenmeden atlanır; <see cref="RetrySkipped"/> sonda onlara bir tur daha şans verir. O tur SONDAN BAŞA okunur
+/// (<see cref="ReadAroundFromEnd"/>): ilk tur ölü bölgenin önüne, sonuncusu arkasına dek her yeri okur. Üstveri okumaları hiç atlanmaz. İş
+/// parçacığı güvenli.
 /// </summary>
 public sealed class TolerantDevice(IBlockDevice inner, bool ownsInner = false, CancellationToken cancel = default) : IBlockDevice
 {
@@ -35,7 +37,7 @@ public sealed class TolerantDevice(IBlockDevice inner, bool ownsInner = false, C
     private readonly Lock _lock = new();
     private readonly Intervals _bad = new(), _skipped = new();
     private int _run;            // art arda kötü parça
-    private long _runEnd = -1;   // sonuncusunun (atlanan yer dahil) sonu
+    private long _runStart, _runEnd; // bölgenin, iki yönde de atlanan yer dahil, başı ve sonu (yalnız _run > 0 iken)
     private long _bytesRead;
 
     public long Length => inner.Length;
@@ -66,7 +68,7 @@ public sealed class TolerantDevice(IBlockDevice inner, bool ownsInner = false, C
         {
             if (_skipped.Total == 0) return false;
             _skipped.Clear();
-            (_run, _runEnd) = (0, -1);
+            _run = 0;
             return true;
         }
     }
@@ -82,7 +84,7 @@ public sealed class TolerantDevice(IBlockDevice inner, bool ownsInner = false, C
         {
             inner.Read(offset, buffer);
             Interlocked.Add(ref _bytesRead, buffer.Length);
-            if (t_bulk > 0) lock (_lock) if (_run > 0 && offset >= _runEnd && offset - _runEnd <= NearBytes) _run = 0;
+            if (t_bulk > 0) lock (_lock) if (IsAfterRun(offset) || IsBeforeRun(end)) _run = 0;
         }
         catch (ApfsException e) when (e.Code is ApfsErrorCode.IoError)
         {
@@ -99,14 +101,26 @@ public sealed class TolerantDevice(IBlockDevice inner, bool ownsInner = false, C
         {
             _bad.Add(start, end);
             if (t_bulk == 0) return;
-            _run = start >= _runEnd && start - _runEnd <= NearBytes && _runEnd >= 0 ? _run + 1 : 1;
-            _runEnd = end;
+            // Okuma sondan başa ilerliyorsa bölge öne doğru büyür, atlama da öne doğrudur
+            bool backwards = IsBeforeRun(end);
+            if (backwards) (_run, _runStart) = (_run + 1, start);
+            else if (IsAfterRun(start)) (_run, _runEnd) = (_run + 1, end);
+            else (_run, _runStart, _runEnd) = (1, start, end);
             if (_run < FailuresBeforeSkip) return;
             long skip = Math.Min(LargestSkip, FirstSkip << Math.Min(_run - FailuresBeforeSkip, 10));
+            if (backwards)
+            {
+                _runStart = Math.Max(0, start - skip);
+                if (_runStart < start) _skipped.Add(_runStart, start);
+                return;
+            }
             _runEnd = Math.Min(Length, end + skip);
             if (_runEnd > end) _skipped.Add(end, _runEnd);
         }
     }
+
+    private bool IsAfterRun(long start) => _run > 0 && start >= _runEnd && start - _runEnd <= NearBytes;
+    private bool IsBeforeRun(long end) => _run > 0 && end <= _runStart && _runStart - end <= NearBytes;
 
     private static ApfsException Unreadable(long offset) => new(ApfsErrorCode.IoError, CoreText.T("Recovery.Unreadable", offset));
 
@@ -122,7 +136,8 @@ public sealed class TolerantDevice(IBlockDevice inner, bool ownsInner = false, C
     /// Okunabilen her yeri okur: önce bütünü, olmazsa <paramref name="step"/>'e hizalı parçalar. Okunamayan yer sıfırlanır ve
     /// <paramref name="holes"/>'a eklenir (bitişikler birleşir).
     /// </summary>
-    public static void ReadAround(ReadAt read, long offset, Span<byte> buffer, List<(long Start, long End)> holes, int step = Step)
+    /// <param name="grid">Parçaların hizalandığı yer: kaynağın önünde diskte olmayan bir başlık varsa boyu (yoksa bir kötü blok iki parçayı düşürürdü).</param>
+    public static void ReadAround(ReadAt read, long offset, Span<byte> buffer, List<(long Start, long End)> holes, int step = Step, long grid = 0)
     {
         try
         {
@@ -132,7 +147,7 @@ public sealed class TolerantDevice(IBlockDevice inner, bool ownsInner = false, C
         catch (ApfsException) { }
         for (int done = 0; done < buffer.Length;)
         {
-            int n = (int)Math.Min(buffer.Length - done, step - (offset + done) % step);
+            int n = (int)Math.Min(buffer.Length - done, step - (offset - grid + done) % step);
             var part = buffer.Slice(done, n);
             // Bütünü zaten tek parçaysa yeniden denenmez
             bool ok = false;
@@ -146,6 +161,36 @@ public sealed class TolerantDevice(IBlockDevice inner, bool ownsInner = false, C
             }
             done += n;
         }
+    }
+
+    /// <summary>
+    /// <see cref="ReadAround"/> gibi, parçalar SONDAN başa: ölü bölgenin arkasındaki sağlam yer, bölgeye varmadan okunur. Eksikler yine artan sırada eklenir.
+    /// </summary>
+    public static void ReadAroundFromEnd(ReadAt read, long offset, Span<byte> buffer, List<(long Start, long End)> holes, int step = Step, long grid = 0)
+    {
+        try
+        {
+            read(offset, buffer);
+            return;
+        }
+        catch (ApfsException) { }
+        var bad = new List<(long Start, long End)>();
+        for (int end = buffer.Length; end > 0;)
+        {
+            int n = (int)Math.Min(end, (offset - grid + end - 1) % step + 1);
+            var part = buffer.Slice(end - n, n);
+            bool ok = false;
+            if (n < buffer.Length)
+                try { read(offset + end - n, part); ok = true; }
+                catch (ApfsException) { }
+            if (!ok)
+            {
+                part.Clear();
+                bad.Add((offset + end - n, offset + end));
+            }
+            end -= n;
+        }
+        for (int i = bad.Count - 1; i >= 0; i--) AddHole(holes, bad[i].Start, bad[i].End);
     }
 
     public static void AddHole(List<(long Start, long End)> holes, long start, long end)

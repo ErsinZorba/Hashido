@@ -179,7 +179,8 @@ public static class PartitionLocator
     /// Diskteki APFS kapsayıcılarının kimliği: bölüm konumu/boyu + bölüm başındaki ilk 4 KiB'ın (blok 0) SHA-256'sı.
     /// Takılıyken blok 0'ı yalnızca yazma oturumunun Close'u yazar (macOS bağlı değildir); hizmet onu diski bıraktıktan sonra
     /// çağırır ve yeniden bağlarken kimliği tazeler. Başka bir program diski biçimlendirir ya da üzerine bir görüntü yazarsa
-    /// (aynı UUID'li bir yedek bile) değişir. APFS yoksa boş metin.
+    /// (aynı UUID'li bir yedek bile) değişir. APFS yoksa boş metin. Kapsayıcının UUID'si ve blok 0'ın xid'i de içindedir
+    /// (<see cref="IsLaterState"/>).
     /// </summary>
     public static string Fingerprint(IBlockDevice device)
     {
@@ -188,9 +189,30 @@ public static class PartitionLocator
         {
             var head = new byte[Math.Min(ApfsConstants.MinBlockSize, p.Length)];
             device.Read(p.Offset, head);
-            sb.Append($"{p.Offset}+{p.Length}:{Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(head))};");
+            string uuid = head.Length >= 88 && Bin.U32(head, 32) == ApfsConstants.NxMagic ? Convert.ToHexString(head.AsSpan(72, 16)) : UnknownContainer;
+            sb.Append(System.Globalization.CultureInfo.InvariantCulture,
+                $"{p.Offset}+{p.Length}+{uuid}@{Bin.U64(head, 16)}:{Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(head))};");
         }
         return sb.ToString();
+    }
+
+    /// <summary>Kimlikte UUID yerine: bölümün başında kapsayıcı süper bloğu yok.</summary>
+    private const string UnknownContainer = "-";
+
+    /// <summary>
+    /// <paramref name="now"/>, <paramref name="before"/> kimliğindeki diskin sonraki hâli mi (1.9.9): bölümler aynı yerde ve boyda, kapsayıcılar
+    /// aynı UUID'li, hiçbirinin xid'i küçülmemiş. Disk başka bir sistemde kullanılmaya devam etmiştir (ör. aynı bilgisayardaki macOS);
+    /// biçimlendirme, disk değişimi ya da eski bir yedeğin geri yazılması değildir.
+    /// </summary>
+    public static bool IsLaterState(string before, string now)
+    {
+        var (a, b) = (Containers(before), Containers(now));
+        return a.Count > 0 && a.Count == b.Count
+            && a.Zip(b).All(x => x.First.Place == x.Second.Place && !x.First.Place.EndsWith(UnknownContainer, StringComparison.Ordinal) && x.Second.Xid >= x.First.Xid);
+
+        static List<(string Place, ulong Xid)> Containers(string fingerprint) =>
+            [.. fingerprint.Split(';', StringSplitOptions.RemoveEmptyEntries).Select(p => p.Split('@', ':'))
+                .Select(f => (f[0], ulong.Parse(f[1], System.Globalization.CultureInfo.InvariantCulture)))];
     }
 
     /// <summary>Verilen konumda NXSB süper bloğu var mı?</summary>

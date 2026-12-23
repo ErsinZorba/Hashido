@@ -112,6 +112,13 @@ internal sealed class MainWindow : Window
                 _shownOnce = true;
                 var area = OpenWindows.ActiveWorkArea();
                 double s = OpenWindows.Scale(h);
+                // Ölçek pencerenin açılacağı ekranınki: tutamak başka ölçekli bir ekranda kurulmuş olabilir
+                double height = TrayModel.WindowHeight(Height, area.Height, OpenWindows.ScaleAt(area));
+                if (height < Height)
+                {
+                    MinHeight = Math.Min(MinHeight, height);
+                    Height = height;
+                }
                 Left = (area.Left + (area.Width - Width * s) / 2) / s;
                 Top = (area.Top + Math.Max(0, (area.Height - Height * s) / 2)) / s;
             }

@@ -151,6 +151,7 @@ internal sealed class ImageHost
                 return OpenFirst(r.Seq);
             case ImageRequest.Unlock: Unlock(r); return true;
             case ImageRequest.Busy: Reply(new ImageReply(ImageReply.Busy, r.Seq, Ok: BusyDrives().Count == 0)); return true;
+            case ImageRequest.Recheck: Reply(Recheck(r.Seq)); return true;
             case ImageRequest.Eject: return !Eject(r);
             default: return true;
         }
@@ -163,7 +164,11 @@ internal sealed class ImageHost
     {
         try
         {
-            var content = OpenContent();
+            if (OpenContent() is not { } content)
+            {
+                Failed(seq, WinText.U("Image.KeepsChanging"), ApfsErrorCode.IoError);
+                return false;
+            }
             if (content.Containers.Count + content.Hfs.Count == 0)
             {
                 content.Dispose();
@@ -181,14 +186,27 @@ internal sealed class ImageHost
         }
         catch (ApfsException e)
         {
-            ServiceLog.Write(WinText.T("Image.LogFailed", _path, e.Message));
-            Reply(new ImageReply(ImageReply.Error, seq, Message: e.Message, Code: e.Code.ToString(), Ok: false));
+            Failed(seq, Text(e), e.Code, e.Message);
             return false;
         }
     }
 
-    /// <summary>Görüntüyü ve bölümlerini açar; açılırken değişen içerik yeniden açılır.</summary>
-    private Content OpenContent()
+    private void Failed(int seq, string message, ApfsErrorCode code, string? log = null)
+    {
+        ServiceLog.Write(WinText.T("Image.LogFailed", _path, log ?? message));
+        Reply(new ImageReply(ImageReply.Error, seq, Message: message, Code: code.ToString(), Ok: false));
+    }
+
+    /// <summary>
+    /// Hatanın kullanıcıya söylenen hâli. Bozuk yapının metinleri diskler için yazılmıştır ("diskiniz hasarlı olabilir, Mac'te İlk Yardım"); görüntüde bozuk olan
+    /// çoğunlukla yarım inmiş ya da eksik kopyalanmış dosyadır, disk değil.
+    /// </summary>
+    private static string Text(ApfsException e) => e.Code is ApfsErrorCode.Corrupt or ApfsErrorCode.ChecksumMismatch or ApfsErrorCode.NoValidCheckpoint
+        ? WinText.U("Image.Damaged") + (string.IsNullOrEmpty(e.Detail) ? "" : $" ({e.Detail})")
+        : e.Message;
+
+    /// <summary>Görüntüyü ve bölümlerini açar; açılırken değişen içerik yeniden açılır. On denemede de değişiyorsa null.</summary>
+    private Content? OpenContent()
     {
         for (int attempt = 0; ; attempt++)
         {
@@ -212,7 +230,8 @@ internal sealed class ImageHost
                     int i = survey.Apfs.Count + content.Hfs.Count;
                     version.Append(PartitionLocator.HfsFingerprint(content.Image, p));
                     try { content.Hfs.Add((i, SourceOpener.OpenHfs(content.Image, p, ownsDevice: false), null)); }
-                    catch (ApfsException e) when (e.Code is not ApfsErrorCode.IoError) { content.Hfs.Add((i, null, e)); }
+                    // Süre aşımı da yalnız bu bölümün sorunudur: öbürleri açılır, dosyanın kendisi okunabiliyor
+                    catch (ApfsException e) when (e.Code is not ApfsErrorCode.IoError || e.DetailKey == "Hfs.OpenTimeout") { content.Hfs.Add((i, null, e)); }
                 }
                 content.Version = version.ToString();
                 if (content.Image.Watch(survey, content.Containers.Where(x => x.Container is not null).Select(x => (survey.Apfs[x.Index], x.Container!))))
@@ -227,7 +246,7 @@ internal sealed class ImageHost
                 throw;
             }
             content.Dispose();
-            if (attempt == 9) throw new ApfsException(ApfsErrorCode.IoError, WinText.U("Image.Refreshing"));
+            if (attempt == 9) return null;
             Thread.Sleep(200);
         }
     }
@@ -239,29 +258,32 @@ internal sealed class ImageHost
     /// <returns>Süreç sürüyor.</returns>
     private bool Settle()
     {
+        ApfsException? error = null;
         try
         {
-            var content = OpenContent();
-            if (content.Version != _lastVersion)
+            if (OpenContent() is { } content)
             {
-                (_lastVersion, _failedLooks) = (content.Version, 0);
-                content.Dispose();
+                if (content.Version != _lastVersion)
+                {
+                    (_lastVersion, _failedLooks) = (content.Version, 0);
+                    content.Dispose();
+                    return true;
+                }
+                MountAll(content);
+                _settling = false;
+                Reply(new ImageReply(ImageReply.Mounted, Volumes: Statuses()));
                 return true;
             }
-            MountAll(content);
         }
         catch (ApfsException e)
         {
             Close();
-            _lastVersion = null;
-            if (++_failedLooks < MaxFailedLooks) return true;
-            ServiceLog.Write(WinText.T("Image.LogFailed", _path, e.Message));
-            Reply(new ImageReply(ImageReply.Error, Message: e.Message, Code: e.Code.ToString(), Ok: false));
-            return false;
+            error = e;
         }
-        _settling = false;
-        Reply(new ImageReply(ImageReply.Mounted, Volumes: Statuses()));
-        return true;
+        _lastVersion = null;
+        if (++_failedLooks < MaxFailedLooks) return true;
+        Failed(0, error is null ? WinText.U("Image.KeepsChanging") : Text(error), error?.Code ?? ApfsErrorCode.IoError, error?.Message);
+        return false;
     }
 
     // ---------------- Bağlama ----------------
@@ -274,7 +296,7 @@ internal sealed class ImageHost
         {
             if (c is null)
             {
-                rows.Add(new Row(i, 0, _title) { Message = error!.Message });
+                rows.Add(new Row(i, 0, _title) { Message = Text(error!) });
                 continue;
             }
             var seen = new HashSet<ulong>();
@@ -291,12 +313,12 @@ internal sealed class ImageHost
                 if (r.Volume is { } v) MountRow(row, v);
                 else if (r.Role is { } role && !ApfsVolume.IsUserVisibleRole(role)) row.State = VolumeStatus.Hidden;
                 else if (r.Error!.Code == ApfsErrorCode.Encrypted) MarkLocked(row);
-                else row.Message = r.Error.Message;
+                else row.Message = Text(r.Error);
             }
         }
         foreach (var (i, v, error) in content.Hfs)
         {
-            var row = new Row(i, 0, v?.Name ?? _title) { Format = VolumeStatus.HfsPlus, Message = error?.Message };
+            var row = new Row(i, 0, v?.Name ?? _title) { Format = VolumeStatus.HfsPlus, Message = error is null ? null : Text(error) };
             rows.Add(row);
             if (v is not null) MountRow(row, v);
         }
@@ -327,7 +349,7 @@ internal sealed class ImageHost
         {
             v.Dispose();
             row.State = VolumeStatus.Failed;
-            row.Message = e.Message;
+            row.Message = Text(e);
             ServiceLog.Write(WinText.T("Image.LogFailed", _path, e.Message));
         }
     }
@@ -377,7 +399,7 @@ internal sealed class ImageHost
         }
         catch (ApfsException e)
         {
-            Reply(new ImageReply(ImageReply.Unlocked, r.Seq, Statuses(), e.Message, e.Code.ToString(), Ok: false));
+            Reply(new ImageReply(ImageReply.Unlocked, r.Seq, Statuses(), Text(e), e.Code.ToString(), Ok: false));
         }
     }
 
@@ -405,6 +427,22 @@ internal sealed class ImageHost
             _warned[key] = now;
         }
         Reply(new ImageReply(ImageReply.Warning, Message: reachable ? message : WinText.U("Image.Unreachable", _title)));
+    }
+
+    /// <summary>
+    /// Kullanıcı aynı yolu yeniden açtı. Dosyanın silinmiş olması sorun değildir (indirip açtıktan sonra silmek olağan), sürücü okudukça geçerlidir. Yoldaki dosya
+    /// başka bir nedenle açılamıyorsa (yenisi daha kopyalanıyor) neden söylenir: eski içerik yenisiymiş gibi gösterilmesin.
+    /// </summary>
+    private ImageReply Recheck(int seq)
+    {
+        if (_content?.Image is not { } image) return new(ImageReply.Rechecked, seq); // durulmasını bekliyor: zaten yeniden açılacak
+        try { return new(ImageReply.Rechecked, seq, Ok: image.IsCurrent()); }
+        catch (ApfsException e)
+        {
+            try { image.Check(); }
+            catch (ApfsException) { return new(ImageReply.Rechecked, seq, Message: WinText.U("Image.Unreachable", _title), Ok: false); }
+            return e.Code == ApfsErrorCode.NotFound ? new(ImageReply.Rechecked, seq) : new(ImageReply.Rechecked, seq, Message: e.Message, Ok: false);
+        }
     }
 
     // ---------------- Çıkarma ----------------

@@ -318,7 +318,8 @@ internal sealed class ApfsSalvage
     /// Kayıp aralığı olan birimlerin o aralığa düşen, ağaçtan düşmüş yaprakları toplanır. Bilinen en yeni işlemden yeni olan her şey önceki
     /// biçimlendirmeden kalmadır, atılır. Hâli değişen birim yeniden okunmalıdır (<see cref="VolumeState.Walk"/> null).
     /// </summary>
-    public void Scan(Action<long, long>? progress = null)
+    /// <param name="retrySkipped">Ölü bölgede denenmeden atlanan yerleri yeniden okunabilir yapar (<see cref="TolerantDevice.RetrySkipped"/>).</param>
+    public void Scan(Action<long, long>? progress = null, Func<bool>? retrySkipped = null)
     {
         uint bs = _reader.BlockSize;
         ulong newest = _superblocks[0].Xid;
@@ -336,17 +337,35 @@ internal sealed class ApfsSalvage
         var search = new ApfsNodes(_reader, ApfsConstants.TypeFsTree, 0, null, KeyOrder.Fs);
         long found = 0;
         ulong total = Math.Min(_reader.BlockCount, _superblocks[0].BlockCount);
-        var holes = new List<(long, long)>();
+        var holes = new List<(long Start, long End)>();
+        var missed = new List<(long Start, long End)>(); // okunmayan bloklar, sıralı
         for (ulong at = 0; at < total;)
         {
             int count = (int)Math.Min((ulong)(buffer.Length / bs), total - at);
             var span = buffer.AsSpan(0, count * (int)bs);
             holes.Clear();
             using (TolerantDevice.Bulk()) TolerantDevice.ReadAround(_device.Read, (long)(at * bs), span, holes);
+            foreach (var (start, end) in holes)
+            {
+                long first = start / bs * bs, last = (end + bs - 1) / bs * bs;
+                if (missed.Count > 0 && missed[^1].End >= first) missed[^1] = (missed[^1].Start, Math.Max(missed[^1].End, last));
+                else missed.Add((first, last));
+            }
             for (int i = 0; i < count; i++) Examine(at + (ulong)i, buffer.AsSpan(i * (int)bs, (int)bs));
             at += (ulong)count;
             progress?.Invoke((long)(at * bs), (long)(total * bs));
         }
+        // Atlananların arasında sağlam kayıtlar da var: bir tur daha, sondan başa
+        if (missed.Count > 0 && retrySkipped?.Invoke() == true)
+            for (int m = missed.Count - 1; m >= 0; m--)
+                for (long end = missed[m].End; end > missed[m].Start;)
+                {
+                    int n = (int)Math.Min((end - 1) % buffer.Length + 1, end - missed[m].Start);
+                    end -= n;
+                    holes.Clear();
+                    using (TolerantDevice.Bulk()) TolerantDevice.ReadAroundFromEnd(_device.Read, end, buffer.AsSpan(0, n), holes);
+                    for (int i = 0; i < n; i += (int)bs) Examine((ulong)(end + i) / bs, buffer.AsSpan(i, (int)bs));
+                }
         foreach (var v in scanned) v.Scanned = !Improve(v);
 
         void Examine(ulong address, ReadOnlySpan<byte> raw)
@@ -551,7 +570,9 @@ internal sealed class ApfsSalvage
             if (AnyOld(id, JType.Inode)) return true;
             if (_volume.TryGetInode(id) is not { } inode) return true;
             if (inode.HasDataStream && AnyOld(inode.PrivateId, JType.FileExtent)) return true;
-            if (!inode.IsCompressed && !inode.IsSymlink) return false;
+            // Veri çatalı boş dosyanın içeriği kaynak çatalındadır: onun kaydı da eski olabilir
+            bool inFork = inode.IsRegularFile && inode.DataSize == 0 && (inode.InternalFlags & Inode.InternalHasRsrcFork) != 0;
+            if (!inode.IsCompressed && !inode.IsSymlink && !inFork) return false;
             return AnyOld(id, JType.Xattr)
                 || _volume.ListXattrs(id).Any(x => (x.Flags & ApfsVolume.XattrDataStream) != 0 && x.Data.Length >= 8 && AnyOld(Bin.U64(x.Data, 0), JType.FileExtent));
         }
@@ -578,13 +599,22 @@ internal sealed class ApfsSalvage
             }
         }
 
-        public List<(ulong Start, ulong End)> Missing(Inode inode)
+        public List<(ulong Start, ulong End)> Missing(Inode inode) =>
+            inode.IsCompressed || inode.DataSize == 0 ? [] : MissingIn(inode.PrivateId, inode.DataSize, (inode.InternalFlags & Inode.InternalIsSparse) != 0);
+
+        /// <summary>Çatal kendi veri akışındaysa onun, dosyanınki gibi; kaydın içine gömülüyse eksiği olamaz.</summary>
+        public List<(ulong Start, ulong End)> MissingFork(Inode inode)
+        {
+            foreach (var (name, flags, data) in _volume.ListXattrs(inode.Id))
+                if (name == Compression.Decmpfs.ResourceForkName && (flags & ApfsVolume.XattrDataStream) != 0 && data.Length >= 16) return MissingIn(Bin.U64(data, 0), Bin.U64(data, 8), sparse: false);
+            return [];
+        }
+
+        private List<(ulong Start, ulong End)> MissingIn(ulong stream, ulong size, bool sparse)
         {
             var list = new List<(ulong, ulong)>();
-            if (inode.IsCompressed || inode.DataSize == 0) return list;
-            ulong end = 0, size = inode.DataSize, blocks = _volume.Container.Reader.BlockCount;
-            bool sparse = (inode.InternalFlags & Inode.InternalIsSparse) != 0;
-            foreach (var e in _volume.GetExtents(inode.PrivateId))
+            ulong end = 0, blocks = _volume.Container.Reader.BlockCount;
+            foreach (var e in _volume.GetExtents(stream))
             {
                 if (e.LogicalOffset > end && !sparse) Add(end, e.LogicalOffset); // deliği olmayan dosyada boşluk = eksik kayıt
                 end = e.LogicalOffset + e.Length;

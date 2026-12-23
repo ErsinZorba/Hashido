@@ -269,11 +269,17 @@
   <data name="Image.Busy" xml:space="preserve">
     <value>Eine Datei in "{0}" ist geöffnet oder wird gerade kopiert ({1}). Wenn Sie jetzt auswerfen, bricht das Kopieren ab; die Image-Datei selbst ändert sich nicht.</value>
   </data>
+  <data name="Image.Damaged" xml:space="preserve">
+    <value>Dieses Image ist beschädigt oder unvollständig. Wenn es heruntergeladen oder kopiert wurde, besorgen Sie die Datei erneut.</value>
+  </data>
   <data name="Image.FileType" xml:space="preserve">
     <value>Mac-Disk-Images</value>
   </data>
   <data name="Image.HostGone" xml:space="preserve">
     <value>"{0}" wurde unerwartet geschlossen; das Laufwerk wurde entfernt. Sie können es erneut öffnen.</value>
+  </data>
+  <data name="Image.KeepsChanging" xml:space="preserve">
+    <value>Das Image wurde während des Öffnens ständig geändert. Öffnen Sie es erneut, wenn der Mac mit dem Schreiben fertig ist.</value>
   </data>
   <data name="Image.MenuFile" xml:space="preserve">
     <value>Image-Datei (.dmg, .sparseimage)…</value>
@@ -282,7 +288,7 @@
     <value>Bundle-Ordner (.sparsebundle)…</value>
   </data>
   <data name="Image.NoVolume" xml:space="preserve">
-    <value>Diese Datei enthält kein Mac-Volume (APFS oder HFS+).</value>
+    <value>Diese Datei enthält kein Mac-Volume (APFS oder HFS+). Wenn sie heruntergeladen oder kopiert wurde, ist sie möglicherweise unvollständig; besorgen Sie die Datei erneut.</value>
   </data>
   <data name="Image.OpenFailed" xml:space="preserve">
     <value>"{0}" konnte nicht geöffnet werden</value>
@@ -507,7 +513,7 @@
     <value>Ein Volume, dessen Eintrag nicht gefunden wurde</value>
   </data>
   <data name="Recovery.VolumeNoPassword" xml:space="preserve">
-    <value>übersprungen, kein Kennwort angegeben</value>
+    <value>übersprungen, kein Passwort angegeben</value>
   </data>
   <data name="Recovery.Volumes" xml:space="preserve">
     <value>Zu kopierende Volumes</value>
@@ -523,6 +529,9 @@
   </data>
   <data name="Release.SafeToRemove" xml:space="preserve">
     <value>wurde für das sichere Entfernen getrennt; Sie können das Kabel jetzt abziehen</value>
+  </data>
+  <data name="Release.Sentence" xml:space="preserve">
+    <value>{0} {1}.</value>
   </data>
   <data name="Release.ServiceStopped" xml:space="preserve">
     <value>wurde getrennt, weil der Dienst beendet wurde</value>
@@ -737,6 +746,9 @@
   <data name="Update.Updated" xml:space="preserve">
     <value>{0} wurde auf Version {1} aktualisiert.</value>
   </data>
+  <data name="Update.WorkInProgress" xml:space="preserve">
+    <value>Das Update kann jetzt nicht installiert werden. In einem anderen Fenster oder in der Sitzung eines anderen Benutzers werden Dateien kopiert oder gerettet, oder ein Disk-Image ist geöffnet. Versuchen Sie es erneut, wenn das abgeschlossen ist.</value>
+  </data>
   <data name="Volume.DefaultName" xml:space="preserve">
     <value>Volume {0}</value>
   </data>
@@ -846,6 +858,9 @@ Das Schreiben ist EXPERIMENTELL. Stellen Sie sicher, dass Sie eine Sicherung Ihr
   <data name="Recovery.ReportUnread" xml:space="preserve">
     <value>Überhaupt nicht lesbar, nicht kopiert: {0:N0}</value>
   </data>
+  <data name="Recovery.ReportMacOnly" xml:space="preserve">
+    <value>Nicht kopiert, Inhalt nur im Mac-eigenen Teil: {0:N0}</value>
+  </data>
   <data name="Recovery.ReportNotWritten" xml:space="preserve">
     <value>Konnten nicht ins Ziel geschrieben werden: {0:N0}</value>
   </data>
@@ -857,6 +872,15 @@ Das Schreiben ist EXPERIMENTELL. Stellen Sie sicher, dass Sie eine Sicherung Ihr
   </data>
   <data name="Recovery.ListUnread" xml:space="preserve">
     <value>Nicht lesbare Dateien:</value>
+  </data>
+  <data name="Recovery.ListMacOnly" xml:space="preserve">
+    <value>Nicht kopierte Dateien, deren Inhalt nur im Mac-eigenen Teil (Resource Fork) liegt:</value>
+  </data>
+  <data name="Recovery.ListMacPart" xml:space="preserve">
+    <value>Dateien, deren Inhalt im Mac-eigenen Teil (Resource Fork) liegt; er wurde daneben als Datei gespeichert, deren Name mit „._“ beginnt. Um sie am Mac zu verwenden, kopieren Sie beide Dateien zusammen auf einen mit exFAT oder FAT32 formatierten Datenträger und öffnen Sie diesen am Mac; auf einem NTFS-Datenträger fügt der Mac sie nicht zusammen:</value>
+  </data>
+  <data name="Recovery.ListExtraMac" xml:space="preserve">
+    <value>Kopierte Dateien, deren zusätzliche Mac-Daten (Resource Fork) nicht kopiert wurden:</value>
   </data>
   <data name="Recovery.ListNotWritten" xml:space="preserve">
     <value>Dateien, die nicht ins Ziel geschrieben werden konnten:</value>

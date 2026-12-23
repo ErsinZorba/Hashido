@@ -37,6 +37,8 @@ internal interface ISalvagedTree : IDisposable
     bool ContentIsOld(ulong id);
     /// <summary>İçeriğin kaydı kayıp ya da disk dışını gösteren bölümleri, sıralı; o yerler sıfır değil, eksiktir.</summary>
     List<(ulong Start, ulong End)> Missing(Inode inode);
+    /// <summary>Kaynak çatalının kaydı kayıp ya da disk dışını gösteren bölümleri, sıralı.</summary>
+    List<(ulong Start, ulong End)> MissingFork(Inode inode);
     /// <summary>Dosyanın gerçek delikleri (hiç yazılmamış, sıfır okunan yerler), sıralı.</summary>
     List<(ulong Start, ulong End)> Holes(Inode inode);
 }

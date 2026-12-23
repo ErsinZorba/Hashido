@@ -139,6 +139,7 @@ internal static class RecoverCommand
         Console.WriteLine(WinText.U("Recovery.ReportIncomplete", r.Incomplete));
         Console.WriteLine(WinText.U("Recovery.ReportOld", r.Old, r.OldIncomplete));
         Console.WriteLine(WinText.U("Recovery.ReportUnread", r.Unread));
+        if (r.MacOnly > 0) Console.WriteLine(WinText.U("Recovery.ReportMacOnly", r.MacOnly));
         if (r.NotWritten > 0) Console.WriteLine(WinText.U("Recovery.ReportNotWritten", r.NotWritten));
         if (r.RecordsLost) Console.WriteLine(WinText.U("Recovery.ReportRecordsLost"));
         Console.WriteLine(WinText.U("Recovery.ReportWarning"));

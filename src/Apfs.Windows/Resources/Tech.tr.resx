@@ -367,6 +367,9 @@ HFS+ diskler: info, ls, extract ve mount; check ve dump yalnız APFS'te çalış
   <data name="Raw.LengthQueryFailedDetail" xml:space="preserve">
     <value>disk boyutu alınamadı: {0}</value>
   </data>
+  <data name="Raw.NoMedium" xml:space="preserve">
+    <value>{0}: aygıtta ortam yok (boş kart okuyucu yuvası)</value>
+  </data>
   <data name="Raw.ReadAdminRequired" xml:space="preserve">
     <value>{0}: ham diski okumak için yönetici yetkisi gerekir</value>
   </data>
@@ -414,6 +417,9 @@ HFS+ diskler: info, ls, extract ve mount; check ve dump yalnız APFS'te çalış
   </data>
   <data name="Svc.AttachStopped" xml:space="preserve">
     <value>{0}: hizmet durduruluyor; taramada bağlanan birimler ayrıldı.</value>
+  </data>
+  <data name="Svc.DiskContinuedElsewhere" xml:space="preserve">
+    <value>{0}: disk, bilgisayar uyurken başka bir sistemde kullanılmış; yeniden okunuyor.</value>
   </data>
   <data name="Svc.DiskNotReady" xml:space="preserve">
     <value>{0} henüz hazır değil; {1} saniyeye kadar uyarı vermeden yeniden denenecek: {2}</value>
@@ -513,6 +519,12 @@ HFS+ diskler: info, ls, extract ve mount; check ve dump yalnız APFS'te çalış
   </data>
   <data name="Svc.RecoveryStarted" xml:space="preserve">
     <value>{0}: kurtarma başladı</value>
+  </data>
+  <data name="Svc.RemovalAsked" xml:space="preserve">
+    <value>{0}: Windows diski çıkarmak istedi; tanıtıcıları kapatıldı, sonucu bekleniyor.</value>
+  </data>
+  <data name="Svc.RemovalRefused" xml:space="preserve">
+    <value>{0}: Windows diski çıkarmadı (başka bir program kullanıyor); yeniden bağlanıyor.</value>
   </data>
   <data name="Svc.ReportDropped" xml:space="preserve">
     <value>"{0}" rapor olayı kuyruğa alınmadı (şemaya uymuyor: {1}).</value>

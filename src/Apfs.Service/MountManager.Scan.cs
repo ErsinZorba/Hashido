@@ -112,7 +112,7 @@ internal sealed partial class MountManager
                 device?.Dispose();
             }
         }
-        CheckForRemovedDisks();
+        if (CheckForRemovedDisks()) ScanRequested?.Invoke();
     }
 
     /// <summary>Aygıtın anlamlı adı; geliştirme modunda görüntülerin adı <c>APFS_DEV_DISK_MODEL</c>'den (hepsine aynı).</summary>
@@ -137,25 +137,28 @@ internal sealed partial class MountManager
     /// <summary>
     /// Takılan diskin aygıtı birkaç saniye hazır olmayabilir (ARM sanal makinesinde her takışta "Var olmayan bir aygıt", disk
     /// 5–16 sn sonra bağlanıyordu). İlk okuma hatasından sonra bu süre boyunca uyarı yerine sessizce (1 sn gecikmeli tarama
-    /// isteğiyle) yeniden denenir; süre dolunca uyarı eskisi gibi çıkar ve 15 sn'lik zamanlayıcıya dönülür.
+    /// isteğiyle) yeniden denenir; süre dolunca uyarı eskisi gibi çıkar ve 15 sn'lik zamanlayıcıya dönülür. Boş kart okuyucu yuvası (1.9.9)
+    /// arıza değildir: süre dolunca da uyarı ve günlük satırı yok.
     /// </summary>
     private static readonly TimeSpan UnreadableGrace = TimeSpan.FromSeconds(20);
 
-    /// <summary>Disk anahtarı → okunamadığı ilk an (<see cref="Environment.TickCount64"/>, <see cref="_gate"/> altında); okunabilince ya
-    /// da kaybolunca silinir.</summary>
-    private readonly Dictionary<string, long> _unreadableSince = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Disk anahtarı → okunamadığı ilk an (<see cref="Environment.TickCount64"/>, <see cref="_gate"/> altında) ve o an yuvası boş
+    /// muydu; okunabilince ya da kaybolunca silinir. Boş yuva başka bir hata vermeye başlarsa (kart takıldı) süre baştan başlar.</summary>
+    private readonly Dictionary<string, (long Since, bool NoMedium)> _unreadableSince = new(StringComparer.OrdinalIgnoreCase);
 
     private void OnDiskUnreadable(string key, Exception e)
     {
         long now = Environment.TickCount64; // tekdüze saat
-        bool first, warn = false;
+        bool first, warn = false, noMedium = RawDiskDevice.IsNoMedium(e);
         TimeSpan elapsed;
         lock (_gate)
         {
-            first = !_unreadableSince.TryGetValue(key, out long since);
-            if (first) _unreadableSince[key] = since = now;
-            elapsed = TimeSpan.FromMilliseconds(now - since);
-            if (elapsed >= UnreadableGrace) warn = _unreadableWarned.Add(key);
+            first = !_unreadableSince.TryGetValue(key, out var known) || (known.NoMedium && !noMedium);
+            if (first) known.Since = now;
+            _unreadableSince[key] = known = (known.Since, noMedium);
+            elapsed = TimeSpan.FromMilliseconds(now - known.Since);
+            if (noMedium) _unreadableWarned.Remove(key); // kart çıkarıldı: sıradaki kartın uyarısı onunkine sayılmasın
+            else if (elapsed >= UnreadableGrace) warn = _unreadableWarned.Add(key);
         }
         if (elapsed < UnreadableGrace)
         {
@@ -163,6 +166,7 @@ internal sealed partial class MountManager
             ScanRequested?.Invoke();
             return;
         }
+        if (noMedium) return;
         // Okunamaz kaldığı sürece BİR kez (önceden takılı kaldıkça dakikada bir yineleniyordu); AddNotice kilit dışında
         string text = WinText.U("Notice.DiskUnreadable", key, e.Message), level = "uyarı"; // Notice.Level protokol anahtarı
         if (warn) AddNotice(level, text);
@@ -192,7 +196,8 @@ internal sealed partial class MountManager
         if (_imageSources is not null)
         {
             // Yalnız geliştirme modu (testler): her görüntünün ilk N açılışı okuma hatası verir (takılan diskin aygıtı henüz
-            // hazır değil). Her deneme günlüğe yazılır; testler tarama sıklığını buradan sayar.
+            // hazır değil). Her deneme günlüğe yazılır; testler tarama sıklığını buradan sayar. APFS_DEV_OPEN_ERROR="nomedium@<dosya>": dosya
+            // durdukça hata "yuvada ortam yok" (boş kart okuyucu), sonra sıradan okuma hatası.
             int.TryParse(Environment.GetEnvironmentVariable("APFS_DEV_OPEN_FAILURES"), out int failures);
             foreach (var path in _imageSources)
                 yield return (path, () =>
@@ -204,6 +209,9 @@ internal sealed partial class MountManager
                         if (n <= failures)
                         {
                             ServiceLog.Write($"APFS_DEV_OPEN_FAILURES #{n}");
+                            if (Environment.GetEnvironmentVariable("APFS_DEV_OPEN_ERROR") is { } error && error.StartsWith("nomedium@", StringComparison.Ordinal)
+                                && File.Exists(error["nomedium@".Length..]))
+                                throw new ApfsException(ApfsErrorCode.IoError, WinText.T("Raw.NoMedium", path));
                             throw new ApfsException(ApfsErrorCode.IoError, "APFS_DEV_OPEN_FAILURES");
                         }
                     }

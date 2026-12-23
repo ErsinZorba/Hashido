@@ -57,6 +57,10 @@ internal static class OpenWindows
     /// <summary>Pencerenin ekran ölçeği (96 DPI = 1).</summary>
     public static double Scale(IntPtr h) => h == IntPtr.Zero ? 1 : GetDpiForWindow(h) / 96.0;
 
+    /// <summary>Dikdörtgenin bulunduğu ekranın ölçeği (96 DPI = 1).</summary>
+    public static double ScaleAt(RECT r) =>
+        GetDpiForMonitor(MonitorFromRect(ref r, MONITOR_DEFAULTTONEAREST), MDT_EFFECTIVE_DPI, out uint dpi, out _) == 0 ? dpi / 96.0 : 1;
+
     /// <summary>
     /// "Ekranın ortası" (WinForms CenterScreen): ön plandaki pencerenin, o yoksa imlecin bulunduğu ekranın çalışma alanı (Ek A S3).
     /// </summary>

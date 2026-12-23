@@ -93,7 +93,7 @@ public sealed class RawDiskDevice : IBlockDevice
     /// Bu adlı aygıt hâlâ var mı ("Güvenle çıkar"dan sonra yalnız ayrılmış disk, 1.8.2). Yalnız "bulunamadı" yok sayılır:
     /// erişim reddi ya da yanıtsız aygıt VAR demektir (ayrılmış disk kendiliğinden yeniden bağlanmasın). Önceden aygıt öneksiz
     /// adla açılıyordu (göreli dosya yolu → her seferinde "bulunamadı"): çıkarılamayan disk (iç disk, VHD) 15–30 sn sonra yeniden
-    /// bağlanıyordu.
+    /// bağlanıyordu. 1.9.9: boş kart okuyucu yuvası da yok sayılır (kart çıkarılmış; aynı yuvaya takılan kart yeni disktir).
     /// </summary>
     public static bool IsPresent(string deviceName)
     {
@@ -102,8 +102,23 @@ public sealed class RawDiskDevice : IBlockDevice
             using var device = new RawDiskDevice(DevicePathOf(deviceName));
             return true;
         }
-        catch (ApfsException e) { return e.Code != ApfsErrorCode.NotFound; }
+        catch (ApfsException e) { return CountsAsPresent(e); }
     }
+
+    /// <summary>Açılışı bu hatayla düşen aygıt takılı mı.</summary>
+    internal static bool CountsAsPresent(ApfsException e) => e.Code != ApfsErrorCode.NotFound && !IsNoMedium(e);
+
+    /// <summary>Aygıt var, içinde ortam yok (boş kart okuyucu yuvası): arıza değil.</summary>
+    public static bool IsNoMedium(Exception e) => e is ApfsException { DetailKey: "Raw.NoMedium" };
+
+    /// <summary>
+    /// Windows hatası "ortam yok" mu demek: ERROR_NOT_READY (21) ya da ERROR_NO_MEDIA_IN_DRIVE (1112), yalnız ortamı çıkarılabilir aygıtta.
+    /// Aynı kodu veren sabit disk hazır olmayan ya da arızalı bir disktir (uyarı sürer).
+    /// </summary>
+    internal static bool MeansNoMedium(int error, bool removableMedia) => removableMedia && error is 21 or 1112;
+
+    private static ApfsException NoMedium(string devicePath, int error) =>
+        new(ApfsErrorCode.IoError, WinText.T("Raw.NoMedium", devicePath)) { NativeError = error };
 
     public RawDiskDevice(string devicePath) : this(devicePath, DefaultOpenTimeout, null) { }
 
@@ -139,9 +154,9 @@ public sealed class RawDiskDevice : IBlockDevice
         // Bilgi sorguları eşzamanlı tanıtıcıyla (bindirmeli tanıtıcıda OVERLAPPED'sız DeviceIoControl tanımsız davranır)
         using (var info = OpenChecked(devicePath, overlapped: false))
         {
-            length = QueryLength(info);
+            (busType, model, bool removableMedia) = QueryDescriptor(info); // boydan önce: boş yuvada boy okunamaz
+            length = QueryLength(info, devicePath, removableMedia);
             sectorSize = SectorSizeQuery.Query(info);
-            (busType, model) = QueryDescriptor(info);
         }
         return new Opened(length, sectorSize, busType, OpenChecked(devicePath, overlapped: true), model);
     }
@@ -229,6 +244,12 @@ public sealed class RawDiskDevice : IBlockDevice
         if (!handle.IsInvalid) return handle;
         int err = Marshal.GetLastPInvokeError();
         handle.Dispose();
+        if (MeansNoMedium(err, removableMedia: true))
+        {
+            // Okuma tanıtıcısı açılmıyor: aygıtın türü erişimsiz (0) bir açılıştan öğrenilir
+            using var info = CreateFileW(devicePath, 0, FileShareRead | FileShareWrite, IntPtr.Zero, OpenExisting, 0, IntPtr.Zero);
+            if (!info.IsInvalid && MeansNoMedium(err, QueryDescriptor(info).RemovableMedia)) throw NoMedium(devicePath, err);
+        }
         throw err switch
         {
             5 => new ApfsException(ApfsErrorCode.AccessDenied, WinText.T("Raw.ReadAdminRequired", devicePath)),
@@ -294,11 +315,15 @@ public sealed class RawDiskDevice : IBlockDevice
     private ApfsException TimedOut() =>
         new(ApfsErrorCode.IoError, WinText.T("Raw.ReadTimedOut", Path, (int)Math.Round(ReadTimeout.TotalSeconds)));
 
-    private static long QueryLength(SafeFileHandle handle)
+    private static long QueryLength(SafeFileHandle handle, string devicePath, bool removableMedia)
     {
         Span<byte> outBuf = stackalloc byte[8];
         if (!DeviceIoControl(handle, IoctlDiskGetLengthInfo, IntPtr.Zero, 0, ref MemoryMarshal.GetReference(outBuf), 8, out _, IntPtr.Zero))
-            throw new ApfsException(ApfsErrorCode.IoError, WinText.T("Raw.LengthQueryFailedDetail", new Win32Exception(Marshal.GetLastPInvokeError()).Message));
+        {
+            int err = Marshal.GetLastPInvokeError();
+            throw MeansNoMedium(err, removableMedia) ? NoMedium(devicePath, err)
+                : new ApfsException(ApfsErrorCode.IoError, WinText.T("Raw.LengthQueryFailedDetail", new Win32Exception(err).Message));
+        }
         return BitConverter.ToInt64(outBuf);
     }
 
@@ -314,7 +339,7 @@ public sealed class RawDiskDevice : IBlockDevice
     /// </summary>
     public string? Model => _model;
 
-    private static (int? BusType, string? Model) QueryDescriptor(SafeFileHandle handle)
+    private static (int? BusType, string? Model, bool RemovableMedia) QueryDescriptor(SafeFileHandle handle)
     {
         Span<byte> query = stackalloc byte[12]; // PropertyId = StorageDeviceProperty (0), QueryType = PropertyStandardQuery (0)
         query.Clear();
@@ -324,14 +349,14 @@ public sealed class RawDiskDevice : IBlockDevice
         {
             fixed (byte* q = query)
                 if (!DeviceIoControl(handle, IoctlStorageQueryProperty, (IntPtr)q, 12, ref MemoryMarshal.GetReference(outBuf), 512, out n, IntPtr.Zero) || n < 32)
-                    return (null, null);
+                    return (null, null, false);
         }
         {
             var returned = outBuf[..(int)Math.Min(n, 512)];
-            // STORAGE_DEVICE_DESCRIPTOR: VendorIdOffset (12), ProductIdOffset (16) → sıfırla biten ASCII; 0 = yok
+            // STORAGE_DEVICE_DESCRIPTOR: RemovableMedia (10), VendorIdOffset (12), ProductIdOffset (16) → sıfırla biten ASCII; 0 = yok
             string vendor = AsciiAt(returned, BitConverter.ToUInt32(returned[12..])), product = AsciiAt(returned, BitConverter.ToUInt32(returned[16..]));
             string model = $"{vendor} {product}".Trim();
-            return (BitConverter.ToInt32(returned[28..]), model.Length > 0 ? model : null); // BusType
+            return (BitConverter.ToInt32(returned[28..]), model.Length > 0 ? model : null, returned[10] != 0); // BusType
         }
     }
 

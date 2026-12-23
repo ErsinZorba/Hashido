@@ -36,6 +36,9 @@ public sealed class ApfsContainer : IDisposable
     /// tam denetim hata sayar, yazma kapısı reddeder.</summary>
     public bool PartitionOverlapsOther { get; private init; }
 
+    /// <summary>Checkpoint halkasında okunamayan blok sayısı: sıfır değilse daha yeni bir checkpoint gözden kaçmış olabilir.</summary>
+    public int UnreadableCandidates { get; private init; }
+
     /// <param name="partitionOverlapsOther">Bölümü açan (<c>SourceOpener</c>) bölüm tablosundan bildirir.</param>
     public static ApfsContainer Open(IBlockDevice device, bool ownsDevice = false, bool partitionOverlapsOther = false)
     {
@@ -57,13 +60,14 @@ public sealed class ApfsContainer : IDisposable
 
         // Aday süper blokları topla (en yeni xid önce).
         var candidates = new List<NxSuperblock>();
+        int unreadable = 0;
         if ((sb0.XpDescBlocks & ApfsConstants.XpDescBlocksNonContiguous) == 0)
         {
             ulong count = sb0.XpDescBlocks;
             if (count > 0 && count <= MaxDescRingBlocks && count * blockSize <= MaxCandidateScanBytes
                 && sb0.XpDescBase < reader.BlockCount && sb0.XpDescBase + count <= reader.BlockCount)
             {
-                ScanCandidates(device, reader, sb0.XpDescBase, count, blockSize, candidates, warnings);
+                unreadable = ScanCandidates(device, reader, sb0.XpDescBase, count, blockSize, candidates, warnings);
             }
             else
             {
@@ -87,7 +91,10 @@ public sealed class ApfsContainer : IDisposable
                 var omap = new ObjectMap(reader, sb.OmapOid);
                 if (sb != ordered[0])
                     warnings.Add(CoreText.T("Container.OlderCheckpointUsed", sb.Xid));
-                return new ApfsContainer(device, reader, sb, omap, ownsDevice, warnings) { PartitionOverlapsOther = partitionOverlapsOther };
+                return new ApfsContainer(device, reader, sb, omap, ownsDevice, warnings)
+                {
+                    PartitionOverlapsOther = partitionOverlapsOther, UnreadableCandidates = unreadable,
+                };
             }
             catch (ApfsException e) when (e.Code is not ApfsErrorCode.IoError and not ApfsErrorCode.AccessDenied)
             {
@@ -128,7 +135,8 @@ public sealed class ApfsContainer : IDisposable
     /// yine okunamazsa blok atlanır ve UYARI eklenir (1.9.1: geçici bir USB hatası en yeni süper bloğu sessizce atlatıp diski
     /// bayat checkpoint'le bağlıyordu; uyarı yazmaya açmayı reddettirir, hizmet günlüğe yazar). Bozuk/başka tür blok sessizce atlanır.
     /// </summary>
-    private static void ScanCandidates(IBlockDevice device, ObjectReader reader, ulong start, ulong count, uint blockSize,
+    /// <returns>Okunamayan blok sayısı.</returns>
+    private static int ScanCandidates(IBlockDevice device, ObjectReader reader, ulong start, ulong count, uint blockSize,
         List<NxSuperblock> candidates, List<string> warnings)
     {
         int unreadable = 0;
@@ -162,6 +170,7 @@ public sealed class ApfsContainer : IDisposable
             }
         }
         if (unreadable > 0) warnings.Add(CoreText.T("Container.CandidateUnreadable", unreadable, firstUnreadable));
+        return unreadable;
     }
 
     /// <summary>Bloğu okur; G/Ç hatasında bir kez daha dener, yine olmazsa null. Başka hatalar (sınır vb.) yukarı gider.</summary>

@@ -135,6 +135,9 @@
   <data name="Image.NoPassphrase" xml:space="preserve">
     <value>このディスクイメージはパスワードではなく証明書で開くものです</value>
   </data>
+  <data name="Image.NotBundle" xml:space="preserve">
+    <value>このフォルダーは Mac のイメージバンドル (.sparsebundle) ではありません</value>
+  </data>
   <data name="Image.OldEncryption" xml:space="preserve">
     <value>このディスクイメージは Mac OS X 10.4 以前の古い方式で暗号化されています。先に Mac で変換してください</value>
   </data>

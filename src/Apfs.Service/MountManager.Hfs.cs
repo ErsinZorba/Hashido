@@ -65,6 +65,7 @@ internal sealed partial class MountManager
         var tv = new TrackedVolume(null, part.Container, 0, 0, part.Partition.Description) { Format = VolumeStatus.HfsPlus };
         HfsVolume? opened = null;
         part.Fingerprint = null;
+        part.Strikes.Reset();
         DevPause("APFS_DEV_HFS_DELAY_MS"); // yalnız geliştirme modu: yavaş HFS+ bölümü
         try
         {
@@ -154,7 +155,8 @@ internal sealed partial class MountManager
         try { mount?.Dispose(); } catch (Exception e) { ServiceLog.Write(WinText.T("Svc.UnmountError", disk.Key, e.Message)); }
     }
 
-    private enum HfsState { Intact, Waiting, Unreadable, Changed, Gone }
+    /// <summary>Doubtful: bağlı bölümün başı ilk kez okunamadı (<see cref="ReadStrikes"/>); sürücüsü kalır, sonraki denetim karar verir.</summary>
+    private enum HfsState { Intact, Waiting, Doubtful, Unreadable, Changed, Gone }
 
     /// <summary>
     /// Takılı diskin HFS+ bölümlerini diskten bağımsız denetler (1.9.7; <see cref="CheckForRemovedDisks"/>'in parçası). Yalnız HFS+ taşıyan
@@ -182,10 +184,18 @@ internal sealed partial class MountManager
                 try
                 {
                     string now = HfsFingerprintOf(disk.Device, part.Partition);
+                    part.Strikes.Reset();
                     states[part] = part.Fingerprint is null || part.Fingerprint == now ? HfsState.Intact : HfsState.Changed;
                 }
                 catch (Exception e) when (e is ApfsException or IOException)
                 {
+                    bool timedOut = TimedOut(e);
+                    if (part.Fingerprint is not null && !part.Strikes.Add(timedOut))
+                    {
+                        states[part] = HfsState.Doubtful;
+                        if (!timedOut) ScanRequested?.Invoke();
+                        continue;
+                    }
                     states[part] = HfsState.Unreadable;
                     if (part.Fingerprint is null) Postpone(part);
                 }
@@ -204,7 +214,7 @@ internal sealed partial class MountManager
                 }
             if (!Attached(disk)) return; // okurken bırakıldı: okuma hatası bölüm hakkında bir şey söylemez
 
-            if (disk.ApfsCount == 0 && states.Values.All(s => s is not (HfsState.Intact or HfsState.Waiting)))
+            if (disk.ApfsCount == 0 && states.Values.All(s => s is not (HfsState.Intact or HfsState.Waiting or HfsState.Doubtful)))
             {
                 bool changed = states.Values.Any(s => s != HfsState.Unreadable);
                 ReleaseDisk(disk.Key, changed ? ChangedReason : WinText.U("Release.Removed"), rememberReleased: false, expected: disk, contentChanged: changed);
@@ -245,7 +255,7 @@ internal sealed partial class MountManager
         foreach (var tv in TakeRows(disk, part))
         {
             if (tv.State != VolumeStatus.Mounted) continue;
-            if (first) AddNotice("bilgi", $"{disk.Description} (\"{tv.Name}\") {ChangedReason}.");
+            if (first) AddNotice("bilgi", RemovalSentence(disk, [tv.Name], ChangedReason));
             part.Notified = true;
         }
         if (first && part.Notified) _reports?.Record(() => Event("disk-changed", "ok", disk, null));

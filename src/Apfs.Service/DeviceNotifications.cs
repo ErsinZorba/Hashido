@@ -50,8 +50,9 @@ internal static class DeviceNotifications
     /// <summary>Kayıt; Dispose çağrılana kadar geri çağrı (ve temsilci) canlı tutulur.</summary>
     public sealed class Registration : IDisposable
     {
-        private readonly Callback _callback; // GC toplamasın
+        private readonly Callback? _callback; // GC toplamasın
         private IntPtr _handle;
+        private Action<NotifyAction>? _simulated;
 
         internal Registration(Callback callback, IntPtr handle)
         {
@@ -59,9 +60,21 @@ internal static class DeviceNotifications
             _handle = handle;
         }
 
+        /// <summary>Yalnız geliştirme modu (testler): Windows'a kaydolmayan taklit kayıt; olayları <see cref="Deliver"/> iletir.</summary>
+        internal Registration(Action<NotifyAction> onEvent) => _simulated = onEvent;
+
+        /// <summary>Taklit kayda olay iletir. Gerçek kayıt gibi: bırakılmış (<see cref="Dispose"/>) kayda olay gelmez (false).</summary>
+        internal bool Deliver(NotifyAction action)
+        {
+            if (Volatile.Read(ref _simulated) is not { } onEvent) return false;
+            onEvent(action);
+            return true;
+        }
+
         /// <summary>Geri çağrının içinden çağrılmamalı (kilitlenme); bu yüzden kaydı her zaman iş parçacığı havuzunda kaldırır.</summary>
         public void Dispose()
         {
+            Volatile.Write(ref _simulated, null);
             var h = Interlocked.Exchange(ref _handle, IntPtr.Zero);
             if (h != IntPtr.Zero) ThreadPool.QueueUserWorkItem(_ => { CM_Unregister_Notification(h); GC.KeepAlive(_callback); });
         }

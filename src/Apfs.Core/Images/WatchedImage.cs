@@ -120,6 +120,18 @@ public sealed class WatchedImage(ImageSource source) : IBlockDevice
         if (Check(force: false) || _changed) throw ChangedError();
     }
 
+    /// <summary>
+    /// Yolda şimdi duran görüntü açık olanla aynı ve okunuyor. Dosya yerinde ama açık tutamak ölüyse (disk çekilip takıldı) false: yeniden açılınca okunur.
+    /// </summary>
+    /// <exception cref="ApfsException">Yoldaki dosya açılamadı; açık tutamağın okuyup okumadığını <see cref="Check()"/> söyler.</exception>
+    public bool IsCurrent()
+    {
+        if (source.IsFileAtPath is not { } isFileAtPath) return !Check(); // paket: bakış dosyaları yoldan yeniden açar
+        if (!isFileAtPath()) return false;
+        try { return !Check(); }
+        catch (ApfsException) { return false; }
+    }
+
     private static ApfsException ChangedError() => new(ApfsErrorCode.IoError, CoreText.T("Image.Changed"));
 
     public void Dispose() => source.Device.Dispose();

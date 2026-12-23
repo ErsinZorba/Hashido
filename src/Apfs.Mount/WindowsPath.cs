@@ -65,7 +65,7 @@ internal static class WindowsPath
             canonical &= found;
             shown.Add(Shown(dir, entry, part));
             name = entry.Name;
-            inode = volume.GetInode(entry.FileId);
+            inode = volume.GetInode(entry, inode.Id);
         }
         return inode;
     }

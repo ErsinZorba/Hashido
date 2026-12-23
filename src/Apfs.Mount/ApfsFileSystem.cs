@@ -270,12 +270,13 @@ public sealed class ApfsFileSystem : FileSystemBase
         ((RequestedAccess.TryGet(createOptions, grantedAccess, out uint desired) ? RequestedAccess.MapGeneric(desired) : grantedAccess) & FileReadData) != 0;
 
     /// <summary>
-    /// Boyu 0 görünen dosyanın açılışı (iki sürücü de): içeriği yalnız buluttaysa Windows hiç okuma istemez, kopyası sessizce boş çıkardı →
-    /// okuma için açılışı reddedilir (boyu olanın okuması zaten hata verir); özellikleri ve listesi etkilenmez.
+    /// Boyu 0 görünen dosyanın açılışı (iki sürücü de): içeriği yalnız buluttaysa ya da sıkıştırma kaydı okunamıyorsa (1.9.9) Windows hiç
+    /// okuma istemez, kopyası sessizce boş çıkardı → okuma için açılışı reddedilir (boyu olanın okuması zaten hata verir); özellikleri ve listesi
+    /// etkilenmez.
     /// </summary>
     internal static void RequireContentOnDisk(IFileVolume volume, Inode inode, string name, uint createOptions, uint grantedAccess)
     {
-        if (!inode.IsDataless || !inode.IsRegularFile || !WantsData(createOptions, grantedAccess)) return;
+        if (!(inode.IsDataless || inode.IsCompressed) || !inode.IsRegularFile || !WantsData(createOptions, grantedAccess)) return;
         try { volume.OpenFile(inode); }
         catch (ApfsException e) { throw Named(name, e); }
     }
@@ -448,7 +449,7 @@ public sealed class ApfsFileSystem : FileSystemBase
             fileInfo = default;
             return StatusObjectNameNotFound;
         }
-        var child = MakeNode(parent.View, volume.GetInode(entry.FileId), entry.Name);
+        var child = MakeNode(parent.View, volume.GetInode(entry, parent.DirectoryId), entry.Name);
         normalizedName = SameLengthOrNull(WindowsPath.Shown(dir, entry, fileName), fileName);
         fileInfo = child.Info;
         return StatusSuccess;
@@ -575,11 +576,10 @@ public sealed class ApfsFileSystem : FileSystemBase
             normalizedPath += ":" + ZoneStream;
             return new Node(view, inode, name, _zone, (ulong)_zone!.Length, ZoneStream);
         }
-        if (_recovered is not null && inode.IsRegularFile && stream.Equals(RecoveredVolume.NotesStream, StringComparison.OrdinalIgnoreCase))
+        if (_recovered is not null && RecoveryNode(view, inode, name, stream) is { } hidden)
         {
-            var notes = _recovered.NotesOf(inode).ToBytes();
-            normalizedPath += ":" + RecoveredVolume.NotesStream;
-            return new Node(view, inode, name, notes, (ulong)notes.Length, RecoveredVolume.NotesStream);
+            normalizedPath += ":" + stream;
+            return hidden;
         }
         string xattr = WindowsPath.FindStream(volume, inode.Id, stream, WindowsStreams.IsShownReadOnly) ?? throw new ApfsException(ApfsErrorCode.NotFound, fileName);
         normalizedPath += ":" + xattr;
@@ -588,6 +588,23 @@ public sealed class ApfsFileSystem : FileSystemBase
         if (found.Count == 0) throw new ApfsException(ApfsErrorCode.NotFound, fileName);
         ulong size = found[0].Size;
         return new Node(view, inode, name, null, size, xattr);
+    }
+
+    /// <summary>Kurtarma sürücüsünün kopyalayana ayırdığı, listelenmeyen iki akış: dosyada adıyla, kökte dosyanın kimliğiyle; değilse null.</summary>
+    private Node? RecoveryNode(SnapshotFolder.View view, Inode inode, string name, string stream)
+    {
+        bool Asks(string which)
+        {
+            if (stream.Equals(which, StringComparison.OrdinalIgnoreCase)) return true;
+            if (inode.Id != Inode.RootDirId || RecoveredVolume.IdOfStream(stream, which) is not { } id) return false;
+            inode = _recovered!.GetInode(id);
+            return true;
+        }
+        bool fork = Asks(RecoveredVolume.ForkStream);
+        if (!fork && !Asks(RecoveredVolume.NotesStream) || !inode.IsRegularFile) return null;
+        if (fork) return _recovered!.OpenAppleDouble(inode) is { } part ? new Node(view, inode, name, null, part.Length, RecoveredVolume.ForkStream) { Content = part } : null;
+        var notes = _recovered!.NotesOf(inode).ToBytes();
+        return new Node(view, inode, name, notes, (ulong)notes.Length, RecoveredVolume.NotesStream);
     }
 
     private const string ZoneStream = "Zone.Identifier";
@@ -706,6 +723,8 @@ public sealed class ApfsFileSystem : FileSystemBase
         public string? Stream { get; } = stream;
 
         private IDataReader? _reader;
+        /// <summary>Akışın hazır içeriği (kurtarma).</summary>
+        public IDataReader? Content { init => _reader = value; }
 
         /// <summary>Sıralı klasör içeriği (yalnızca klasörlerde, ilk ReadDirectory'de kurulur).</summary>
         public List<(string Name, FileInfo Info)>? SortedChildren { get; set; }
@@ -782,7 +801,7 @@ public sealed class ApfsFileSystem : FileSystemBase
                 Node? child = null;
                 try
                 {
-                    child = MakeNode(View, volume.GetInode(e.FileId), e.Name);
+                    child = MakeNode(View, volume.GetInode(e, DirectoryId), e.Name);
                     // Kopyalanacak içeriği olmayan aygıt, soket: kurtarılmış boş dosya sanılmasın
                     if (fs._recovered is not null && child.Inode is { IsDirectory: false, IsRegularFile: false, IsSymlink: false }) continue;
                 }

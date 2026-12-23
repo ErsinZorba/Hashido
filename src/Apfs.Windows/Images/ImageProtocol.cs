@@ -17,13 +17,15 @@ public sealed record ImageRequest(string Op, int Seq, string? Path = null, strin
     string? Lang = null, string? Culture = null, string? Channel = null)
 {
     public const string Open = "open", ImagePassword = "password", Unlock = "unlock", Eject = "eject", Busy = "busy";
+    /// <summary>Kullanıcı aynı yolu yeniden açtı: yolda duran dosya hâlâ açık olan mı, okunuyor mu (1.9.9)?</summary>
+    public const string Recheck = "recheck";
 }
 
 /// <summary>Sürecin yanıtı ya da (<see cref="Seq"/> 0) kendiliğinden haberi.</summary>
 /// <param name="Volumes">Görüntüdeki birimlerin son hâli (<see cref="Mounted"/>, <see cref="Unlocked"/>).</param>
 /// <param name="Message">Kullanıcının dilinde ileti: hatanın nedeni, önceki parolanın hatası, açık dosyanın yeri.</param>
 /// <param name="Code">Hatanın <c>ApfsErrorCode</c> adı.</param>
-/// <param name="Ok"><see cref="Unlocked"/>: kilit açıldı; <see cref="Busy"/>: kullanımda DEĞİL.</param>
+/// <param name="Ok"><see cref="Unlocked"/>: kilit açıldı; <see cref="Busy"/>: kullanımda DEĞİL; <see cref="Rechecked"/>: açık olan görüntü geçerli.</param>
 public sealed record ImageReply(string Type, int Seq = 0, List<VolumeStatus>? Volumes = null, string? Message = null, string? Code = null, bool Ok = true)
 {
     /// <summary>Görüntü açık. Kendiliğinden gelirse: değişen içerik yeniden açıldı.</summary>
@@ -31,6 +33,8 @@ public sealed record ImageReply(string Type, int Seq = 0, List<VolumeStatus>? Vo
     /// <summary>Görüntünün kendisi parolalı.</summary>
     public const string Password = "password";
     public const string Unlocked = "unlocked", Busy = "busy", Ejected = "ejected";
+    /// <summary><see cref="Ok"/> değilse: iletisiz = yolda başka dosya var ya da eski tutamak öldü, yeniden açılmalı; iletili = yoldaki dosya şu an açılamıyor, nedeni.</summary>
+    public const string Rechecked = "rechecked";
     /// <summary>Açılamadı ya da artık okunamıyor; süreç çıkıyor.</summary>
     public const string Error = "error";
     /// <summary>İçerik değişti, sürücüler ayrıldı; değişiklik durulunca <see cref="Mounted"/> gelir.</summary>

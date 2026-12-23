@@ -147,6 +147,11 @@ internal sealed partial class MountManager : IDisposable
             List<string> keys;
             lock (_gate) keys = [.. _disks.Keys];
             foreach (var k in keys) ReleaseDisk(k, WinText.U("Release.ServiceStopped"), rememberReleased: false, closeKind: "service-stop");
+            lock (_gate)
+            {
+                foreach (var d in _removing.Values) d.RemovalWatch?.Dispose();
+                _removing.Clear();
+            }
         }
         finally
         {

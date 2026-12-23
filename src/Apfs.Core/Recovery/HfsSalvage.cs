@@ -305,6 +305,7 @@ internal sealed class HfsSalvage : ISalvagedTree
     }
 
     public List<(ulong Start, ulong End)> Missing(Inode inode) => inode.IsDirectory || inode.IsCompressed ? [] : _volume.MissingData(inode.Id);
+    public List<(ulong Start, ulong End)> MissingFork(Inode inode) => _volume.MissingResource(inode.Id);
 
     public void Dispose() => _volume.Dispose();
 }

@@ -269,11 +269,17 @@
   <data name="Image.Busy" xml:space="preserve">
     <value>"{0}" içindeki bir dosya açık veya kopyalanıyor ({1}). Şimdi çıkarırsanız kopyalama yarıda kalır; görüntü dosyası değişmez.</value>
   </data>
+  <data name="Image.Damaged" xml:space="preserve">
+    <value>Bu görüntü bozuk ya da eksik. İndirildiyse ya da kopyalandıysa dosyayı yeniden alın.</value>
+  </data>
   <data name="Image.FileType" xml:space="preserve">
     <value>Mac disk görüntüleri</value>
   </data>
   <data name="Image.HostGone" xml:space="preserve">
     <value>"{0}" beklenmedik biçimde kapandı; sürücüsü kaldırıldı. Yeniden açabilirsiniz.</value>
+  </data>
+  <data name="Image.KeepsChanging" xml:space="preserve">
+    <value>Görüntü açılırken içeriği sürekli değişti. Mac yazmayı bitirince yeniden açın.</value>
   </data>
   <data name="Image.MenuFile" xml:space="preserve">
     <value>Görüntü dosyası (.dmg, .sparseimage)…</value>
@@ -282,7 +288,7 @@
     <value>Paket klasörü (.sparsebundle)…</value>
   </data>
   <data name="Image.NoVolume" xml:space="preserve">
-    <value>Bu dosyada Mac birimi (APFS ya da HFS+) yok.</value>
+    <value>Bu dosyada Mac birimi (APFS ya da HFS+) yok. İndirildiyse ya da kopyalandıysa eksik olabilir; dosyayı yeniden alın.</value>
   </data>
   <data name="Image.OpenFailed" xml:space="preserve">
     <value>"{0}" açılamadı</value>
@@ -524,6 +530,9 @@
   <data name="Release.SafeToRemove" xml:space="preserve">
     <value>güvenli kaldırma için ayrıldı; kabloyu şimdi çekebilirsiniz</value>
   </data>
+  <data name="Release.Sentence" xml:space="preserve">
+    <value>{0} {1}.</value>
+  </data>
   <data name="Release.ServiceStopped" xml:space="preserve">
     <value>hizmet durdurulduğu için ayrıldı</value>
   </data>
@@ -737,6 +746,9 @@
   <data name="Update.Updated" xml:space="preserve">
     <value>{0} {1} sürümüne güncellendi.</value>
   </data>
+  <data name="Update.WorkInProgress" xml:space="preserve">
+    <value>Güncelleme şu anda yüklenemez. Başka bir pencerede ya da başka bir kullanıcının oturumunda dosya kopyalanıyor veya kurtarılıyor ya da bir disk görüntüsü açık. O iş bitince yeniden deneyin.</value>
+  </data>
   <data name="Volume.DefaultName" xml:space="preserve">
     <value>birim {0}</value>
   </data>
@@ -846,6 +858,9 @@ Yazma özelliği DENEYSELDİR. Önemli dosyalarınızın bir yedeği olsun.
   <data name="Recovery.ReportUnread" xml:space="preserve">
     <value>Hiç okunamayan, kopyalanmayan: {0:N0}</value>
   </data>
+  <data name="Recovery.ReportMacOnly" xml:space="preserve">
+    <value>İçeriği yalnız Mac'e özgü parçada olan, kopyalanmayan: {0:N0}</value>
+  </data>
   <data name="Recovery.ReportNotWritten" xml:space="preserve">
     <value>Hedefe yazılamayan: {0:N0}</value>
   </data>
@@ -857,6 +872,15 @@ Yazma özelliği DENEYSELDİR. Önemli dosyalarınızın bir yedeği olsun.
   </data>
   <data name="Recovery.ListUnread" xml:space="preserve">
     <value>Okunamayan dosyalar:</value>
+  </data>
+  <data name="Recovery.ListMacOnly" xml:space="preserve">
+    <value>İçeriği yalnız Mac'e özgü parçada (resource fork) olan, kopyalanmayan dosyalar:</value>
+  </data>
+  <data name="Recovery.ListMacPart" xml:space="preserve">
+    <value>İçeriği Mac'e özgü parçada (resource fork) olan dosyalar; bu parça yanlarına "._" ile başlayan ayrı bir dosya olarak kaydedildi. Mac'te kullanmak için iki dosyayı birlikte exFAT ya da FAT32 biçimli bir diske (ör. USB belleğe) kopyalayıp Mac'e oradan alın; NTFS diskte Mac ikisini birleştirmez:</value>
+  </data>
+  <data name="Recovery.ListExtraMac" xml:space="preserve">
+    <value>Kopyalanan ama Mac'e özgü ek verisi (resource fork) kopyalanmayan dosyalar:</value>
   </data>
   <data name="Recovery.ListNotWritten" xml:space="preserve">
     <value>Hedefe yazılamayan dosyalar:</value>

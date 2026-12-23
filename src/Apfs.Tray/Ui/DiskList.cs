@@ -353,7 +353,7 @@ internal sealed class DiskList
                 HorizontalAlignment = HorizontalAlignment.Stretch, Visibility = Visibility.Collapsed,
             };
             // Boş kısım temanın soluk çizgisi (Hashido'da markanınki Look'tan gelir)
-            if (Look.IsWindows) Bar.SetResourceReference(Control.BackgroundProperty, "ControlStrongStrokeColorDisabledBrush");
+            if (Look.IsWindows || Look.IsContrast) Bar.SetResourceReference(Control.BackgroundProperty, "ControlStrongStrokeColorDisabledBrush");
             var dot = UiKit.Text("·", compact ? 12 : 13, Role.InkSoft, wrap: false);
             _text = UiKit.Text("", compact ? 12 : 13, Role.InkSoft);
             Line = new FlowLine(status, dot, _text);
@@ -370,7 +370,8 @@ internal sealed class DiskList
             if (space is not { } s) return;
             Bar.Value = Math.Clamp(s.Used, 0, 1) * 100;
             AutomationProperties.SetName(Bar, s.Used.ToString("P0", System.Globalization.CultureInfo.CurrentCulture));
-            if (s.Low) Bar.Foreground = Look.Brush(Role.Alert);
+            // Karşıtlıkta sorun rengi boş kısmın rengiyle aynı olurdu (çubuk dolu görünürdü): Windows'un dolgusu kalır
+            if (s.Low && !Look.IsContrast) Bar.Foreground = Look.Brush(Role.Alert);
             else Bar.ClearValue(Control.ForegroundProperty);
             _text.Text = DiskViewModel.SpaceText(s, _compact);
             _text.Foreground = Look.Brush(s.Low ? Role.Alert : Role.InkSoft);

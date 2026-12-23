@@ -117,6 +117,7 @@ public sealed partial class VolumeWriter
         EnsureSpace(Room.Metadata, cost);
         MutateContent(keepModTime: true, () =>
         {
+            _windowed.Remove(ino.PrivateId);
             ulong pid = NextObjId();
             foreach (var x in copied)
             {
@@ -368,6 +369,7 @@ public sealed partial class VolumeWriter
 
         MutateContent(keepModTime: true, () =>
         {
+            _windowed.Remove(ino.PrivateId);
             var now = GetInode(id)!;
             if (fresh)
             {

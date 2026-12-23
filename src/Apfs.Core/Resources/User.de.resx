@@ -135,6 +135,9 @@
   <data name="Image.NoPassphrase" xml:space="preserve">
     <value>dieses Image wird mit einem Zertifikat geöffnet, nicht mit einem Passwort</value>
   </data>
+  <data name="Image.NotBundle" xml:space="preserve">
+    <value>dieser Ordner ist kein Mac-Image-Bundle (.sparsebundle)</value>
+  </data>
   <data name="Image.OldEncryption" xml:space="preserve">
     <value>dieses Image ist mit dem alten Verfahren von Mac OS X 10.4 und älter verschlüsselt; konvertieren Sie es zuerst auf einem Mac</value>
   </data>

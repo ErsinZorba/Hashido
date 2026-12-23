@@ -131,7 +131,10 @@ internal sealed class PipeServer(MountManager manager, ReportRecorder reports, S
                     "dev-power" when manager.IsDevelopment =>
                         await Task.Run(() => { manager.DevPower(req.Enable); return new UnlockResponse(true, ""); }, ct),
                     "dev-recovery-pull" when manager.IsDevelopment => DevRecoveryPull(),
-                    "dev-identity-fail" when manager.IsDevelopment => DevIdentityFail(req.Volume),
+                    "dev-identity-fail" when manager.IsDevelopment => DevIdentityFail(req.Volume, req.Enable, req.Container == 1),
+                    // Volume: Windows'un olay numarası (DeviceNotifications.NotifyAction); Ok: canlı bir kayda iletildi
+                    "dev-device-event" when manager.IsDevelopment && req.Disk is not null =>
+                        await Task.Run(() => new UnlockResponse(manager.DevDeviceEvent(req.Disk, req.Volume), ""), ct),
                     "dev-disk-state" when manager.IsDevelopment => DevDiskState(req.Volume),
                     "dev-handover" when manager.IsDevelopment => new UnlockResponse(true, manager.DevHandover(req.Volume, PipeProtocol.PipeName) ?? ""),
                     _ => new UnlockResponse(false, WinText.T("Svc.UnknownRequest")),
@@ -231,9 +234,9 @@ internal sealed class PipeServer(MountManager manager, ReportRecorder reports, S
         return new UnlockResponse(true, "");
     }
 
-    private UnlockResponse DevIdentityFail(int count)
+    private UnlockResponse DevIdentityFail(int count, bool timedOut, bool comparing)
     {
-        manager.DevIdentityFail(count);
+        manager.DevIdentityFail(count, timedOut, comparing);
         return new UnlockResponse(true, "");
     }
 

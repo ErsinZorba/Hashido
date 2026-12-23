@@ -11,21 +11,33 @@ internal sealed partial class MountManager
 
     /// <summary>
     /// Tepsideki "Güvenle çıkar": birimleri ayırır, disk tanıtıcısını kapatır ve diskin çıkarılabilir üst aygıtını Windows'a
-    /// çıkarttırır. Windows reddederse (başka bir program diski kullanıyorsa) disk yeniden bağlanır ve neden bildirilir.
+    /// çıkarttırır. Windows reddederse (başka bir program diski kullanıyorsa) disk yeniden bağlanır ve neden bildirilir. Aynı kutudaki
+    /// (tek USB aygıtının) öbür diskler de onunla çıkar: hepsi birlikte denetlenir, sorulur, bırakılır, rette geri bağlanır (1.9.9).
     /// </summary>
     /// <param name="force">false ise diskte açık dosya veya süren kopyalama varken hiçbir şey yapılmaz, Busy yanıtı döner.</param>
     public UnlockResponse Eject(string diskKey, bool force = false)
     {
         TrackedDisk? disk;
-        bool recovering;
-        lock (_gate) (disk, recovering) = (_disks.GetValueOrDefault(diskKey), IsRecovering(diskKey));
-        if (disk is null) return new UnlockResponse(false, WinText.U("Disk.Gone"));
-        if (recovering)
+        List<TrackedDisk> others;
+        string? recovered;
+        lock (_gate)
         {
-            if (!force) return new UnlockResponse(false, WinText.U("Recovery.EjectBusy", disk.Description), Busy: true);
-            EndRecoveryOf(diskKey, RecoveryJob.EndReason.DiskGone, wait: true); // kendi tutamağı çıkarmayı reddettirirdi
+            disk = _disks.GetValueOrDefault(diskKey);
+            others = [.. _disks.Values.Where(d => !ReferenceEquals(d, disk))];
+            recovered = _recovery is { Running: true } r ? r.Disk : null; // listede olmayan disk de olabilir (tablosu bozuk)
         }
-        List<string> busy = force ? [] : BusyAfterSecondLook(disk);
+        if (disk is null) return new UnlockResponse(false, WinText.U("Disk.Gone"));
+        // Aygıt aranırken bütün diskler gezilir: kilit dışında
+        DiskEjector.Target? target = EjectTargetOf(diskKey);
+        bool SameBox(string key) => string.Equals(key, diskKey, StringComparison.OrdinalIgnoreCase)
+            || (target is { Removable: true } && EjectTargetOf(key) is { Removable: true } t && t.EjectInstanceId == target.EjectInstanceId);
+        List<TrackedDisk> box = [disk, .. others.Where(d => SameBox(d.Key))];
+        if (recovered is not null && SameBox(recovered))
+        {
+            if (!force) return new UnlockResponse(false, WinText.U("Recovery.EjectBusy", DescribeKey(recovered)), Busy: true);
+            EndRecoveryOf(recovered, RecoveryJob.EndReason.DiskGone, wait: true); // kendi tutamağı çıkarmayı reddettirirdi
+        }
+        List<(TrackedDisk Disk, List<string> Volumes)> busy = force ? [] : [.. box.Select(d => (d, BusyAfterSecondLook(d))).Where(x => x.Item2.Count > 0)];
         List<Action<bool>> refuseOpens = [];
         if (busy.Count == 0)
         {
@@ -33,42 +45,46 @@ internal sealed partial class MountManager
             // kesilmesin, hiç başlamasın. Denetimi reddin açılmasından önce geçmiş, henüz sayılmamış açılışlar biter (en çok
             // OpeningWaitMs); sonra açık dosya varsa yine "kullanımda" ve açılışlar geri açılır. Uyarı verilecekse ret hiç açılmaz:
             // kullanıcıya "kopyalama sürüyor" sorulurken kopyanın sonraki dosyası reddedilmesin.
-            lock (_gate) refuseOpens = OpenGates(disk);
+            lock (_gate) refuseOpens = [.. box.SelectMany(OpenGates)];
             foreach (var refuse in refuseOpens) refuse(true);
-            bool settled = WaitForOpens(disk);
-            if (!force)
-                lock (_gate)
-                    busy = settled
-                        ? [.. disk.Volumes.Where(v => OpenFiles(v) > 0).Select(VolumeLabel)]
-                        : [.. disk.Volumes.Where(v => OpenFiles(v) + Opening(v) > 0).Select(VolumeLabel)];
+            foreach (var d in box)
+            {
+                bool settled = WaitForOpens(d);
+                if (force) continue;
+                List<string> open;
+                lock (_gate) open = [.. d.Volumes.Where(v => OpenFiles(v) + (settled ? 0 : Opening(v)) > 0).Select(VolumeLabel)];
+                if (open.Count > 0) busy.Add((d, open));
+            }
         }
         if (busy.Count > 0)
         {
             foreach (var refuse in refuseOpens) refuse(false);
-            ServiceLog.Write(WinText.T("Svc.EjectDeferred", diskKey, string.Join(", ", busy)));
+            string volumes = string.Join(", ", busy.SelectMany(b => b.Volumes));
+            ServiceLog.Write(WinText.T("Svc.EjectDeferred", diskKey, volumes));
             _reports?.Record(() => Event("eject", "busy", disk, null));
             return new UnlockResponse(false,
-                WinText.U("Eject.Busy", disk.Description, string.Join(", ", busy)), Busy: true);
+                WinText.U("Eject.Busy", string.Join(", ", busy.Select(b => b.Disk.Description)), volumes), Busy: true);
         }
         // Yalnız geliştirme modu (testler): karar ile ayırma arasındaki pencereyi genişletir (bu arada açılış reddedilmeli)
         DevPause("APFS_DEV_EJECT_DELAY_MS");
 
-        DiskEjector.Target? target = null;
-        if (_imageSources is null && diskKey.StartsWith("PhysicalDrive", StringComparison.OrdinalIgnoreCase)
-            && int.TryParse(diskKey.AsSpan(13), out int number))
-            target = _ejector.Find(number);
-        else if (_ejector is DevEjector dev)
-            target = dev.Find(0);
-
-        // Yalnız denetlenen disk nesnesi (ikinci bakış sırasında çekilip yeniden takılan diskin yerine geçen yeni nesne değil)
-        var saveFailed = new StrongBox<bool>();
-        if (!ReleaseDisk(diskKey, "", rememberReleased: true, notify: false, closeKind: "eject", expected: disk, saveFailed: saveFailed))
-            return new UnlockResponse(false, WinText.U("Disk.Gone"));
+        // Yalnız denetlenen disk nesneleri (ikinci bakış sırasında çekilip yeniden takılan diskin yerine geçen yeni nesne değil)
+        var released = new List<(TrackedDisk Disk, StrongBox<bool> SaveFailed)>();
+        foreach (var d in box)
+        {
+            var failed = new StrongBox<bool>();
+            if (ReleaseDisk(d.Key, "", rememberReleased: true, notify: false, closeKind: "eject", expected: d, saveFailed: failed)) released.Add((d, failed));
+            else if (d == disk)
+            {
+                foreach (var refuse in refuseOpens) refuse(false); // kutudaki öbür diskler bağlı kalıyor
+                return new UnlockResponse(false, WinText.U("Disk.Gone"));
+            }
+        }
         if (target is not { Removable: true })
         {
             _reports?.Record(() => Event("eject", "detached", disk, null));
             // Kayıt düştüyse yalnız "kaydedilemedi" uyarısı kalır: yanında "bırakıldı" iki ayrı sonuç gibi okunuyordu
-            if (!saveFailed.Value) AddNotice("bilgi", WinText.U("Notice.Detached", disk.Description), requested: true);
+            if (!released[0].SaveFailed.Value) AddNotice("bilgi", WinText.U("Notice.Detached", disk.Description), requested: true);
             return new UnlockResponse(true, WinText.U("Eject.Detached"));
         }
         // Windows aygıtta başkasının açık tanıtıcısı varken reddeder (ölçüldü: aynı diskte Windows'un bağladığı başka bölümde açık
@@ -95,13 +111,30 @@ internal sealed partial class MountManager
         if (result.Ok)
         {
             // Bırakılan diskteki gibi: kayıt düştüyse yalnız "kaydedilemedi" uyarısı kalır (disk yine de çıkarıldı, yanıt başarı)
-            if (!saveFailed.Value) AddNotice("bilgi", WinText.U("Notice.Ejected", disk.Description), requested: true);
+            foreach (var (d, failed) in released)
+                if (!failed.Value) AddNotice("bilgi", WinText.U("Notice.Ejected", d.Description), requested: true);
             return new UnlockResponse(true, WinText.U("Eject.Ejected"));
         }
         string? error = result.Error;
-        lock (_gate) _released.Remove(diskKey);
+        lock (_gate) foreach (var (d, _) in released) _released.Remove(d.Key);
         QueueRescan();
         return new UnlockResponse(false, WinText.U("Eject.Remounting", error));
+    }
+
+    /// <summary>Diskle birlikte çıkarılacak aygıt; bilinmiyorsa null. Bütün disk arayüzlerini gezer: <see cref="_gate"/> dışında çağrılır.</summary>
+    private DiskEjector.Target? EjectTargetOf(string diskKey) => _ejector is DevEjector dev ? dev.Find(diskKey)
+        : _imageSources is null && SourceOpener.ParsePhysicalDrive(diskKey) is { } number ? _ejector.Find(number) : null;
+
+    /// <summary>Diskin başlığı; listede olmayan disk (yalnız kurtarma okuyor) açılıp tanınır.</summary>
+    private string DescribeKey(string diskKey)
+    {
+        lock (_gate) if (_disks.TryGetValue(diskKey, out var tracked)) return tracked.Description;
+        try
+        {
+            using var device = OpenForRecovery(diskKey);
+            return DescribeDisk(diskKey, device.Length, ModelOf(device));
+        }
+        catch (ApfsException) { return diskKey; }
     }
 
     private static List<string> BusyVolumes(TrackedDisk disk, int? container = null) =>

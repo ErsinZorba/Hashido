@@ -356,7 +356,10 @@ public sealed class WriteSession : IDisposable
     }
 
     /// <summary>Açık işlemi kalıcı yapar ve yenisini başlatır. Başarısız olursa oturum arızalı olur (<see cref="IsFaulted"/>).</summary>
-    public void Commit()
+    public void Commit() => Commit(keepNodes: false);
+
+    /// <param name="keepNodes">Ağaç düğümleri bellekte kalsın (uyku kaydı: ardından disk bir süre okunamayabilir, <see cref="TrimNodes"/> yapılmaz).</param>
+    public void Commit(bool keepNodes)
     {
         ObjectDisposedException.ThrowIf(_closed, this);
         ThrowIfFaulted();
@@ -369,6 +372,18 @@ public sealed class WriteSession : IDisposable
             Fault(e);
             throw;
         }
+        if (!keepNodes) TrimNodes();
+    }
+
+    /// <summary>
+    /// Birimlerin bellekteki ağaç düğümlerini sınırlar (1.9.9, <see cref="VolumeWriter.TrimNodes"/>): başarılı commit'in sonunda ve
+    /// sürücünün 5 sn'lik zamanlayıcısında (yalnız okuyan gezinti hiç commit etmez). Kapanmış ya da arızalı oturumda ve son commit geri
+    /// okunup doğrulanmadıysa hiçbir şey yapmaz (düğümler o checkpoint'ten yeniden okunurdu). Oturumun kilidi altında çağrılır.
+    /// </summary>
+    public void TrimNodes()
+    {
+        if (_closed || IsFaulted || _unverifiedXid != 0) return;
+        foreach (var vw in _volumes.Values) vw.TrimNodes();
     }
 
     private void CommitCore()

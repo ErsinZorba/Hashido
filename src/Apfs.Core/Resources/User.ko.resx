@@ -135,6 +135,9 @@
   <data name="Image.NoPassphrase" xml:space="preserve">
     <value>이 디스크 이미지는 암호가 아니라 인증서로 열립니다</value>
   </data>
+  <data name="Image.NotBundle" xml:space="preserve">
+    <value>이 폴더는 Mac 이미지 번들(.sparsebundle)이 아닙니다</value>
+  </data>
   <data name="Image.OldEncryption" xml:space="preserve">
     <value>이 디스크 이미지는 Mac OS X 10.4 이하의 오래된 방식으로 암호화되어 있습니다. 먼저 Mac에서 변환하세요</value>
   </data>

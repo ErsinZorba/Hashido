@@ -18,6 +18,8 @@ internal sealed partial class MountManager
     /// çağıran bırakır).</returns>
     private bool AttachDisk(string key, IBlockDevice device)
     {
+        long sleeps;
+        lock (_gate) sleeps = _resumeChecks;
         string fingerprint = PartitionLocator.Fingerprint(device);
         var survey = PartitionLocator.Survey(device);
         int count = survey.Apfs.Count;
@@ -34,7 +36,9 @@ internal sealed partial class MountManager
             // Yalnız geliştirme modu (testler): bağlama ile diskin listeye girmesi arasındaki pencereyi genişletir
             DevPause("APFS_DEV_ATTACH_DELAY_MS", endsOnStop: true);
             if (device is RawDiskDevice raw)
-                disk.RemovalWatch = DeviceNotifications.WatchHandle(raw.Handle, a => OnHandleEvent(key, a));
+                disk.RemovalWatch = DeviceNotifications.WatchHandle(raw.Handle, a => OnHandleEvent(disk, a));
+            else if (_imageSources is not null)
+                disk.RemovalWatch = DevWatch(key, a => OnHandleEvent(disk, a));
         }
         catch
         {
@@ -50,6 +54,7 @@ internal sealed partial class MountManager
             if (!stopping)
             {
                 _disks[key] = disk;
+                if (_resumeChecks != sleeps) disk.ResumeCheck = ++_resumeChecks; // bağlanırken uyku oldu: borç ona yazılamamıştı
                 RefreshNameClashes();
             }
         }
@@ -116,8 +121,11 @@ internal sealed partial class MountManager
     private void MountContainer(TrackedDisk disk, int p, bool report = false, bool notifyFailure = true)
     {
         var watch = Stopwatch.StartNew();
+        long sleeps;
+        lock (_gate) sleeps = _resumeChecks;
         try
         {
+            DevContainerFail();
             var c = SourceOpener.OpenContainer(disk.Device, p, ownsDevice: false);
             // Açılış uyarıları (eski checkpoint, bozuk blok 0, okunamayan aday…) salt okunur bağlamada da günlüğe (1.9.1;
             // balon yok: "gerektiği kadar"; yazmaya açma zaten reddeder)
@@ -182,13 +190,18 @@ internal sealed partial class MountManager
                 throw;
             }
             if (duplicates > 0) ServiceLog.Write(WinText.T("Svc.DuplicateVolumeOid", disk.Key, p, duplicates));
+            DevPause("APFS_DEV_CONTAINER_DELAY_MS"); // yalnız geliştirme modu: birimler bağlı, bölüm henüz listede değil
             bool kept;
             lock (_gate)
             {
-                // Disk henüz yayımlanmadıysa (AttachDisk) ya da hâlâ bizdeyse eklenir; bu arada bırakıldıysa geri alınır
-                kept = !_disks.TryGetValue(disk.Key, out var current) || ReferenceEquals(current, disk);
+                // Disk henüz yayımlanmadıysa (AttachDisk) ya da hâlâ bizdeyse eklenir; bu arada bırakıldıysa geri alınır (1.9.9: bırakılan
+                // diskin anahtarı listede yoktur, "daha yayımlanmadı" sanılmasın; öksüz sürücü kalırdı)
+                kept = !disk.Released.IsCancellationRequested && (!_disks.TryGetValue(disk.Key, out var current) || ReferenceEquals(current, disk));
                 if (kept)
                 {
+                    disk.OpenRetries.Remove(p);
+                    // Uykudan önce okunan hâl olabilir: yeni borç (yeni numara: bu bölümü görmeden süren karşılaştırma onu kapatmasın)
+                    if (_resumeChecks != sleeps) disk.ResumeCheck = ++_resumeChecks;
                     disk.Containers[p] = c;
                     disk.Volumes.AddRange(volumes);
                     if (facts is not null) disk.ContainerFacts[p] = facts;
@@ -215,6 +228,10 @@ internal sealed partial class MountManager
         }
         catch (ApfsException e)
         {
+            // Okuma hatası geçici olabilir (uyanan ya da yeni takılan disk): taramalar yeniden dener (1.9.9). Bozuk ya da desteklenmeyen
+            // kapsayıcı yeniden denenmez
+            if (e.Code == ApfsErrorCode.IoError) ScheduleReopen(disk, p);
+            else lock (_gate) disk.OpenRetries.Remove(p);
             string text = WinText.U("Notice.ContainerOpenFailed", disk.Description, e.Message);
             if (notifyFailure) AddNotice("hata", text);
             else ServiceLog.Write($"{disk.Key}: {text}");
@@ -222,6 +239,48 @@ internal sealed partial class MountManager
                 .WithDuration(watch.Elapsed));
         }
         catch (ObjectDisposedException) { } // disk bu arada bırakıldı (çıkarıldı)
+    }
+
+    private void ScheduleReopen(TrackedDisk disk, int p)
+    {
+        OpenRetry? retry;
+        lock (_gate) if (!disk.OpenRetries.TryGetValue(p, out retry)) disk.OpenRetries[p] = retry = new OpenRetry();
+        long next = RetryAt(disk, ref retry.Failures);
+        lock (_gate) retry.NextTry = next;
+    }
+
+    /// <summary>
+    /// Okuma hatasıyla açılamamış APFS bölümlerini yeniden dener (1.9.9; kimliği doğrulanan diskte, tarama iş parçacığında, <see cref="TrackedDisk.IdentityLock"/>
+    /// dışında). Önceden sağlam disk, bir kez açılamadıysa takılı kaldıkça arızalı görünüyordu ("Yeniden tara" da çözmüyordu). Hata bir kez
+    /// bildirilmişti: sonrakiler yalnız günlüğe. Bu diskten kurtarma sürerken denenmez (arızalı diski onunla paylaşmasın).
+    /// </summary>
+    private void ReopenContainers(TrackedDisk disk)
+    {
+        for (int p = 0; p < disk.ApfsCount; p++)
+        {
+            lock (_gate)
+            {
+                if (!IsAttached(disk) || IsRecovering(disk.Key)) return;
+                if (!disk.OpenRetries.TryGetValue(p, out var retry) || Environment.TickCount64 < retry.NextTry) continue;
+                if (disk.Containers.ContainsKey(p) || disk.Writes.ContainsKey(p) || !disk.Switching.Add(p)) continue; // süren geçiş kendisi bağlar
+                disk.Reopening.Add(p);
+            }
+            try { MountContainer(disk, p, notifyFailure: false); }
+            catch (Exception e)
+            {
+                // Beklenmeyen istisna (ör. WinFsp bağlaması) öbür disklerin denetimini kesmesin; bağlananlar MountContainer'da ayrıldı
+                ServiceLog.Write(WinText.T("Svc.DiskCheckFailed", disk.Key, e.Message));
+                ScheduleReopen(disk, p);
+            }
+            finally
+            {
+                lock (_gate)
+                {
+                    disk.Switching.Remove(p);
+                    disk.Reopening.Remove(p);
+                }
+            }
+        }
     }
 
     /// <summary><paramref name="p"/>. bölümün salt okunur birimlerini ayırır ve kapsayıcısını bırakır (yazma durumu değişirken).</summary>

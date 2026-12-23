@@ -110,6 +110,24 @@ internal sealed class MutableBTree
         return (touched, created);
     }
 
+    // ---------------- Bellek ----------------
+
+    /// <summary>Son bırakmadan beri belleğe giren düğüm sayısı (diskten yüklenen + yeni oluşan; üst sınır: ağaçtan çıkanlar düşülmez).</summary>
+    internal int LoadedNodes { get; private set; }
+
+    /// <summary>
+    /// Bellekteki düğümleri bırakır (1.9.9): gerektikçe diskten yeniden yüklenirler. Yalnız BÜTÜN ağaç temizken — kök değişmemiş, yazılmayı
+    /// bekleyen ya da silinmiş düğüm yok: o zaman her üst düğümde çocuğun diskteki son kimliği yazılıdır ve kaybolacak hiçbir şey
+    /// yoktur. Biri bile varsa hiçbir şey yapmaz (kısmen temiz alt ağaç ayıklanmaz). Kök hep kalır. true = bırakıldı.
+    /// </summary>
+    internal bool DropCleanNodes()
+    {
+        if (_root.IsLeaf || _root.Dirty || _dirtyNodes.Count != 0 || _deletedOids.Count != 0) return false;
+        for (int i = 0; i < _root.Children.Count; i++) _root.Children[i] = null;
+        LoadedNodes = 0;
+        return true;
+    }
+
     // ---------------- Okuma ----------------
 
     private MNode Child(MNode n, int i)
@@ -121,6 +139,7 @@ internal sealed class MutableBTree
         if (child.Level != n.Level - 1) throw ApfsException.Corrupt(CoreText.T("MBTree.LevelInconsistent"));
         if (child.Count == 0) throw ApfsException.Corrupt(CoreText.T("MBTree.EmptyNode"));
         n.Children[i] = child;
+        LoadedNodes++;
         return child;
     }
 
@@ -404,6 +423,7 @@ internal sealed class MutableBTree
     {
         AdjustFooter(keys: 0, nodes: +1);
         var node = new MNode { Oid = _newOid?.Invoke() ?? 0, Level = level };
+        LoadedNodes++;
         MarkDirty(node);
         RegisterCreated(node);
         return node;

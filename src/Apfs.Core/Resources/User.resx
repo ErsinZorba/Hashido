@@ -135,6 +135,9 @@
   <data name="Image.NoPassphrase" xml:space="preserve">
     <value>this disk image opens with a certificate, not with a password</value>
   </data>
+  <data name="Image.NotBundle" xml:space="preserve">
+    <value>this folder is not a Mac image bundle (.sparsebundle)</value>
+  </data>
   <data name="Image.OldEncryption" xml:space="preserve">
     <value>this disk image is encrypted in the old way of Mac OS X 10.4 and earlier; convert it on a Mac first</value>
   </data>

@@ -71,6 +71,37 @@ internal static class ShotRig
         Application.Current.Shutdown(code);
     });
 
+    /// <summary>
+    /// <c>APFS_DEV_CONTRAST=1</c>: WPF de karşıtlık teması açık sansın ("Gece gökyüzü" renkleriyle; <see cref="ContrastColors.NightSky"/>), Windows'un
+    /// ayarına dokunulmadan. WPF'in kendi önbelleği doldurulur; temadan önce çağrılır.
+    /// </summary>
+    public static void FakeContrast()
+    {
+        if (Palette.ReadInputs().Contrast is not { } c) return;
+        const System.Reflection.BindingFlags Hidden = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static;
+        _ = SystemParameters.HighContrast; // önbelleğe alınsın, sonra değiştirilsin
+        typeof(SystemParameters).GetField("_highContrast", Hidden)!.SetValue(null, true);
+        var colors = (Color[])typeof(SystemColors).GetField("_colorCache", Hidden)!.GetValue(null)!;
+        var valid = (System.Collections.BitArray)typeof(SystemColors).GetField("_colorCacheValid", Hidden)!.GetValue(null)!;
+        var slots = typeof(SystemColors).GetNestedType("CacheSlot", Hidden)!;
+        void Set(System.Drawing.Color color, params string[] names)
+        {
+            foreach (string name in names)
+            {
+                int i = Convert.ToInt32(Enum.Parse(slots, name), CultureInfo.InvariantCulture);
+                colors[i] = Color.FromRgb(color.R, color.G, color.B);
+                valid[i] = true;
+            }
+        }
+        Set(c.Window, "Window", "Control", "ControlLightLight", "Menu");
+        Set(c.WindowText, "WindowText", "MenuText", "ActiveCaptionText");
+        Set(c.HotTrack, "HotTrack");
+        Set(Palette.Hex(0xFFEE32), "ControlText");
+        Set(Palette.Hex(0xD6B4FD), "Highlight");
+        Set(Palette.Hex(0x2B2B2B), "HighlightText");
+        Set(Palette.Hex(0xA6A6A6), "GrayText");
+    }
+
     /// <summary>Görsel ağaçta en yakın <typeparamref name="T"/> türündeki üst öğe (yoksa null).</summary>
     private static T? Ancestor<T>(DependencyObject o) where T : DependencyObject
     {

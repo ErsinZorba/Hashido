@@ -33,6 +33,7 @@ internal sealed class RecoveryJob
     private readonly List<Part> _parts = [];
     private readonly List<ApfsMount> _mounts = [];
     private readonly Timer _watchdog;
+    private IDisposable? _busy;
 
     // Kilit altında: durum yanıtı başka iş parçacıklarından okunur
     private readonly Lock _lock = new();
@@ -43,6 +44,7 @@ internal sealed class RecoveryJob
     private bool _canScan;
     private List<RecoveryVolumeStatus> _rows = [];
     private Dictionary<(int, int), IReadOnlyList<string>> _folders = [];
+    private Dictionary<(int, int), RecoveredVolume> _live = []; // sürücüsü olan birimler
     private EndReason _reason;
     private string? _error;
 
@@ -80,6 +82,7 @@ internal sealed class RecoveryJob
     /// </summary>
     public void Start()
     {
+        _busy = BusyMarker.Hold(); // başka oturumun tepsisi de görsün: güncelleme süren kurtarmayı kesmesin (1.9.9)
         var period = TimeSpan.FromMilliseconds(Math.Max(100, _askLimit.TotalMilliseconds / 12));
         _watchdog.Change(period, period);
         new Thread(Run) { IsBackground = true, Name = "Recovery" }.Start();
@@ -90,8 +93,10 @@ internal sealed class RecoveryJob
     public RecoveryStatus Status()
     {
         Interlocked.Exchange(ref _asked, Environment.TickCount64);
+        // Klasör kaydı kopya sürerken de okunamaz olabilir: birimin kendisine sorulur
+        RecoveryVolumeStatus Now(RecoveryVolumeStatus r) => !r.RecordsLost && _live.GetValueOrDefault((r.Container, r.Index)) is { RecordsLost: true } ? r with { RecordsLost = true } : r;
         lock (_lock)
-            return new RecoveryStatus(Id, _phase, _done, _total, _rows, _canScan, _scanSeconds, _phase == RecoveryStatus.Ended ? ReasonText() : null);
+            return new RecoveryStatus(Id, _phase, _done, _total, _rows.ConvertAll(Now), _canScan, _scanSeconds, _phase == RecoveryStatus.Ended ? ReasonText() : null);
     }
 
     /// <summary>Bitme nedeni soranın dilinde (uyku ya da aygıt olayı onu başka bir dilde bitirmiş olabilir).</summary>
@@ -215,7 +220,13 @@ internal sealed class RecoveryJob
             Volatile.Write(ref _device, new TolerantDevice(raw, cancel: _cancel.Token));
             Search();
             Advance();
-            foreach (var (run, _) in _work.GetConsumingEnumerable(_cancel.Token)) run();
+            foreach (var (run, abandon) in _work.GetConsumingEnumerable(_cancel.Token))
+                try { run(); }
+                catch
+                {
+                    abandon(); // iş ortasında biten oturum isteği yanıtsız bırakmasın: parola denemesi "sürüyor" kalır, kilit bir daha açılamazdı
+                    throw;
+                }
         }
         catch (Exception e) when (_cancel.IsCancellationRequested && e is OperationCanceledException or ObjectDisposedException or ApfsException or RecoveryStoppedException) { }
         catch (RecoveryStoppedException) { End(EndReason.DiskGone, null); }
@@ -239,9 +250,10 @@ internal sealed class RecoveryJob
             lock (_lock)
             {
                 _phase = RecoveryStatus.Ended;
-                (_canScan, _rows, _folders) = (false, [], []);
+                (_canScan, _rows, _folders, _live) = (false, [], [], []);
             }
             ServiceLog.Write(WinText.T("Svc.RecoveryEnded", Disk, _reason));
+            _busy?.Dispose(); // önce: bittiğini gören hemen güncelleyebilir
             _finished.Set();
         }
     }
@@ -406,6 +418,7 @@ internal sealed class RecoveryJob
     {
         var rows = new List<RecoveryVolumeStatus>();
         var folders = new Dictionary<(int, int), IReadOnlyList<string>>();
+        var live = new Dictionary<(int, int), RecoveredVolume>();
         for (int i = 0; i < _parts.Count; i++)
         {
             var part = _parts[i];
@@ -415,6 +428,7 @@ internal sealed class RecoveryJob
                 if (part.Mounted.TryGetValue(v.Index, out var m))
                 {
                     folders[(i, v.Index)] = m.Volume.IncompleteFolders;
+                    live[(i, v.Index)] = m.Volume;
                     rows.Add(new RecoveryVolumeStatus(i, v.Index, name, RecoveryVolumeStatus.Ready, m.Drive, AllOld: m.Volume.AllOld, RecordsLost: m.Volume.RecordsLost, IncompleteFolders: m.Volume.IncompleteFolders.Count));
                 }
                 else if (!v.Found) rows.Add(new RecoveryVolumeStatus(i, v.Index, name, RecoveryVolumeStatus.Lost));
@@ -422,6 +436,6 @@ internal sealed class RecoveryJob
                 else if (v.Locked) rows.Add(new RecoveryVolumeStatus(i, v.Index, name, RecoveryVolumeStatus.Locked, Hint: PipeProtocol.ClampHint(v.Hint)));
             }
         }
-        lock (_lock) (_rows, _folders) = (rows, folders);
+        lock (_lock) (_rows, _folders, _live) = (rows, folders, live);
     }
 }

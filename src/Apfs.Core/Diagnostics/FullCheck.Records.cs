@@ -211,6 +211,24 @@ public static partial class FullCheck
         }
 
         /// <summary>
+        /// Kullanılan boy tutmuyorsa yerleşimin hangisi olduğu (1.9.9). Yalnız rapor içindir: hepsi reddir.
+        /// </summary>
+        /// <param name="blob">Alan başlıkları ve değerleri; <paramref name="len"/>: değer alanının boyu.</param>
+        private static string UsedProblem(ReadOnlySpan<byte> blob, int count, int used, int len)
+        {
+            int raw = 0, walked = 0; // alan boylarının toplamı; 8'e yuvarlanarak
+            for (int i = 0; i < count; i++)
+            {
+                int size = Bin.U16(blob, i * 4 + 2);
+                raw += size;
+                walked += (size + 7) / 8 * 8;
+            }
+            if (used == len + 4 * count) return "used headers";
+            if (used < len && walked == used) return blob[(4 * count + used)..].ContainsAnyExcept((byte)0) ? "used tail" : "used slack";
+            return used == raw ? "used raw" : walked == len ? "used counter" : used > len ? "used over" : "used";
+        }
+
+        /// <summary>
         /// xf_blob düzeni (apfsck parse_inode_xfields): en az bir alan; kullanılan veri boyu kalanla aynı; ayrılmış bayrak yok, hem
         /// kullanıcı hem çekirdek bayrağı yok; tür tanınıyor (ayrılmış 6, 9, 12 değil), her tür bir kez; boy türünden (ad NUL'a dek),
         /// bilinen türlerde bayraklar sabit; alanlar (dolgularıyla) değeri tam doldurur. Sorun yoksa null. Dolgunun SIFIR olması
@@ -229,7 +247,7 @@ public static partial class FullCheck
             if (count == 0) return "count 0";
             len -= count * 4;
             if (len < 0) return "count";
-            if (used != len) return "used";
+            if (used != len) return UsedProblem(v.AsSpan(Base + 4), count, used, len);
             int val = Base + 4 + count * 4;
             for (int i = 0; i < count; i++)
             {

@@ -39,7 +39,7 @@ internal sealed partial class MountManager
         HashSet<string> known;
         lock (_gate)
         {
-            list = [.. _disks.Values.Select(d => new RecoverableDisk(d.Key, d.Key, PipeProtocol.ClampDiskDescription(d.Description), true, d.Writes.Count > 0 || d.Switching.Count > 0))];
+            list = [.. _disks.Values.Select(d => new RecoverableDisk(d.Key, d.Key, PipeProtocol.ClampDiskDescription(d.Description), true, d.Writes.Count > 0 || d.ChangingWrites))];
             known = new HashSet<string>(_disks.Keys.Concat(_released), StringComparer.OrdinalIgnoreCase);
         }
         foreach (var (key, open) in EnumerateSources())
@@ -80,7 +80,7 @@ internal sealed partial class MountManager
             if (_disposed) return Refused(WinText.U("Recovery.EndedService"));
             if (_recovery is { Running: true }) return Refused(WinText.U("Recovery.AlreadyRunning"));
             var disk = _disks.GetValueOrDefault(diskKey);
-            if (disk is not null && (disk.Writes.Count > 0 || disk.Switching.Count > 0)) return Refused(WinText.U("Recovery.ReadOnlyFirst"));
+            if (disk is not null && (disk.Writes.Count > 0 || disk.ChangingWrites)) return Refused(WinText.U("Recovery.ReadOnlyFirst"));
             _recovery = job = new RecoveryJob(diskKey, () => OpenForRecovery(diskKey), container < 0 || disk is null ? null : PartitionPicker(disk, container),
                 uuid => KeyCopy(diskKey, uuid), AskLimit);
         }

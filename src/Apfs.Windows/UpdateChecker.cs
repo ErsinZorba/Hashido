@@ -13,7 +13,9 @@ public sealed record UpdateInfo(Version Version, Uri ReleasePage, UpdateSetup? S
 /// <summary>Denetimin sonucu: sunucu geçerli yanıt verdi mi, verdiyse daha yeni sürüm (yoksa null = güncel).</summary>
 /// <param name="Failure">Yanıt yoksa nedeni (1.9.3; günlük ve rapor kodu): <c>Http&lt;durum&gt;</c>, <c>Timeout</c>, <c>Network</c>,
 /// <c>ProxyAuth</c>, <c>BadAnswer</c>; yanıt varsa null.</param>
-public sealed record UpdateCheckResult(bool Answered, UpdateInfo? Update, string? Failure = null)
+/// <param name="RateLimited">API sınırı doluydu, sürüm Release sayfasından okundu (1.9.9): setup bilgisi YOK; hizmet yanıtsız denetim gibi
+/// yeniden dener.</param>
+public sealed record UpdateCheckResult(bool Answered, UpdateInfo? Update, string? Failure = null, bool RateLimited = false)
 {
     /// <summary>Yanıt alınamadı (<paramref name="reason"/> biçimi <see cref="Failure"/>'daki gibi; harf/rakam).</summary>
     public static UpdateCheckResult Failed(string reason) => new(false, null, reason);
@@ -153,7 +155,7 @@ public sealed partial class UpdateChecker : IDisposable
             if (target is null || target == page || !IsReleasePage(target)) return null;
             var m = TagPath().Match(target.AbsolutePath);
             if (!m.Success || !Version.TryParse(m.Groups[1].Value, out var version)) return null;
-            return new UpdateCheckResult(true, Normalize(version) > Normalize(current) ? new UpdateInfo(version, target) : null);
+            return new UpdateCheckResult(true, Normalize(version) > Normalize(current) ? new UpdateInfo(version, target) : null, RateLimited: true);
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException or InvalidOperationException or UriFormatException)
         {

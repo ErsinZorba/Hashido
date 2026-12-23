@@ -16,7 +16,7 @@ internal sealed class UdifDevice : IBlockDevice
 {
     public const int TrailerSize = 512;
     private const int BlockTableHeader = 204, BlockTableEntry = 40;
-    private const int MaxPlistSize = 64 << 20;
+    private const int MaxPlistSize = 128 << 20; // 256 KB'lık parçalarla ~550 GiB'lık disk
     private const long MaxChunkSize = 64 << 20;
     private const long CacheSize = 64 << 20;
 
@@ -56,11 +56,16 @@ internal sealed class UdifDevice : IBlockDevice
             if (dataSize < 0 || dataSize > file.Length - TrailerSize - dataOffset) throw Corrupt("data fork");
             return new OffsetDevice(file, dataOffset, dataSize, ownsInner: true);
         }
-        if (plistSize > MaxPlistSize || plistOffset > file.Length - plistSize) throw Corrupt("property list");
-        if (sectors == 0 || sectors > long.MaxValue / 512) throw Corrupt("sector count");
+        if (plistOffset > file.Length - plistSize) throw Corrupt("property list");
+        if (plistSize > MaxPlistSize) throw new ApfsException(ApfsErrorCode.Unsupported, CoreText.T("Image.DmgTableSize", plistSize >> 20));
+        const long MaxSectors = long.MaxValue / 512;
+        if (sectors > MaxSectors) throw Corrupt("sector count");
         var xml = new byte[plistSize];
         file.Read(plistOffset, xml);
-        return new UdifDevice(file, ReadTable(Plist.Parse(xml), dataOffset, file.Length, sectors), sectors * 512);
+        // Linux'ta DMG yapan araç (libdmg-hfsplus) bölüm tablosuz diskte boyu yazmaz: disk son parçanın bittiği yere dektir
+        var chunks = ReadTable(Plist.Parse(xml), dataOffset, file.Length, sectors == 0 ? MaxSectors : sectors);
+        if (sectors == 0 && chunks.Length == 0) throw Corrupt("sector count");
+        return new UdifDevice(file, chunks, sectors == 0 ? chunks[^1].End : sectors * 512);
     }
 
     private UdifDevice(IBlockDevice file, Chunk[] chunks, long length)

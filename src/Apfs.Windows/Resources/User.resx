@@ -269,11 +269,17 @@
   <data name="Image.Busy" xml:space="preserve">
     <value>A file in "{0}" is open or being copied ({1}). If you eject now, the copy stops halfway; the image file itself does not change.</value>
   </data>
+  <data name="Image.Damaged" xml:space="preserve">
+    <value>This image is damaged or incomplete. If it was downloaded or copied, get the file again.</value>
+  </data>
   <data name="Image.FileType" xml:space="preserve">
     <value>Mac disk images</value>
   </data>
   <data name="Image.HostGone" xml:space="preserve">
     <value>"{0}" closed unexpectedly; its drive was removed. You can open it again.</value>
+  </data>
+  <data name="Image.KeepsChanging" xml:space="preserve">
+    <value>The image kept changing while it was being opened. Open it again when the Mac has finished writing.</value>
   </data>
   <data name="Image.MenuFile" xml:space="preserve">
     <value>Image file (.dmg, .sparseimage)…</value>
@@ -282,7 +288,7 @@
     <value>Bundle folder (.sparsebundle)…</value>
   </data>
   <data name="Image.NoVolume" xml:space="preserve">
-    <value>There is no Mac volume (APFS or HFS+) in this file.</value>
+    <value>There is no Mac volume (APFS or HFS+) in this file. If it was downloaded or copied, it may be incomplete; get the file again.</value>
   </data>
   <data name="Image.OpenFailed" xml:space="preserve">
     <value>"{0}" could not be opened</value>
@@ -524,6 +530,9 @@
   <data name="Release.SafeToRemove" xml:space="preserve">
     <value>was unmounted for safe removal; you can unplug the cable now</value>
   </data>
+  <data name="Release.Sentence" xml:space="preserve">
+    <value>{0} {1}.</value>
+  </data>
   <data name="Release.ServiceStopped" xml:space="preserve">
     <value>was unmounted because the service stopped</value>
   </data>
@@ -737,6 +746,9 @@
   <data name="Update.Updated" xml:space="preserve">
     <value>{0} has been updated to version {1}.</value>
   </data>
+  <data name="Update.WorkInProgress" xml:space="preserve">
+    <value>The update cannot be installed right now. In another window or another user's session, files are being copied or recovered, or a disk image is open. Try again when that is done.</value>
+  </data>
   <data name="Volume.DefaultName" xml:space="preserve">
     <value>volume {0}</value>
   </data>
@@ -846,6 +858,9 @@ Writing is EXPERIMENTAL. Make sure you have a backup of your important files.
   <data name="Recovery.ReportUnread" xml:space="preserve">
     <value>Could not be read at all, not copied: {0:N0}</value>
   </data>
+  <data name="Recovery.ReportMacOnly" xml:space="preserve">
+    <value>Not copied, content only in the Mac-specific part: {0:N0}</value>
+  </data>
   <data name="Recovery.ReportNotWritten" xml:space="preserve">
     <value>Could not be written to the destination: {0:N0}</value>
   </data>
@@ -857,6 +872,15 @@ Writing is EXPERIMENTAL. Make sure you have a backup of your important files.
   </data>
   <data name="Recovery.ListUnread" xml:space="preserve">
     <value>Files that could not be read:</value>
+  </data>
+  <data name="Recovery.ListMacOnly" xml:space="preserve">
+    <value>Files whose content is only in the Mac-specific part (resource fork), not copied:</value>
+  </data>
+  <data name="Recovery.ListMacPart" xml:space="preserve">
+    <value>Files whose content is in the Mac-specific part (resource fork), saved next to them as a file starting with "._". To use them on a Mac, copy both files together to a drive formatted as exFAT or FAT32 and open that drive on the Mac; from an NTFS disk the Mac does not join them:</value>
+  </data>
+  <data name="Recovery.ListExtraMac" xml:space="preserve">
+    <value>Copied files whose extra Mac data (resource fork) was not copied:</value>
   </data>
   <data name="Recovery.ListNotWritten" xml:space="preserve">
     <value>Files that could not be written to the destination:</value>

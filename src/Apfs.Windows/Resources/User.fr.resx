@@ -269,11 +269,17 @@
   <data name="Image.Busy" xml:space="preserve">
     <value>Un fichier de "{0}" est ouvert ou en cours de copie ({1}). Si vous éjectez maintenant, la copie s'arrête en cours de route ; le fichier image, lui, ne change pas.</value>
   </data>
+  <data name="Image.Damaged" xml:space="preserve">
+    <value>Cette image est endommagée ou incomplète. Si elle a été téléchargée ou copiée, récupérez à nouveau le fichier.</value>
+  </data>
   <data name="Image.FileType" xml:space="preserve">
     <value>Images disque Mac</value>
   </data>
   <data name="Image.HostGone" xml:space="preserve">
     <value>"{0}" s'est fermée de façon inattendue ; son lecteur a été retiré. Vous pouvez la rouvrir.</value>
+  </data>
+  <data name="Image.KeepsChanging" xml:space="preserve">
+    <value>L'image n'a pas cessé de changer pendant son ouverture. Ouvrez-la à nouveau quand le Mac aura fini d'écrire.</value>
   </data>
   <data name="Image.MenuFile" xml:space="preserve">
     <value>Fichier image (.dmg, .sparseimage)…</value>
@@ -282,7 +288,7 @@
     <value>Dossier de paquet (.sparsebundle)…</value>
   </data>
   <data name="Image.NoVolume" xml:space="preserve">
-    <value>Ce fichier ne contient aucun volume Mac (APFS ou HFS+).</value>
+    <value>Ce fichier ne contient aucun volume Mac (APFS ou HFS+). S'il a été téléchargé ou copié, il est peut-être incomplet ; récupérez-le à nouveau.</value>
   </data>
   <data name="Image.OpenFailed" xml:space="preserve">
     <value>Impossible d'ouvrir "{0}"</value>
@@ -524,6 +530,9 @@
   <data name="Release.SafeToRemove" xml:space="preserve">
     <value>a été démonté pour un retrait en toute sécurité ; vous pouvez débrancher le câble maintenant</value>
   </data>
+  <data name="Release.Sentence" xml:space="preserve">
+    <value>{0} {1}.</value>
+  </data>
   <data name="Release.ServiceStopped" xml:space="preserve">
     <value>a été démonté, car le service s'est arrêté</value>
   </data>
@@ -737,6 +746,9 @@
   <data name="Update.Updated" xml:space="preserve">
     <value>{0} a été mis à jour vers la version {1}.</value>
   </data>
+  <data name="Update.WorkInProgress" xml:space="preserve">
+    <value>La mise à jour ne peut pas être installée pour le moment. Dans une autre fenêtre ou dans la session d'un autre utilisateur, des fichiers sont en cours de copie ou de récupération, ou une image disque est ouverte. Réessayez quand ce sera terminé.</value>
+  </data>
   <data name="Volume.DefaultName" xml:space="preserve">
     <value>volume {0}</value>
   </data>
@@ -846,6 +858,9 @@ L'écriture est EXPÉRIMENTALE. Assurez-vous d'avoir une sauvegarde de vos fichi
   <data name="Recovery.ReportUnread" xml:space="preserve">
     <value>Totalement illisibles, non copiés : {0:N0}</value>
   </data>
+  <data name="Recovery.ReportMacOnly" xml:space="preserve">
+    <value>Non copiés, contenu uniquement dans la partie propre au Mac : {0:N0}</value>
+  </data>
   <data name="Recovery.ReportNotWritten" xml:space="preserve">
     <value>Impossibles à écrire dans la destination : {0:N0}</value>
   </data>
@@ -857,6 +872,15 @@ L'écriture est EXPÉRIMENTALE. Assurez-vous d'avoir une sauvegarde de vos fichi
   </data>
   <data name="Recovery.ListUnread" xml:space="preserve">
     <value>Fichiers illisibles :</value>
+  </data>
+  <data name="Recovery.ListMacOnly" xml:space="preserve">
+    <value>Fichiers non copiés, dont le contenu se trouve uniquement dans la partie propre au Mac (resource fork) :</value>
+  </data>
+  <data name="Recovery.ListMacPart" xml:space="preserve">
+    <value>Fichiers dont le contenu se trouve dans la partie propre au Mac (resource fork), enregistrée à côté dans un fichier dont le nom commence par « ._ ». Pour les utiliser sur un Mac, copiez les deux fichiers ensemble sur un support au format exFAT ou FAT32 et ouvrez ce support sur le Mac ; depuis un disque NTFS, le Mac ne les réunit pas :</value>
+  </data>
+  <data name="Recovery.ListExtraMac" xml:space="preserve">
+    <value>Fichiers copiés sans leurs données Mac supplémentaires (resource fork) :</value>
   </data>
   <data name="Recovery.ListNotWritten" xml:space="preserve">
     <value>Fichiers impossibles à écrire dans la destination :</value>

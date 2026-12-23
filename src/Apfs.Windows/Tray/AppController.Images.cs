@@ -37,6 +37,9 @@ public sealed partial class AppController
     /// <summary>Süreçten çıkarma yanıtı en çok bu kadar beklenir; gelmezse (ağ diski yanıt vermiyor) süreç kapatılır.</summary>
     internal static readonly TimeSpan ImageReplyLimit = TimeSpan.FromSeconds(30);
 
+    /// <summary>Aynı yol yeniden açılınca sürecin yanıtı en çok bu kadar beklenir; gelmezse takılmış sayılır, çıkarma yoluna girilir.</summary>
+    internal static readonly TimeSpan ImageRecheckLimit = TimeSpan.FromSeconds(10);
+
     private readonly SynchronizationContext _sync;
     private readonly List<OpenImage> _images = [];
     private readonly List<string> _closedForUpdate = [];
@@ -59,14 +62,17 @@ public sealed partial class AppController
     public static string NormalizeImagePath(string path)
     {
         path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
-        return Path.GetDirectoryName(path) is { } folder && folder.EndsWith(".sparsebundle", StringComparison.OrdinalIgnoreCase)
+        // .backupbundle: macOS Catalina ve sonrasının ağ yedeği. Yalnız ada bakılır: arayüzün iş parçacığı, yol ağda olabilir
+        return Path.GetDirectoryName(path) is { } folder
+            && (folder.EndsWith(".sparsebundle", StringComparison.OrdinalIgnoreCase) || folder.EndsWith(".backupbundle", StringComparison.OrdinalIgnoreCase))
             && Path.GetFileName(path).ToLowerInvariant() is "info.plist" or "info.bckup" or "token" or "bands" ? Path.GetDirectoryName(path)! : path;
     }
 
     // ---------------- Açma ----------------
 
     /// <summary>
-    /// Görüntüyü açar: süreç, gerekiyorsa parola, bağlanınca Gezgin'de ilk sürücü. Zaten açıksa yalnız sürücüsü gösterilir. Açılamazsa nedeni kutuda.
+    /// Görüntüyü açar: süreç, gerekiyorsa parola, bağlanınca Gezgin'de ilk sürücü. Zaten açıksa ve yoldaki dosya hâlâ oysa yalnız
+    /// sürücüsü gösterilir; dosya yenilendiyse ya da eski tutamak öldüyse eski sürücü kapanır, dosya yeniden açılır. Açılamazsa nedeni kutuda.
     /// </summary>
     /// <param name="reveal">Kullanıcı istedi: sürücü Gezgin'de açılsın (tepsi yeniden başlarken hayır).</param>
     public async Task OpenImageAsync(string path, object? owner, bool reveal = true)
@@ -77,9 +83,25 @@ public sealed partial class AppController
             await ImageFailedAsync(owner, path, e.Message);
             return;
         }
-        if (_images.FirstOrDefault(i => string.Equals(i.Path, path, StringComparison.OrdinalIgnoreCase)) is { } open)
+        while (_images.FirstOrDefault(i => string.Equals(i.Path, path, StringComparison.OrdinalIgnoreCase)) is { } open)
         {
-            if (reveal) Reveal(open);
+            if (!reveal) return;
+            if (open.Phase == ImagePhase.Open)
+            {
+                var now = await AskImageAsync(open, new(ImageRequest.Recheck, 0), ImageRecheckLimit);
+                if (open.Gone) continue; // bu arada kapandı ya da süreci öldü
+                if (now is not { Ok: true })
+                {
+                    if (now?.Message is { } why)
+                    {
+                        await ImageFailedAsync(owner, path, why);
+                        return;
+                    }
+                    if (!await EjectImageAsync(open, owner)) return;
+                    continue;
+                }
+            }
+            Reveal(open);
             return;
         }
         IImageHost host;
@@ -249,6 +271,18 @@ public sealed partial class AppController
 
     // ---------------- Çıkarma ----------------
 
+    /// <summary>Tepsi kapanmadan önce bir görüntünün "kullanımda mısın" yanıtı en çok bu kadar beklenir; gelmezse meşgul sayılmaz.</summary>
+    private static readonly TimeSpan ImageExitLimit = TimeSpan.FromSeconds(2);
+
+    /// <summary>Tepsi menüsünden Çıkış: kullanımdaki görüntü için "Çıkar"ın sorusu sorulur (süren kopya yarıda kalırdı); öbürleri tepsiyle birlikte sormadan kapanır.</summary>
+    /// <returns>Çıkılabilir; kullanıcı vazgeçtiyse false.</returns>
+    public async Task<bool> MayCloseImagesAsync()
+    {
+        foreach (var image in _images.Where(i => i.Phase == ImagePhase.Open).ToList())
+            if (await AskImageAsync(image, new(ImageRequest.Busy, 0), ImageExitLimit) is { Ok: false } && !await EjectImageAsync(image, null)) return false;
+        return true;
+    }
+
     /// <summary>Görüntüyü kapatır; içindeki bir dosya kullanımdaysa sorar. İçindeki bir görüntü de açıksa önce o kapanır.</summary>
     private async Task<bool> EjectImageAsync(OpenImage image, object? owner)
     {
@@ -301,16 +335,29 @@ public sealed partial class AppController
         return await request();
     }
 
+    /// <summary>Kapatılan görüntü süreçlerinin çıkması en çok bu kadar beklenir (takılan süreci tepsi 15 sn sonra kendisi bitirir).</summary>
+    private static readonly TimeSpan ImageExitWait = TimeSpan.FromSeconds(17);
+
     /// <summary>Güncellemeden önce bütün görüntüleri kapatır (kurulum süreçlerini zaten sonlandırırdı); kurulum olmazsa <see cref="RestoreDisksAsync"/> geri açar.</summary>
     internal async Task<bool> CloseImagesForUpdateAsync(object? owner)
     {
         _closedForUpdate.Clear();
+        var hosts = new HashSet<IImageHost>();
         while (_images.Count > 0)
         {
+            hosts.UnionWith(_images.Select(i => i.Host)); // iç içe görüntü öbürüyle birlikte kapanır
             string path = _images[0].Path;
             if (!await EjectImageAsync(_images[0], owner)) return false;
             _closedForUpdate.Add(path);
         }
+        // "Süren iş" işaretini (BusyMarker) süreç çıkana dek tutar: hâlâ açılan ya da yanıt vermeyen görüntü yalnız girdisi kapatılarak
+        // bırakılır, hemen sorulsa kendi görüntümüz başkasının işi sanılırdı (1.9.9)
+        var watch = Stopwatch.StartNew();
+        await Task.Run(() =>
+        {
+            foreach (var host in hosts)
+                if (ImageExitWait - watch.Elapsed is { Ticks: > 0 } left) host.WaitForExit(left);
+        });
         return true;
     }
 

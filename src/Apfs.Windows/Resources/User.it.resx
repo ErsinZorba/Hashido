@@ -269,11 +269,17 @@
   <data name="Image.Busy" xml:space="preserve">
     <value>Un file in "{0}" è aperto o in fase di copia ({1}). Se espelli ora, la copia si interrompe a metà; il file immagine non cambia.</value>
   </data>
+  <data name="Image.Damaged" xml:space="preserve">
+    <value>Questa immagine è danneggiata o incompleta. Se è stata scaricata o copiata, procurati di nuovo il file.</value>
+  </data>
   <data name="Image.FileType" xml:space="preserve">
     <value>Immagini disco Mac</value>
   </data>
   <data name="Image.HostGone" xml:space="preserve">
     <value>"{0}" si è chiusa in modo imprevisto; la sua unità è stata rimossa. Puoi aprirla di nuovo.</value>
+  </data>
+  <data name="Image.KeepsChanging" xml:space="preserve">
+    <value>L'immagine ha continuato a cambiare durante l'apertura. Aprila di nuovo quando il Mac avrà finito di scrivere.</value>
   </data>
   <data name="Image.MenuFile" xml:space="preserve">
     <value>File immagine (.dmg, .sparseimage)…</value>
@@ -282,7 +288,7 @@
     <value>Cartella pacchetto (.sparsebundle)…</value>
   </data>
   <data name="Image.NoVolume" xml:space="preserve">
-    <value>Questo file non contiene alcun volume Mac (APFS o HFS+).</value>
+    <value>Questo file non contiene alcun volume Mac (APFS o HFS+). Se è stato scaricato o copiato, potrebbe essere incompleto: procuratelo di nuovo.</value>
   </data>
   <data name="Image.OpenFailed" xml:space="preserve">
     <value>Impossibile aprire "{0}"</value>
@@ -524,6 +530,9 @@
   <data name="Release.SafeToRemove" xml:space="preserve">
     <value>è stato smontato per la rimozione sicura; ora puoi scollegare il cavo</value>
   </data>
+  <data name="Release.Sentence" xml:space="preserve">
+    <value>{0} {1}.</value>
+  </data>
   <data name="Release.ServiceStopped" xml:space="preserve">
     <value>è stato smontato perché il servizio si è arrestato</value>
   </data>
@@ -737,6 +746,9 @@
   <data name="Update.Updated" xml:space="preserve">
     <value>{0} è stato aggiornato alla versione {1}.</value>
   </data>
+  <data name="Update.WorkInProgress" xml:space="preserve">
+    <value>L'aggiornamento non può essere installato in questo momento. In un'altra finestra o nella sessione di un altro utente è in corso la copia o il recupero di file, oppure è aperta un'immagine disco. Riprova al termine.</value>
+  </data>
   <data name="Volume.DefaultName" xml:space="preserve">
     <value>volume {0}</value>
   </data>
@@ -846,6 +858,9 @@ La scrittura è SPERIMENTALE. Assicurati di avere un backup dei tuoi file import
   <data name="Recovery.ReportUnread" xml:space="preserve">
     <value>Del tutto illeggibili, non copiati: {0:N0}</value>
   </data>
+  <data name="Recovery.ReportMacOnly" xml:space="preserve">
+    <value>Non copiati, contenuto solo nella parte specifica del Mac: {0:N0}</value>
+  </data>
   <data name="Recovery.ReportNotWritten" xml:space="preserve">
     <value>Impossibili da scrivere nella destinazione: {0:N0}</value>
   </data>
@@ -857,6 +872,15 @@ La scrittura è SPERIMENTALE. Assicurati di avere un backup dei tuoi file import
   </data>
   <data name="Recovery.ListUnread" xml:space="preserve">
     <value>File illeggibili:</value>
+  </data>
+  <data name="Recovery.ListMacOnly" xml:space="preserve">
+    <value>File non copiati, il cui contenuto è solo nella parte specifica del Mac (resource fork):</value>
+  </data>
+  <data name="Recovery.ListMacPart" xml:space="preserve">
+    <value>File il cui contenuto è nella parte specifica del Mac (resource fork), salvata accanto in un file il cui nome inizia con "._". Per usarli su un Mac, copia insieme i due file su un'unità in formato exFAT o FAT32 e aprila sul Mac; da un disco NTFS il Mac non li unisce:</value>
+  </data>
+  <data name="Recovery.ListExtraMac" xml:space="preserve">
+    <value>File copiati senza i dati aggiuntivi del Mac (resource fork):</value>
   </data>
   <data name="Recovery.ListNotWritten" xml:space="preserve">
     <value>File impossibili da scrivere nella destinazione:</value>

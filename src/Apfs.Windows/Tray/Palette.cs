@@ -1,4 +1,5 @@
 using System.Drawing;
+using System.Runtime.InteropServices;
 
 namespace Apfs.Windows.Tray;
 
@@ -18,6 +19,14 @@ public sealed record Palette(Color Paper, Color Washi, Color Ink, Color InkSoft,
     Color Alert, Color WritableMark, Color Caution, Color Focus, Color Accent, Color OnAccent, Color Link, bool IsDark, AppDesign Design,
     Color Eject)
 {
+    /// <summary>
+    /// Windows'un karşıtlık teması açık (1.9.9): bütün roller onun renklerinden (<see cref="WithContrast"/>); pencere markanın ve temanın öbür
+    /// renklerini hiç ezmez. null = kapalı.
+    /// </summary>
+    public ContrastColors? Contrast { get; init; }
+
+    public bool IsContrast => Contrast is not null;
+
     public static readonly Palette Light = Brand(false);
     public static readonly Palette Dark = Brand(true);
 
@@ -52,6 +61,17 @@ public sealed record Palette(Color Paper, Color Washi, Color Ink, Color InkSoft,
             Accent: accent.Light2, OnAccent: Hex(0x000000), Link: accent.Light3, IsDark: true, Design: AppDesign.Windows, Eject: Hex(0xFF9B5E));
     }
 
+    /// <summary>
+    /// Karşıtlık temasında (1.9.9): metin ve çizgiler <c>WindowText</c>, zeminler <c>Window</c>, bağlantı <c>HotTrack</c>. Soluk metin de
+    /// <c>WindowText</c>: Windows'un gri metni "etkin değil" demektir.
+    /// </summary>
+    private Palette WithContrast(ContrastColors c) => this with
+    {
+        Paper = c.Window, Washi = c.Window, Ink = c.WindowText, InkSoft = c.WindowText, Hair = c.WindowText, Bar = c.WindowText, Shu = c.WindowText,
+        Alert = c.WindowText, WritableMark = c.WindowText, Caution = c.WindowText, Focus = c.WindowText, Accent = c.WindowText, OnAccent = c.Window,
+        Link = c.HotTrack, Eject = c.WindowText, Contrast = c,
+    };
+
     // "Sponsor ol" (1.9.5, kullanıcı 2026-12-12: göz alıcı olsun; iki seçenek arasından): Ayarlar'da DEGRADE (pembeden mercana, beyaz metin,
     // iki tasarımda ve iki temada aynı), ana penceredeki bir kezlik satırda YUMUŞAK (açık pembe zemin, pembe kenar, pembe kalp, metin mürekkep;
     // koyu temada mürdüm). Üzerine gelince ve basınca koyulaşır (saydamlık değil: metin her durumda ≥ 4,5 kalsın; PaletteTests).
@@ -62,12 +82,13 @@ public sealed record Palette(Color Paper, Color Washi, Color Ink, Color InkSoft,
     public (Color From, Color To) SponsorBoldPressed => (Hex(0x942758), Hex(0xA1382D));
     public Color OnSponsorBold => Hex(0xFFFFFF);
 
-    /// <summary>Yumuşak (ana pencere): zemin, üzerine gelince, basınca, kenar ve kalp; metin <see cref="Ink"/>.</summary>
-    public Color SponsorSoft => IsDark ? Hex(0x3A2030) : Hex(0xFCEAF3);
-    public Color SponsorSoftPointerOver => IsDark ? Hex(0x452538) : Hex(0xF9DCEB);
-    public Color SponsorSoftPressed => IsDark ? Hex(0x4F2A40) : Hex(0xF5CFE3);
-    public Color SponsorSoftBorder => IsDark ? Hex(0x7A3D60) : Hex(0xEBB3D0);
-    public Color SponsorHeart => IsDark ? Hex(0xF07BB8) : Hex(0xBF3989);
+    /// <summary>Yumuşak (ana pencere): zemin, üzerine gelince, basınca, kenar ve kalp; metin <see cref="Ink"/>. Karşıtlıkta zemin ve metin ayrı
+    /// kalır (düğme bir kez kurulup bu renklere bağlanır).</summary>
+    public Color SponsorSoft => Contrast is { } c ? c.Window : IsDark ? Hex(0x3A2030) : Hex(0xFCEAF3);
+    public Color SponsorSoftPointerOver => Contrast is { } c ? c.Window : IsDark ? Hex(0x452538) : Hex(0xF9DCEB);
+    public Color SponsorSoftPressed => Contrast is { } c ? c.Window : IsDark ? Hex(0x4F2A40) : Hex(0xF5CFE3);
+    public Color SponsorSoftBorder => Contrast is { } c ? c.WindowText : IsDark ? Hex(0x7A3D60) : Hex(0xEBB3D0);
+    public Color SponsorHeart => Contrast is { } c ? c.WindowText : IsDark ? Hex(0xF07BB8) : Hex(0xBF3989);
 
     public static Color Hex(int rgb) => Color.FromArgb(255, Color.FromArgb(rgb));
 
@@ -75,9 +96,15 @@ public sealed record Palette(Color Paper, Color Washi, Color Ink, Color InkSoft,
     /// Saf palet seçimi: tasarım = <c>APFS_DEV_DESIGN</c> &gt; kayıtlı tasarım; koyu mu = <c>APFS_DEV_THEME</c> &gt; kayıtlı tema
     /// (açık/koyu) &gt; Windows'un uygulama modu; Windows tasarımında vurgu = AccentPalette. Okunamayan girdi (null): açılışta
     /// (<paramref name="current"/> null) varsayılan, çalışırken GEÇERLİ paletin değeri — geçici bir okuma hatası paleti
-    /// değiştirip tepsiyi yeniden başlatmasın (sonraki okuma tutunca geri başlatırdı).
+    /// değiştirip tepsiyi yeniden başlatmasın (sonraki okuma tutunca geri başlatırdı). Karşıtlık teması açıksa (1.9.9) renkler onun.
     /// </summary>
     public static Palette Resolve(PaletteInputs i, Palette? current)
+    {
+        var p = ResolveColors(i, current);
+        return i.Contrast is { } c ? p.WithContrast(c) : p;
+    }
+
+    private static Palette ResolveColors(PaletteInputs i, Palette? current)
     {
         AppDesign design = i.DevDesign?.Trim().ToLowerInvariant() switch
         {
@@ -99,7 +126,7 @@ public sealed record Palette(Color Paper, Color Washi, Color Ink, Color InkSoft,
             },
         };
         if (design == AppDesign.Brand) return dark ? Dark : Light;
-        AccentColors accent = i.Accent ?? (current is { Design: AppDesign.Windows } c && c.IsDark == dark
+        AccentColors accent = i.Accent ?? (current is { Design: AppDesign.Windows, IsContrast: false } c && c.IsDark == dark
             ? (dark ? AccentColors.Default with { Light2 = c.Accent, Light3 = c.Link } : AccentColors.Default with { Dark1 = c.Accent, Dark2 = c.Link })
             : AccentColors.Default);
         return Windows(dark, accent);
@@ -120,7 +147,8 @@ public sealed record Palette(Color Paper, Color Washi, Color Ink, Color InkSoft,
         ReadHkcu(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", out var light)
             ? light is int v && v == 0 : null,
         ReadHkcu(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Accent", "AccentPalette", out var accent)
-            ? AccentColors.FromBytes(accent as byte[]) : null);
+            ? AccentColors.FromBytes(accent as byte[]) : null,
+        dev && Environment.GetEnvironmentVariable("APFS_DEV_CONTRAST") == "1" ? ContrastColors.NightSky : ContrastColors.Read());
 
     /// <summary>HKCU değeri; false yalnız okunamadığında (anahtar/değer yoksa true + null).</summary>
     private static bool ReadHkcu(string path, string name, out object? value)
@@ -159,6 +187,40 @@ public readonly record struct AccentColors(Color Light3, Color Light2, Color Dar
 /// <summary>
 /// Paletin girdileri; null = o girdi OKUNAMADI (yetki/G/Ç hatası — değer yoksa varsayılan verilir, null değil).
 /// <paramref name="DevTheme"/>/<paramref name="DevDesign"/> geliştirme kancaları (<c>APFS_DEV_THEME</c>, <c>APFS_DEV_DESIGN</c>).
+/// <paramref name="Contrast"/>: karşıtlık teması KAPALIYSA null.
 /// </summary>
 public sealed record PaletteInputs(string? DevTheme, string? DevDesign, ThemeMode? Mode, AppDesign? Design, bool? SystemDark,
-    AccentColors? Accent);
+    AccentColors? Accent, ContrastColors? Contrast = null);
+
+/// <summary>Windows'un karşıtlık temasının renkleri (1.9.9): pencere zemini, metni ve bağlantısı (kullanıcı onları kendisi de seçebilir).</summary>
+public sealed record ContrastColors(Color Window, Color WindowText, Color HotTrack)
+{
+    /// <summary>Windows 11'in "Gece gökyüzü" teması (yalnız geliştirme: <c>APFS_DEV_CONTRAST=1</c>).</summary>
+    public static readonly ContrastColors NightSky = new(Palette.Hex(0x000000), Palette.Hex(0xFFFFFF), Palette.Hex(0x8080FF));
+
+    /// <summary>Şu anki tema; karşıtlık açık değilse null.</summary>
+    public static ContrastColors? Read()
+    {
+        var info = new HIGHCONTRAST { cbSize = Marshal.SizeOf<HIGHCONTRAST>() };
+        if (!SystemParametersInfoW(SPI_GETHIGHCONTRAST, info.cbSize, ref info, 0) || (info.dwFlags & HCF_HIGHCONTRASTON) == 0) return null;
+        return new(Sys(COLOR_WINDOW), Sys(COLOR_WINDOWTEXT), Sys(COLOR_HOTLIGHT));
+
+        static Color Sys(int index)
+        {
+            uint c = GetSysColor(index); // 0x00BBGGRR
+            return Color.FromArgb(255, (int)(c & 0xFF), (int)(c >> 8 & 0xFF), (int)(c >> 16 & 0xFF));
+        }
+    }
+
+    private const int SPI_GETHIGHCONTRAST = 0x42, HCF_HIGHCONTRASTON = 1, COLOR_WINDOW = 5, COLOR_WINDOWTEXT = 8, COLOR_HOTLIGHT = 26;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct HIGHCONTRAST
+    {
+        public int cbSize, dwFlags;
+        public IntPtr lpszDefaultScheme; // sahibi Windows, okunmaz
+    }
+
+    [DllImport("user32.dll")] private static extern bool SystemParametersInfoW(int action, int size, ref HIGHCONTRAST info, int flags);
+    [DllImport("user32.dll")] private static extern uint GetSysColor(int index);
+}

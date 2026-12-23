@@ -34,6 +34,7 @@ public sealed class RecoveryFlow : IDisposable
     private readonly UiTimer _listTimer;
 
     private string? _id;             // hizmetteki oturum
+    private int _round;              // her taramada artar: tarama istenmeden önce sorulmuş durum sayılmaz; istek yanıtlanana dek negatif
     private int _container = -1;     // yalnız bu bölüm (sorunlu satırdan açıldıysa)
     private bool _asking, _listing, _discard, _windowOpen;
     private string? _endMessage;     // kopyalama sürerken oturum bittiyse nedeni
@@ -115,6 +116,7 @@ public sealed class RecoveryFlow : IDisposable
     {
         if (Step != RecoveryStep.Choose) return;
         if (diskId is not null) (DiskId, _container) = (diskId, container);
+        else _container = -1; // önceki açılışın bölümü kalmasın
         await RefreshDisksAsync();
     }
 
@@ -245,6 +247,7 @@ public sealed class RecoveryFlow : IDisposable
         {
             await Task.Delay(Step == RecoveryStep.Working ? WorkingPeriod : WaitingPeriod, _time);
             if (_id != id) return;
+            int round = _round;
             var s = await AskAsync<RecoveryStatus>(new Request("recover-status", Recovery: id));
             if (_id != id) return;
             if (s is null)
@@ -259,7 +262,7 @@ public sealed class RecoveryFlow : IDisposable
                 if (Step != RecoveryStep.Copying) Fail(_endMessage); // kopyalayan sürücünün gittiğini kendisi görür, raporunu yazar
                 return;
             }
-            if (Step == RecoveryStep.Working) Advance(id, s);
+            if (Step == RecoveryStep.Working && round >= 0 && round == _round) Advance(id, s);
         }
     }
 
@@ -337,7 +340,10 @@ public sealed class RecoveryFlow : IDisposable
         ShowPhase(RecoveryStatus.Scanning, 0, 0);
         Raise();
         // Yanıt gelmezse izleyen sorgu durumu yine bulur
+        int next = Math.Abs(_round) + 1;
+        _round = -next;
         await AskAsync<RecoveryStatus>(new Request("recover-start", Recovery: id, Enable: true));
+        _round = next;
     }
 
     // ---------------- Kopyalama ----------------
@@ -364,7 +370,7 @@ public sealed class RecoveryFlow : IDisposable
         try
         {
             var items = new List<(string, IRecoveryItems)>();
-            foreach (var (title, v) in chosen) items.Add((title, new DriveItems(v.MountPoint!.TrimEnd('\\') + "\\", await FoldersAsync(id, v), v.RecordsLost)));
+            foreach (var (title, v) in chosen) items.Add((title, new DriveItems(v.MountPoint!.TrimEnd('\\') + "\\", await FoldersAsync(id, v), v.RecordsLost, () => LostSince(id, v))));
             var copier = new RecoveryCopier(items, target, () => RetrySkipped(id), new Relay(this), cancel.Token);
             result = await Task.Run(copier.Run);
         }
@@ -411,6 +417,17 @@ public sealed class RecoveryFlow : IDisposable
         catch (Exception e) when (PipeProtocol.IsChannelFailure(e)) { return false; }
     }
 
+    /// <summary>Kopyalayanın iş parçacığında, sonda: birimin klasör kaydı kopya sürerken okunamaz oldu mu.</summary>
+    private bool LostSince(string id, RecoveryVolumeStatus v)
+    {
+        try
+        {
+            var s = _services.Channel.SendAsync<RecoveryStatus>(new Request("recover-status", Recovery: id), TimeSpan.FromSeconds(10)).GetAwaiter().GetResult();
+            return s?.Volumes?.Exists(x => x.Container == v.Container && x.Index == v.Index && x.RecordsLost) == true;
+        }
+        catch (Exception e) when (PipeProtocol.IsChannelFailure(e)) { return false; }
+    }
+
     private sealed class Relay(RecoveryFlow flow) : IProgress<CopyProgress>
     {
         public void Report(CopyProgress p) => flow._sync.Post(_ => flow.OnCopied(p), null);
@@ -436,6 +453,7 @@ public sealed class RecoveryFlow : IDisposable
         if (r.Incomplete > 0) lines.Add(WinText.U("Recovery.ReportIncomplete", r.Incomplete));
         if (r.Old > 0) lines.Add(WinText.U("Recovery.ReportOld", r.Old, r.OldIncomplete));
         if (r.Unread > 0) lines.Add(WinText.U("Recovery.ReportUnread", r.Unread));
+        if (r.MacOnly > 0) lines.Add(WinText.U("Recovery.ReportMacOnly", r.MacOnly));
         if (r.NotWritten > 0) lines.Add(WinText.U("Recovery.ReportNotWritten", r.NotWritten));
         if (r.RecordsLost) lines.Add(WinText.U("Recovery.ReportRecordsLost"));
         return lines;

@@ -48,6 +48,8 @@ internal sealed partial class MountManager
         /// <summary>Sıradaki HFS+ bölümünün sırası: kalkan bölümün sırası yeniden kullanılmaz (tepsinin elindeki istek başka bölüme gitmesin).</summary>
         public int NextHfsContainer { get; set; }
         public DeviceNotifications.Registration? RemovalWatch { get; set; }
+        /// <summary>Windows'un çıkarma sorusuyla bırakıldı (<see cref="_removing"/>): çıkınca verilecek bildirimin içeriği.</summary>
+        public RemovalOutcome? Removal { get; set; }
         /// <summary>Disk bırakılınca (çıkarma, içerik değişimi, hizmet durması) iptal edilir: süren kilit açma kayıtlar arasında durur.</summary>
         public CancellationTokenSource Released { get; } = new();
         /// <summary>
@@ -76,7 +78,29 @@ internal sealed partial class MountManager
         /// Yazma oturumlu diskte kimlik bir kez okunamadı (1.9.1; <see cref="IdentityLock"/> altında): oturumlar bekletildi, sonraki
         /// denetim karar verir (doğrulanırsa bekletme kalkar; yine hata ya da farklı kimlik → kaydedilmeden bırakılır).
         /// </summary>
-        public bool IdentityUnreadOnce { get; set; }
+        public bool WritesHeldUnread { get; set; }
+        /// <summary>Kimliğin art arda okunamaması (<see cref="IdentityLock"/> altında); okununca sıfırlanır.</summary>
+        public ReadStrikes IdentityStrikes { get; } = new();
+        /// <summary>Son kimlik okuması düştü (<see cref="_gate"/> altında): bu sırada açılan yazma oturumu bekletilmiş başlar.</summary>
+        public bool IdentityInDoubt { get; set; }
+        /// <summary>
+        /// Uyku denetimi borcu (<see cref="_gate"/> altında; 0: yok): disk uykuda başka bir sistemde (ör. aynı bilgisayardaki macOS)
+        /// kullanılmış olabilir. Uykuda ve uyanışta yeni bir numara alır; ancak kimlik okunup bütün salt okunur bölümlerin checkpoint'i
+        /// karşılaştırılınca (<see cref="ReleasedAfterSleep"/>) kalkar: okuma hatası borcu silmez.
+        /// </summary>
+        public long ResumeCheck { get; set; }
+        /// <summary>Uyku denetiminin düşen denemeleri ve sıradakinin anı (<see cref="_gate"/> altında).</summary>
+        public int ResumeCheckFailures;
+        public long NextResumeCheck;
+        /// <summary>Bu ana dek (<see cref="Environment.TickCount64"/>; takılınca ve uyanınca <see cref="UnreadableGrace"/>) düşen okuma tarama
+        /// hızında yinelenir: disk henüz hazır olmayabilir.</summary>
+        public long GraceUntil = Environment.TickCount64 + (long)UnreadableGrace.TotalMilliseconds;
+        /// <summary>APFS bölüm sırası → okuma hatasıyla açılamamış bölümün yeniden denenmesi (1.9.9; <see cref="_gate"/> altında).</summary>
+        public Dictionary<int, OpenRetry> OpenRetries { get; } = [];
+        /// <summary>Taramanın o an yeniden açtığı bölümler (<see cref="Switching"/>'in içinde; yazma durumu değişmiyor).</summary>
+        public HashSet<int> Reopening { get; } = [];
+        /// <summary>Bir bölüm yazmaya açılıyor ya da salt okunura dönüyor (<see cref="_gate"/> altında).</summary>
+        public bool ChangingWrites => Switching.Any(p => !Reopening.Contains(p));
         /// <summary>Bu diskin son uyku bildiriminin güç dönemi ve sonucu (<see cref="_gate"/> altında; dönem başına tek bildirim).</summary>
         public long SleepNoticeEpoch { get; set; } = -1;
         public int SleepNoticeOutcome { get; set; }
@@ -89,6 +113,44 @@ internal sealed partial class MountManager
         public DiskFacts? Facts { get; set; }
         /// <summary>Raporlama: APFS bölüm sırası → kapsayıcının yapı bilgileri (bağlanırken; <see cref="_gate"/> altında).</summary>
         public Dictionary<int, ContainerFacts> ContainerFacts { get; } = [];
+    }
+
+    /// <param name="Volumes">Bağlı birimlerin adları.</param>
+    /// <param name="LostChanges">Kaydedilemeyen değişiklik kaldı ve daha söylenmedi.</param>
+    /// <param name="Quiet">Bırakılırken çıkan bildirim ("kaydedilemedi", uyku) yeter.</param>
+    private sealed record RemovalOutcome(IReadOnlyList<string> Volumes, bool LostChanges, bool Quiet);
+
+    /// <summary>Açılamayan APFS bölümünün düşen denemeleri ve sıradakinin anı (<see cref="RetryAt"/>); "Yeniden tara" beklemeyi kaldırır.</summary>
+    private sealed class OpenRetry
+    {
+        public int Failures;
+        public long NextTry;
+    }
+
+    /// <summary>
+    /// Bağlı bir diskin (ya da bölümün) denetim okumasında art arda gelen hatalar (1.9.9). Tek hata sürücüyü kaldırmaz: bozuk bölgesi olan
+    /// diskten kopyalarken arka plan taramasının okuması da düşebilir; bağlı kalır, ikinci hatada bırakılır.
+    /// </summary>
+    private sealed class ReadStrikes
+    {
+        /// <summary>Bundan kısa arayla gelen hata aynı arızadır (uyanışta iki denetim art arda koşabilir): sayılmaz.</summary>
+        private const long SameTroubleMs = 1000;
+        private int _count;
+        private long _last;
+
+        public void Reset() => _count = 0;
+
+        /// <summary>
+        /// Hatayı sayar; true: bırakılsın. Süresi dolan okumada (<paramref name="timedOut"/>) sınır üç: disk bir yerle uzun uğraşıyorken gelen
+        /// ikinci okuma da onun arkasında bekler.
+        /// </summary>
+        public bool Add(bool timedOut)
+        {
+            long now = Environment.TickCount64;
+            if (_count > 0 && now - _last < SameTroubleMs) return false;
+            _last = now;
+            return ++_count >= (timedOut ? 3 : 2);
+        }
     }
 
     /// <summary>
@@ -111,6 +173,8 @@ internal sealed partial class MountManager
         public long NextTry;
         /// <summary>Bölüm tabloda bir kez görünmedi; ikinci taramada da yoksa silinmiştir (geçici okuma hatası "değişti" sayılmasın).</summary>
         public bool MissingOnce;
+        /// <summary>Bağlı bölümün başının art arda okunamaması (1.9.9); yalnız tarama okur ve yazar.</summary>
+        public ReadStrikes Strikes { get; } = new();
     }
 
     /// <summary>Bir APFS bölümünün yazma oturumu ve onu kapatınca bırakılacak yazılabilir aygıtlar.</summary>

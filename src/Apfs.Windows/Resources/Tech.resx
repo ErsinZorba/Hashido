@@ -367,6 +367,9 @@ Encrypted volumes: --password-prompt (asks for the password) or --password-stdin
   <data name="Raw.LengthQueryFailedDetail" xml:space="preserve">
     <value>could not get the disk size: {0}</value>
   </data>
+  <data name="Raw.NoMedium" xml:space="preserve">
+    <value>{0}: there is no medium in the device (empty card reader slot)</value>
+  </data>
   <data name="Raw.ReadAdminRequired" xml:space="preserve">
     <value>{0}: administrator rights are required to read the raw disk</value>
   </data>
@@ -414,6 +417,9 @@ Encrypted volumes: --password-prompt (asks for the password) or --password-stdin
   </data>
   <data name="Svc.AttachStopped" xml:space="preserve">
     <value>{0}: the service is stopping; the volumes mounted during the scan were unmounted.</value>
+  </data>
+  <data name="Svc.DiskContinuedElsewhere" xml:space="preserve">
+    <value>{0}: the disk was used by another system while this computer slept; reading it again.</value>
   </data>
   <data name="Svc.DiskNotReady" xml:space="preserve">
     <value>{0} is not ready yet; retrying without a warning for up to {1} seconds: {2}</value>
@@ -513,6 +519,12 @@ Encrypted volumes: --password-prompt (asks for the password) or --password-stdin
   </data>
   <data name="Svc.RecoveryStarted" xml:space="preserve">
     <value>{0}: recovery started</value>
+  </data>
+  <data name="Svc.RemovalAsked" xml:space="preserve">
+    <value>{0}: Windows asked to remove the disk; its handles are closed, waiting for the outcome.</value>
+  </data>
+  <data name="Svc.RemovalRefused" xml:space="preserve">
+    <value>{0}: Windows did not remove the disk (another program is using it); mounting it again.</value>
   </data>
   <data name="Svc.ReportDropped" xml:space="preserve">
     <value>Report event "{0}" was not queued (does not match the schema: {1}).</value>

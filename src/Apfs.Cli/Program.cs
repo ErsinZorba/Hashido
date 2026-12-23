@@ -161,7 +161,7 @@ static int List(CliOptions o)
         {
             string p = prefix.Length == 0 ? e.Name : $"{prefix}/{e.Name}";
             Inode ino;
-            try { ino = v.GetInode(e.FileId); }
+            try { ino = v.GetInode(e, dir.Id); }
             catch (ApfsException x) when (directoryLinks && x.Code is not ApfsErrorCode.IoError) // hedefsiz sert bağ: liste sürer
             {
                 Problem(CoreText.T("Fs.EntryUnreadable", p, x.Message));
@@ -219,6 +219,7 @@ static string HashFile(IFileVolume v, Inode ino)
 
 static int Extract(CliOptions o)
 {
+    using var busy = BusyMarker.Hold(); // sessiz güncelleme süren kopyayı kesmesin (yarım dosya tam adıyla kalırdı)
     using var opened = SourceOpener.OpenVolumes(o.Require(0, WinText.T("Cli.ArgSource")), o.Partition, Passwords.ForImage(o));
     using var v = SnapshotOption.Apply(OpenVolume(opened, o.Volume, Passwords.FromOptions(o)), o);
     string source = o.Require(1, WinText.T("Cli.ArgPath"));

@@ -1,4 +1,6 @@
+using Apfs.Container;
 using Apfs.Mount;
+using Apfs.Partitions;
 using Apfs.Windows;
 using Apfs.Write;
 
@@ -30,6 +32,8 @@ internal sealed partial class MountManager
             _powerEpoch++;
             // Uyanışta yeniden belirecek diskler "bağlandı" demesin; uyanış iletisi gelmezse de en geç bu süre (ResumeFromSleep yeniler)
             _quietAttachUntil = Environment.TickCount64 + _quietAttachMs;
+            _asleep = true;
+            OweResumeChecks(); // zamanlanmış tarama uyanış iletisinden önce koşabilir: borç uykudan önce de yazılır
             foreach (var d in _disks.Values)
                 foreach (var (p, w) in d.Writes)
                 {
@@ -87,7 +91,9 @@ internal sealed partial class MountManager
     /// Uyanış (iş parçacığı havuzunda; PBT_APMRESUMEAUTOMATIC / PBT_APMRESUMESUSPEND, ikisi de gelebilir). Uyku işaretli her oturum diske
     /// tek bayt yazmadan (blok 0 dahil) bırakılır, bölüm sessizce salt okunur bağlanır, tek bildirim (karar metni; <see cref="CloseWrite(TrackedDisk, int, bool, string, out bool, out bool, out int)"/>
     /// ekler); yazmak için yeniden "Yazmaya izin ver". Oturumu bu arada başka bir yol aldıysa (çıkarma, süren "Salt okunura dön") o yol
-    /// işaretli oturumu yine yazmadan bırakır ve aynı bildirimi verir. Tarama istenir (uykuda disk çıkarılmış/değişmiş olabilir).
+    /// işaretli oturumu yine yazmadan bırakır ve aynı bildirimi verir. Sonunda her zaman TEK kimlik denetimi (1.9.9): uykuda disk çıkarılmış ya
+    /// da başka bir sistemde kullanılmış olabilir; değiştiyse hemen yeniden bağlanır (15 sn'lik taramaya dek eski görünümden okunuyordu).
+    /// Tarama yalnız o zaman: kendi sonunda bir denetim daha yapar, hazır olmayan disk iki kez düşmüş sayılmasın.
     /// </summary>
     public void ResumeFromSleep()
     {
@@ -95,6 +101,8 @@ internal sealed partial class MountManager
         lock (_gate)
         {
             _quietAttachUntil = Environment.TickCount64 + _quietAttachMs; // uyanışta yeniden belirecek diskler "bağlandı" demesin
+            _asleep = false;
+            OweResumeChecks();
             marked = [.. _disks.Values.SelectMany(d => d.Writes.Where(kv => kv.Value.Sleep != SleepNone).Select(kv => (d, kv.Key, kv.Value)))];
         }
         int closedCount = 0;
@@ -125,7 +133,108 @@ internal sealed partial class MountManager
             if (outcome != SleepNone) AddSleepNotice(disk, outcome); // disk başına tek
         }
         ServiceLog.Write(WinText.T("Svc.PowerResume", closedCount));
-        if (marked.Count > 0) ScanRequested?.Invoke();
+        bool changed;
+        lock (_scanLock) changed = CheckForRemovedDisks();
+        if (changed) Rescan();
+    }
+
+    private long _resumeChecks;
+    /// <summary>Uyku bildirildi, uyanış daha gelmedi (<see cref="_gate"/> altında).</summary>
+    private bool _asleep;
+
+    /// <summary>Takılı her diske uyku denetimi borcu yazar, okuma denemelerini baştan başlatır (<see cref="_gate"/> altında).</summary>
+    private void OweResumeChecks()
+    {
+        _resumeChecks++;
+        foreach (var d in _disks.Values)
+        {
+            d.ResumeCheck = _resumeChecks;
+            (d.ResumeCheckFailures, d.NextResumeCheck) = (0, 0);
+            d.GraceUntil = Environment.TickCount64 + (long)UnreadableGrace.TotalMilliseconds;
+            foreach (var retry in d.OpenRetries.Values) (retry.Failures, retry.NextTry) = (0, 0); // uykudan önce açılamayan bölüm de hemen denensin
+        }
+    }
+
+    /// <param name="Newer">Diskte, bağlı bir bölümün okunduğundan daha yeni bir checkpoint var.</param>
+    /// <param name="Unknown">Bir bölüm okunamadı: daha yenisi gözden kaçmış olabilir.</param>
+    /// <param name="Other">Bir bölüm geriye gitmiş (eski bir yedek geri yazılmış) ya da artık açılmıyor.</param>
+    private readonly record struct CheckpointChange(bool Newer, bool Unknown, bool Other);
+
+    /// <summary>
+    /// Bağlı salt okunur bölümlerin okunduğu checkpoint'i diskteki en yenisiyle karşılaştırır. Kimlik (blok 0) yetmez: düzgün kapanmayan
+    /// sistem blok 0'ı güncellemez, yalnız halkaya yazar; eski görünüm sürerse yeniden kullanılan bloklar hatasız yanlış içerik verebilir
+    /// (dosya verisinin sağlama toplamı yok).
+    /// </summary>
+    private CheckpointChange CompareCheckpoints(TrackedDisk disk)
+    {
+        List<(int Partition, ApfsContainer Container)> open;
+        lock (_gate) open = [.. disk.Containers.Select(kv => (kv.Key, kv.Value))];
+        var change = new CheckpointChange();
+        foreach (var (p, c) in open)
+        {
+            try
+            {
+                DevFail(ref _devCompareFailures, disk.Key);
+                using var fresh = SourceOpener.OpenContainer(disk.Device, p, ownsDevice: false);
+                if (fresh.Xid <= c.Xid && fresh.UnreadableCandidates > c.UnreadableCandidates) change = change with { Unknown = true };
+                else if (fresh.Xid != c.Xid && StillOpen(p, c)) change = fresh.Xid > c.Xid ? change with { Newer = true } : change with { Other = true };
+            }
+            catch (ApfsException e) when (e.Code != ApfsErrorCode.IoError)
+            {
+                if (StillOpen(p, c)) change = change with { Other = true }; // bağlanırken açılan kapsayıcı artık açılmıyor
+            }
+            catch (Exception e) // okuma hatası, bu arada bırakılan disk; beklenmeyen istisna öbür disklerin denetimini kesmesin
+            {
+                change = change with { Unknown = true };
+                if (e is not (ApfsException or ObjectDisposedException)) ServiceLog.Write(WinText.T("Svc.DiskCheckFailed", disk.Key, e.Message));
+            }
+        }
+        return change;
+
+        // Okurken bölüm yazmaya açıldıysa (yeni checkpoint bizim) ya da yeniden bağlandıysa sonuç geçersiz: bölüm uyanıştan sonra açılmış demektir
+        bool StillOpen(int p, ApfsContainer c)
+        {
+            lock (_gate) return ReferenceEquals(disk.Containers.GetValueOrDefault(p), c);
+        }
+    }
+
+    /// <summary>
+    /// Uyku borcunu kapatır (1.9.9): disk uykuda değişmediyse borç kalkar; okunamadıysa sonra yeniden denenir; değiştiyse disk bırakılır
+    /// (true; çağıran yeniden bağlatır).
+    /// </summary>
+    /// <param name="debt">Kimlikten önce okunan borç (<see cref="TrackedDisk.ResumeCheck"/>).</param>
+    /// <param name="before">Bağlanırkenki kimlik.</param>
+    /// <param name="now">Şimdiki kimlik.</param>
+    private bool ReleasedAfterSleep(TrackedDisk disk, long debt, string before, string now)
+    {
+        bool sameIdentity = now == before;
+        if (sameIdentity && Environment.TickCount64 < disk.NextResumeCheck) return false;
+        var change = CompareCheckpoints(disk);
+        bool laterState = PartitionLocator.IsLaterState(before, now);
+        // Değiştiği belli ama bir bölüm o an okunamadı: disk yeni uyandıysa hemen yeniden bakılır (macOS'tan olağan dönüşte uyarı çıkmasın)
+        bool lookAgain = !sameIdentity && laterState && change is { Unknown: true, Other: false } && Environment.TickCount64 < disk.GraceUntil;
+        if (lookAgain || (sameIdentity && !change.Newer && !change.Other))
+        {
+            long next = change.Unknown ? RetryAt(disk, ref disk.ResumeCheckFailures) : 0;
+            lock (_gate)
+                if (disk.ResumeCheck == debt)
+                {
+                    if (change.Unknown) disk.NextResumeCheck = next;
+                    // Uyku bildirimi ile uyku arasındaki tarama borcu kapatmasın; uyanış iletisi hiç gelmezse de borç sonsuza dek sürmesin
+                    else if (!_asleep || Environment.TickCount64 >= disk.GraceUntil) disk.ResumeCheck = 0;
+                }
+            return false;
+        }
+        // Aynı kapsayıcıların sonraki hâli: disk başka bir sistemde kullanılmış (aynı bilgisayardaki macOS'tan dönüş). Kullanıcının bildiği bir
+        // şey, disk hemen yeniden bağlanır → "içeriği değiştirildi" uyarısı yok, yalnız günlük. Kuşkuda (başka kapsayıcı, geriye gitmiş ya da
+        // okunamayan bölüm, silinmiş tablo, uykusuz değişiklik, açık yazma oturumu) uyarı eskisi gibi
+        bool continued = false;
+        if (change is { Unknown: false, Other: false } && laterState) lock (_gate) continued = disk.Writes.Count == 0;
+        if (continued) ServiceLog.Write(WinText.T("Svc.DiskContinuedElsewhere", disk.Key));
+        // Kimlik aynı, yalnız bir bölümün halkası ilerlemişse açık yazma oturumu başka bölümdedir ve uyanıştan sonra açılmıştır: kaydedilir
+        ReleaseDisk(disk.Key, continued ? "" : ChangedReason, rememberReleased: false, notify: !continued, abandonWrites: !sameIdentity || change.Other,
+            expected: disk, contentChanged: true);
+        return true;
     }
 
     /// <summary>Yalnız geliştirme modu ("dev-power"): uyku (true) ya da uyanış (false), gerçek güç olayının yoluyla.</summary>

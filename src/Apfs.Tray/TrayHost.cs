@@ -173,7 +173,7 @@ internal sealed class TrayHost
     private void ShowMenu()
     {
         var items = TrayModel.Menu(_app.Status, _app.ServiceDown, _app.IsEjecting, _app.Images);
-        var rows = items.Select((item, i) => (Id: i + 1, Text: item.Kind == TrayMenuKind.Separator ? null : item.Text, item.Enabled,
+        var rows = items.Select((item, i) => (Id: i + 1, Text: item.Kind == TrayMenuKind.Separator ? null : TrayModel.MenuText(item.Text), item.Enabled,
             Default: item.Kind == TrayMenuKind.OpenMain)).ToList();
         int chosen = _icon.ShowMenu(rows, Look.IsDark);
         if (chosen <= 0 || chosen > items.Count) return;
@@ -187,8 +187,8 @@ internal sealed class TrayHost
             case TrayMenuKind.OpenImage: Post(async () => await ImagePicker.OpenFilesAsync(_app, null)); break;
             case TrayMenuKind.Recover: Post(async () => await _app.RecoverAsync()); break;
             case TrayMenuKind.OpenLog: Post(async () => await _app.OpenLogAsync()); break;
-            // Süren kurtarma varsa sorulur (1.9.8); yoksa eskisi gibi hemen
-            case TrayMenuKind.Exit: Post(async () => { if (!_app.Recovering || await _app.Recovery.MayExitAsync()) Exit(); }); break;
+            // Süren kurtarma (1.9.8) ya da görüntüden süren kopya (1.9.9) varsa sorulur; yoksa eskisi gibi hemen
+            case TrayMenuKind.Exit: Post(async () => { if ((!_app.Recovering || await _app.Recovery.MayExitAsync()) && await _app.MayCloseImagesAsync()) Exit(); }); break;
         }
     }
 
@@ -214,7 +214,7 @@ internal sealed class TrayHost
         _app.WaitForImageHosts(TimeSpan.FromSeconds(3)); // yeni örnek bu sürecin çıkmasını bekler: harfler o zamana dek boşalsın
     }
 
-    /// <summary>Çıkış: onaysız ve hemen (A16); simge kalkar, zamanlayıcılar durur, pencereler kapanır (A13). Diskler hizmette bağlı kalır.</summary>
+    /// <summary>Çıkış: onaysız ve hemen (A16; menüden gelince soru önceden sorulmuştur); simge kalkar, zamanlayıcılar durur, pencereler kapanır (A13). Diskler hizmette bağlı kalır.</summary>
     private void Exit()
     {
         if (_exiting) return;

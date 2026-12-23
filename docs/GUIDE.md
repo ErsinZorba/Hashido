@@ -33,7 +33,7 @@ Plug the disk in and within a few seconds it shows up in File Explorer with a dr
 | 10 interface languages | English, Türkçe, Deutsch, Français, Español, Português (Brasil), Italiano, 日本語, 简体中文, 한국어 |
 
 ## Installation
-Run `Hashido-Setup-1.9.8.exe` and follow the wizard (Next › Install › Finish). Windows 10/11 (64-bit) is all you need;
+Run `Hashido-Setup-1.9.9.exe` and follow the wizard (Next › Install › Finish). Windows 10/11 (64-bit) is all you need;
 nothing else has to be installed: .NET comes with the program, and if the [WinFsp](https://winfsp.dev) driver is missing the wizard
 installs it too. After installation, **Hashido** is in the Start menu and the tray icon starts automatically at every sign-in.
 Setup also adds Hashido to the "Open with" list of `.dmg` and `.sparseimage` files; the program that opens them now does not change.
@@ -79,8 +79,11 @@ deleted for the account that uninstalls; downloaded updates (`C:\ProgramData\Has
   an **Install update** button appears at the top of the main window; otherwise "Hashido is up to date" is shown next to the
   language button (1.9.5). Updates install by themselves in the background, without a permission prompt: the Hashido service
   downloads the new setup, installs it only if it carries the developer's signature, and never interrupts you (not while a
-  disk is open for writing, a file on a Mac disk is open or a Hashido window is in use). **Install update** installs it right
-  away: the update is downloaded first, then the disks are safely ejected, and if it is not installed they are mounted again.
+  disk is open for writing, a file on a Mac disk is open, a disk image is open, files are being recovered, `apfs extract` or
+  `apfs mount` is running, or a Hashido window is in use). **Install update** installs it right away: the update is downloaded
+  first, then the disks are safely ejected, and if it is not installed they are mounted again. While files are being recovered,
+  `apfs extract` or `apfs mount` is running or another user has a disk image open, the button does not install it either and
+  says why (1.9.9).
   When setup finishes, plug the external disk back in (Windows does not bring back an ejected disk by itself).
   If the service cannot install it (for example, it cannot reach GitHub), the program downloads the update itself and Windows
   asks for your permission once, as in earlier versions. Settings › Updates turns automatic installation off (then you are
@@ -143,6 +146,9 @@ The report counts the files separately:
 - **From old records:** the newest record of the file is lost and an earlier one was used. These files are in the "Old records" folder; they may
   be outdated or contain parts of other files.
 - Files that could not be read at all are not copied; the report lists them.
+- A Mac file can also have a second, Mac-specific part (resource fork). When the content of a file is only in that part (old fonts, for example), it is
+  saved next to the file as a separate file whose name starts with "._". To use them on a Mac, copy both files together to a drive formatted as exFAT or
+  FAT32 and open that drive on the Mac; from an NTFS disk the Mac does not join them. For other files this extra data is not copied; the report names them.
 
 "Read completely" does not mean the content is correct: Mac disks keep no mark that verifies file content. Open and check your important files.
 
@@ -203,9 +209,10 @@ read-only again.
 - Files created from Windows have an "unknown" owner on the Mac (every user can open them); files are 0644, folders 0755.
   Small alternate data streams (up to 3,804 bytes, such as the "downloaded from the internet" mark `Zone.Identifier`) and the
   read-only and system attributes are stored as extended attributes (1.9.4); on the Mac they are ordinary extended attributes.
-  Windows access lists (ACLs), the archive attribute and larger streams are not stored: a file with a larger stream is still
-  copied, without that stream. On a read-only drive, extended attributes of Mac apps (such as `com.dropbox.attrs`) are not shown
-  as streams.
+  Windows access lists (ACLs), the archive attribute and larger streams are not stored, nor are streams whose name
+  is reserved for macOS (`com.apple.…`, found on files a Mac copied to the PC over the network) or cannot be a stream name on the
+  Mac disk: the file is still copied, without that stream. On a read-only drive, extended attributes of Mac apps (such as
+  `com.dropbox.attrs`) are not shown as streams.
 
 ## Ejecting a disk
 Click **Safely eject** next to the disk's name in the main window (in the tray panel: the eject icon). The volumes are unmounted, Windows ejects the disk and

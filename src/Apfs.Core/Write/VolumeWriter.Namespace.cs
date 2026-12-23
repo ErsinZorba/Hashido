@@ -180,6 +180,7 @@ public sealed partial class VolumeWriter
     /// <summary>Bir veri akışının bütün extent'lerini siler ve fiziksel bloklarının başvurusunu düşürür.</summary>
     private void DeleteStream(ulong streamId)
     {
+        _windowed.Remove(streamId);
         foreach (var x in LoadExtents(streamId))
         {
             DeleteExtent(streamId, x);
@@ -218,7 +219,9 @@ public sealed partial class VolumeWriter
 
         var existing = FindCollision(dstParentId, dstName);
         if (existing is not null) RefuseLongEntry(existing); // ad normalleştirmeyle uzun bir girdiye düşebilir (NFD daha uzun)
-        bool sameItem = existing is not null && existing.FileId == de.FileId && dstParentId == srcParentId;
+        // "Aynı girdi" dosya kimliğiyle değil GİRDİYLE (1.9.9): aynı klasördeki iki sert bağın kimliği de aynıdır; öbür bağ olağan
+        // çakışmadır (yoksa harf duyarsız klasörde eş adlı iki girdi kalıyordu). İçteki Delete'ten sonra inode RenameCore'da yeniden okunur
+        bool sameItem = existing is not null && dstParentId == srcParentId && existing.Name == de.Name;
         bool replaceExisting = existing is not null && !sameItem;
         var cost = RenameCost;
         if (replaceExisting)

@@ -35,7 +35,7 @@ public sealed class ApfsWritableFileSystem : FileSystemBase, IDisposable
     internal const int StatusFileTooLarge = unchecked((int)0xC0000904);
     internal const int StatusCannotDelete = unchecked((int)0xC0000121);
 
-    private const uint FileDirectoryFile = 0x1;
+    private const uint FileDirectoryFile = 0x1, FileDeleteOnClose = 0x1000;
     private const uint FileWriteData = 0x2, FileAppendData = 0x4; // erişim hakları (grantedAccess)
     private const uint FileAttributeReadOnly = 0x1, FileAttributeHidden = 0x2, FileAttributeDirectory = 0x10, FileAttributeNormal = 0x80;
 
@@ -195,6 +195,7 @@ public sealed class ApfsWritableFileSystem : FileSystemBase, IDisposable
     public event Action<string>? Log;
 
     private int _namesLogged; // ek alan adlar günlüğe bir kez
+    private bool _streamNameLogged; // adı yüzünden saklanmayan akış günlüğe bir kez (_gate altında)
 
     /// <summary>
     /// Kullanıcının başka yerden göremeyeceği değişiklik kaybı: bekleyen değişiklikler diske yazılamadı (commit zamanlayıcısı/
@@ -287,7 +288,13 @@ public sealed class ApfsWritableFileSystem : FileSystemBase, IDisposable
         {
             if (_disposed) return _vol.IsDirty ? ApfsFileSystem.StatusDeviceNotConnected : ApfsFileSystem.StatusSuccess;
             if (_session.IsFaulted) return ApfsFileSystem.StatusDeviceNotConnected; // bildirildi (oturum başına bir kez)
-            if (!_vol.IsDirty) return ApfsFileSystem.StatusSuccess;
+            if (!_vol.IsDirty)
+            {
+                // Yalnız okuyan gezinti de belleği doldurur ve hiç commit etmez (1.9.9). Bekletmede bırakılmaz: kimliği okunamayan
+                // diskten düğüm yeniden okunmasın
+                if (!Held && !_session.HasUncommittedChanges) _session.TrimNodes();
+                return ApfsFileSystem.StatusSuccess;
+            }
             if (Held) return ApfsFileSystem.StatusMediaWriteProtected; // bekletmede commit yok (zamanlayıcı, Flush; 1.9.1)
             return CommitLocked();
         }
@@ -380,7 +387,7 @@ public sealed class ApfsWritableFileSystem : FileSystemBase, IDisposable
             if (!_session.HasUncommittedChanges) return true;
             try
             {
-                _session.Commit();
+                _session.Commit(keepNodes: true); // uyanışta disk hemen okunamayabilir: bekletilen sürücünün okumaları bellekten sürsün
                 _commits++;
                 return true;
             }
@@ -584,9 +591,18 @@ public sealed class ApfsWritableFileSystem : FileSystemBase, IDisposable
     /// desteği bildirdiği için Gezgin "özellikler olmadan kopyala" da sormuyor). Varsa eski GÖMÜLÜ akış silinir (yarım akış saklanmaz);
     /// bu tanıtıcıdan sonraki yazımlar yok sayılır, boyu <paramref name="size"/>. Mac'in veri akışında tuttuğu büyük xattr'a dokunulmaz
     /// (Windows onu yazamaz: eskisi gibi erişim engellendi). Günlüğe tanıtıcı başına bir satır. <see cref="_gate"/> altında.
+    /// Windows'tan yazılamayan ADLI akış da böyle (1.9.9; <see cref="WindowsStreams.IsWritableName"/>): Mac'in SMB ile PC'ye bıraktığı
+    /// <c>com.apple.*</c> akışı "ad geçersiz" dönünce dosya hiç kopyalanmıyordu. O adda var olan xattr Mac'in kendi verisidir: ASLA
+    /// silinmez, aranmaz bile. Günlüğe sürücü başına bir satır (ağdan gelen her dosyada birkaç tane olur).
     /// </summary>
     private void DropStream(Node node, string stream, ulong size)
     {
+        if (!node.Dropped && !WindowsStreams.IsWritableName(stream))
+        {
+            node.Dropped = true;
+            if (!_streamNameLogged) Log?.Invoke(CoreText.T("Fs.StreamNameNotKept", stream));
+            _streamNameLogged = true;
+        }
         if (!node.Dropped)
         {
             foreach (var (name, flags, _) in _view.ListXattrs(node.Id))
@@ -657,6 +673,10 @@ public sealed class ApfsWritableFileSystem : FileSystemBase, IDisposable
             {
                 var ino = Resolve(main, out _, out string name, out _);
                 fileAttributes = InfoOf(ino, name).FileAttributes;
+                // Klasörün salt okunur niteliği WinFsp'nin denetimlerine verilmez (1.9.9): yeni dosyanın "kapanınca sil" isteğini ÜST
+                // klasörün niteliğiyle karşılaştırıp reddediyordu (NTFS reddetmez). Klasörün kendi koruması OpenCore, CanDelete ve
+                // Rename'de; listeleme ve olağan açılış niteliği göstermeyi sürdürür
+                if (ino.IsDirectory) fileAttributes &= ~FileAttributeReadOnly;
             }
             else
             {
@@ -707,6 +727,15 @@ public sealed class ApfsWritableFileSystem : FileSystemBase, IDisposable
                 xattr = WindowsPath.FindStream(_view, ino.Id, stream) ?? throw new ApfsException(ApfsErrorCode.NotFound, fileName);
             }
             bool isDirectory = ino.IsDirectory && xattr is null; // akış klasör değildir
+            // Salt okunur klasörün kendisi "kapanınca sil" ile açılmaz (NTFS gibi): çekirdek son kapanışta CanDelete'e sormadan siler
+            if (isDirectory && (createOptions & FileDeleteOnClose) != 0 && (ino.WindowsAttributes & WindowsStreams.ReadOnly) != 0)
+            {
+                fileNode = null!;
+                fileDesc = null!;
+                fileInfo = default;
+                normalizedName = null!;
+                return StatusCannotDelete;
+            }
             if (xattr is null && ino.IsDataless && _view.GetFileSize(ino) == 0) ApfsFileSystem.RequireContentOnDisk(_view, ino, name, createOptions, grantedAccess);
             // Akış (1.9.4): ana dosyanın içerik kuralı (açılamayan sıkıştırma/tuhaf ad); veri akışında saklanan (macOS'un büyük) xattr da
             // bu sürümde yazılmaz
@@ -743,9 +772,29 @@ public sealed class ApfsWritableFileSystem : FileSystemBase, IDisposable
                 Interlocked.Exchange(ref _lastOpenTicks, Environment.TickCount64); // açılış da etkinlik (yalnız Güvenle çıkar'ın ikinci bakışı)
             }
             fileInfo = xattr is null ? InfoOf(ino, name) : InfoOf(node);
+            if (xattr is null && !isDirectory && name.StartsWith('.') && Overwrites(createOptions)) ShowUnhidden(ref fileInfo);
             normalizedName = ApfsFileSystem.SameLengthOrNull("\\" + string.Join('\\', shown) + (xattr is null ? "" : ":" + xattr), fileName);
             return ApfsFileSystem.StatusSuccess;
         }
+    }
+
+    /// <summary>
+    /// Açılış var olan dosyanın üzerine yazacak mı: WinFsp isteğin kipini <paramref name="createOptions"/>'ın üst baytında iletir
+    /// (FILE_SUPERSEDE 0, FILE_OVERWRITE 4, FILE_OVERWRITE_IF 5).
+    /// </summary>
+    private static bool Overwrites(uint createOptions) => (createOptions >> 24) is 0 or 4 or 5;
+
+    /// <summary>
+    /// Noktayla başlayan dosyanın üzerine yazılırken açılış yanıtından Gizli çıkar (1.9.9). Çekirdek, yanıtta Gizli olup istekte olmayan
+    /// üzerine yazmayı daha <see cref="Overwrite"/>'a gelmeden "erişim engellendi" ile reddediyor (NTFS'in gerçekten gizli dosyadaki
+    /// davranışı); nokta adında Gizli'yi biz gösterdiğimiz için <c>.env</c>, <c>.gitignore</c>, <c>.DS_Store</c> ikinci kez
+    /// kaydedilemiyordu. UF_HIDDEN kuruluyken de: Mac'te nokta adına bir şey katmaz, gösterdiğimiz niteliği geri yazan programlar koyar.
+    /// Listeleme ve olağan açılış Gizli göstermeyi sürdürür; noktasız gizli dosya yine reddedilir.
+    /// </summary>
+    private static void ShowUnhidden(ref FileInfo info)
+    {
+        uint attr = info.FileAttributes & ~FileAttributeHidden;
+        info.FileAttributes = attr == 0 ? FileAttributeNormal : attr;
     }
 
     /// <summary>Akış kayda gömülü mü (Windows'tan yazılabilir; macOS'un 3 804 bayttan büyük xattr'ı veri akışındadır).</summary>
@@ -823,8 +872,9 @@ public sealed class ApfsWritableFileSystem : FileSystemBase, IDisposable
 
     /// <summary>
     /// Yeni ek veri akışı (1.9.4): ana dosya/klasör var olmalı ve bugünkü yolla bulunmalı (tuhaf adlı girdinin akışı yok); içeriği
-    /// salt okunur dosyaya (açılamayan sıkıştırma) ve Windows'ta salt okunur dosyaya akış eklenmez; ad <see cref="WindowsStreams"/>
-    /// kuralından geçmeli. Ön ayırma yalnız ipucu: sığmayan veri yazılınca akış saklanmaz (<see cref="DropStream"/>).
+    /// salt okunur dosyaya (açılamayan sıkıştırma) ve Windows'ta salt okunur dosyaya akış eklenmez; adı <see cref="WindowsStreams"/>
+    /// kuralından geçmeyen akış oluşmuş sayılır ama saklanmaz (<see cref="DropStream"/>). Ön ayırma yalnız ipucu: sığmayan veri
+    /// yazılınca akış yine saklanmaz.
     /// </summary>
     private int CreateStream(string main, string stream, uint createOptions, ulong allocationSize,
         out object fileNode, out object fileDesc, out FileInfo fileInfo, out string normalizedName)
@@ -840,7 +890,8 @@ public sealed class ApfsWritableFileSystem : FileSystemBase, IDisposable
         if (WindowsStreams.Collides(_view.ListXattrs(ino.Id).Select(x => x.Name), stream)) return StatusObjectNameCollision;
         var node = new Node(ino.Id, stream, SecurityFor(main));
         // Ön ayırma yalnız ipucu (yazılan veri sığabilir): akış hep oluşturulur; sığmayan veri gelince saklanmaz (DropStream)
-        PutStream(node, stream, []);
+        if (WindowsStreams.IsWritableName(stream)) PutStream(node, stream, []);
+        else DropStream(node, stream, 0);
         fileNode = node;
         fileDesc = new OpenHandle(false);
         Interlocked.Increment(ref _openFiles);
@@ -988,7 +1039,7 @@ public sealed class ApfsWritableFileSystem : FileSystemBase, IDisposable
                 return ApfsFileSystem.StatusSuccess;
             }
             if (offset >= _view.GetFileSize(ino)) return ApfsFileSystem.StatusEndOfFile;
-            bytesTransferred = (uint)_view.OpenFile(ino).Read(offset, span);
+            bytesTransferred = (uint)(_vol.ReadsByWindow(ino) ? _vol.Read(node.Id, offset, span) : _view.OpenFile(ino).Read(offset, span));
             return ApfsFileSystem.StatusSuccess;
         }
     }
@@ -1274,6 +1325,11 @@ public sealed class ApfsWritableFileSystem : FileSystemBase, IDisposable
             var srcParts = WindowsPath.Split(fileName);
             var source = srcParts.Length == 0 ? null : WindowsNameMap.Find(_view.GetDirectory(srcParent.Id), srcParts[^1], out _);
             RefuseCaseTwinTarget(dstParent, dstName, source, newFileName);
+            // Salt okunur klasörün yerine geçilmez (1.9.9; WinFsp'nin kendi denetimi GetSecurityByName'in niteliğine bakar, klasörde o
+            // artık verilmiyor). Hedef taşınanın kendisiyse (yalnız harf büyüklüğü) serbest
+            if (replaceIfExists && _vol.FindCollision(dstParent.Id, dstName) is { } target && target.FileId != source?.FileId
+                && _view.GetInode(target.FileId) is { IsDirectory: true } t && (t.WindowsAttributes & WindowsStreams.ReadOnly) != 0)
+                return ApfsFileSystem.StatusAccessDenied;
             WithRoom(() => _vol.Rename(srcParent.Id, srcName, dstParent.Id, dstName, replaceIfExists));
             _operations++;
             Touched();

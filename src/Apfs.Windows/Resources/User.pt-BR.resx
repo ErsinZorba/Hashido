@@ -160,13 +160,13 @@
     <value>1 backup</value>
   </data>
   <data name="Card.OneSnapshot" xml:space="preserve">
-    <value>1 snapshot</value>
+    <value>1 instantâneo</value>
   </data>
   <data name="Card.ReadOnly" xml:space="preserve">
     <value>somente leitura</value>
   </data>
   <data name="Card.Snapshots" xml:space="preserve">
-    <value>{0} snapshots</value>
+    <value>{0} instantâneos</value>
   </data>
   <data name="Card.Space" xml:space="preserve">
     <value>{1} livres de {0}</value>
@@ -269,11 +269,17 @@
   <data name="Image.Busy" xml:space="preserve">
     <value>Um arquivo de "{0}" está aberto ou sendo copiado ({1}). Se você ejetar agora, a cópia ficará pela metade; o arquivo de imagem não muda.</value>
   </data>
+  <data name="Image.Damaged" xml:space="preserve">
+    <value>Esta imagem está danificada ou incompleta. Se ela foi baixada ou copiada, obtenha o arquivo novamente.</value>
+  </data>
   <data name="Image.FileType" xml:space="preserve">
     <value>Imagens de disco do Mac</value>
   </data>
   <data name="Image.HostGone" xml:space="preserve">
     <value>"{0}" foi fechada inesperadamente; a unidade foi removida. Você pode abri-la de novo.</value>
+  </data>
+  <data name="Image.KeepsChanging" xml:space="preserve">
+    <value>A imagem não parou de mudar enquanto era aberta. Abra-a novamente quando o Mac terminar de gravar.</value>
   </data>
   <data name="Image.MenuFile" xml:space="preserve">
     <value>Arquivo de imagem (.dmg, .sparseimage)…</value>
@@ -282,7 +288,7 @@
     <value>Pasta de pacote (.sparsebundle)…</value>
   </data>
   <data name="Image.NoVolume" xml:space="preserve">
-    <value>Este arquivo não contém nenhum volume do Mac (APFS ou HFS+).</value>
+    <value>Este arquivo não contém nenhum volume do Mac (APFS ou HFS+). Se ele foi baixado ou copiado, pode estar incompleto; obtenha-o novamente.</value>
   </data>
   <data name="Image.OpenFailed" xml:space="preserve">
     <value>Não foi possível abrir "{0}"</value>
@@ -524,6 +530,9 @@
   <data name="Release.SafeToRemove" xml:space="preserve">
     <value>foi desmontado para remoção segura; você já pode desconectar o cabo</value>
   </data>
+  <data name="Release.Sentence" xml:space="preserve">
+    <value>{0} {1}.</value>
+  </data>
   <data name="Release.ServiceStopped" xml:space="preserve">
     <value>foi desmontado porque o serviço parou</value>
   </data>
@@ -737,6 +746,9 @@
   <data name="Update.Updated" xml:space="preserve">
     <value>O {0} foi atualizado para a versão {1}.</value>
   </data>
+  <data name="Update.WorkInProgress" xml:space="preserve">
+    <value>A atualização não pode ser instalada agora. Em outra janela ou na sessão de outro usuário, arquivos estão sendo copiados ou recuperados, ou há uma imagem de disco aberta. Tente de novo quando isso terminar.</value>
+  </data>
   <data name="Volume.DefaultName" xml:space="preserve">
     <value>volume {0}</value>
   </data>
@@ -846,6 +858,9 @@ A gravação é EXPERIMENTAL. Verifique se você tem um backup dos seus arquivos
   <data name="Recovery.ReportUnread" xml:space="preserve">
     <value>Impossíveis de ler, não copiados: {0:N0}</value>
   </data>
+  <data name="Recovery.ReportMacOnly" xml:space="preserve">
+    <value>Não copiados, com conteúdo só na parte exclusiva do Mac: {0:N0}</value>
+  </data>
   <data name="Recovery.ReportNotWritten" xml:space="preserve">
     <value>Não puderam ser gravados no destino: {0:N0}</value>
   </data>
@@ -857,6 +872,15 @@ A gravação é EXPERIMENTAL. Verifique se você tem um backup dos seus arquivos
   </data>
   <data name="Recovery.ListUnread" xml:space="preserve">
     <value>Arquivos que não puderam ser lidos:</value>
+  </data>
+  <data name="Recovery.ListMacOnly" xml:space="preserve">
+    <value>Arquivos não copiados, cujo conteúdo está só na parte exclusiva do Mac (resource fork):</value>
+  </data>
+  <data name="Recovery.ListMacPart" xml:space="preserve">
+    <value>Arquivos cujo conteúdo está na parte exclusiva do Mac (resource fork), salva ao lado em um arquivo cujo nome começa com "._". Para usá-los em um Mac, copie os dois arquivos juntos para uma unidade formatada como exFAT ou FAT32 e abra-a no Mac; de um disco NTFS o Mac não os une:</value>
+  </data>
+  <data name="Recovery.ListExtraMac" xml:space="preserve">
+    <value>Arquivos copiados sem os dados adicionais do Mac (resource fork):</value>
   </data>
   <data name="Recovery.ListNotWritten" xml:space="preserve">
     <value>Arquivos que não puderam ser gravados no destino:</value>

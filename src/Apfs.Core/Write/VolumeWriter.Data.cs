@@ -46,10 +46,65 @@ public sealed partial class VolumeWriter
 
     private uint Bs => _s.Reader.BlockSize;
 
-    private List<Ext> LoadExtents(ulong streamId)
+    private List<Ext> LoadExtents(ulong streamId) =>
+        ParseExtents(streamId, _fs.Scan(k => JKey.ComparePrefix(k, streamId, JType.FileExtent)));
+
+    // ---- Çok parçalı akışta pencere (1.9.9) ----
+    //
+    // Bütün listeyi kurmak ve dolaşmak yazılan bloklara değil dosyanın PARÇA SAYISINA mal oluyordu (59 000 parçada 16 KB'lık yazma 6,9 ms,
+    // hepsi oturum kilidi altında). Çok parçalı akışta yalnız yazılan/okunan yerin komşuları yüklenir ve AYNI liste bütün adımlara verilir
+    // (plan, maliyet, sıfırlama, değiştirme): yer denetiminin formülleri değişmez, birleştirme döngüsü de maliyeti de aynı pencereyi görür.
+    // Sıradan dosya eski koddan aynen geçer; akış ancak tam listeli bir yazma BAŞARIYLA bitip parça sayısı eşiği aşınca pencereye alınır
+    // (o ilk yazma, alanlardaki eski bir yanlışı bugünkü gibi baştan sayarak onarır).
+
+    /// <summary>Pencereye geçiş eşiği (parça sayısı). Her yazıcı kendi değerini kurulurken alır; bkz. <see cref="DefaultNodeLimit"/>.</summary>
+    internal static int DefaultWindowThreshold = 1_024;
+
+    /// <summary>Bu yazıcının eşiği (testler değiştirir: 0 = ilk yazmadan sonra hep pencere, int.MaxValue = hiç).</summary>
+    internal int WindowThreshold { get; set; } = DefaultWindowThreshold;
+
+    /// <summary>Pencereyle yapılan yazma sayısı (testler).</summary>
+    internal long WindowWrites { get; private set; }
+
+    /// <summary>Pencereyle yazılıp okunan akışlar. Yalnız çok parçalılar tutulur: her dosya için kayıt uzun kopyada belleği şişirirdi.</summary>
+    private readonly HashSet<ulong> _windowed = [];
+
+    /// <summary>
+    /// [<paramref name="first"/>, <paramref name="last"/>) bloklarıyla kesişen extent'ler ve iki yanda birer komşu. Akışın extent'leri 0'dan
+    /// boşluksuz sürdüğü için (tam denetim bunu arar) pencerenin sonu ancak akışın ayrılan sonunda <paramref name="last"/>'tan küçüktür.
+    /// </summary>
+    private List<Ext> LoadExtentWindow(ulong streamId, ulong first, ulong last)
+    {
+        ulong from = 0, to = last * Bs;
+        if (first > 0 && _fs.Floor(Records.FileExtentKey(streamId, (first - 1) * Bs)) is { } left
+            && JKey.ComparePrefix(left.Key, streamId, JType.FileExtent) == 0)
+            from = Bin.U64(left.Key, 8);
+        return ParseExtents(streamId, _fs.Scan(k =>
+        {
+            int c = JKey.ComparePrefix(k, streamId, JType.FileExtent);
+            if (c != 0) return c;
+            ulong at = Bin.U64(k, 8);
+            return at < from ? -1 : at > to ? 1 : 0;
+        }));
+    }
+
+    /// <summary>Yazılan pencerenin <see cref="UpdateWindowedStream"/>'e en son işlenen delik sayısı (blok).</summary>
+    private sealed class ExtentWindow(ulong holes)
+    {
+        public ulong Holes = holes;
+    }
+
+    private static ulong HoleBlocks(List<Ext> exts)
+    {
+        ulong n = 0;
+        foreach (var x in exts) if (x.Phys == 0) n += x.Blocks;
+        return n;
+    }
+
+    private List<Ext> ParseExtents(ulong streamId, IEnumerable<BTree.BTreeEntry> records)
     {
         var list = new List<Ext>();
-        foreach (var e in _fs.Scan(k => JKey.ComparePrefix(k, streamId, JType.FileExtent)))
+        foreach (var e in records)
         {
             ulong logical = Bin.U64(e.Key, 8), len = Bin.U64(e.Value, 0) & 0x00FFFFFFFFFFFFFF;
             if (logical % Bs != 0 || len % Bs != 0 || len == 0) throw ApfsException.Corrupt(CoreText.T("VolWriter.UnalignedExtent", streamId));
@@ -228,11 +283,29 @@ public sealed partial class VolumeWriter
     // ---------------------------------------------------------------------------------------------------------------
     // Inode'un veri akışı alanları
 
-    private void UpdateStream(ulong id, InodeRecord ino, ulong size, List<Ext> exts)
+    /// <param name="exts">Akışın BÜTÜN extent'leri (pencerede <see cref="UpdateWindowedStream"/>).</param>
+    private void UpdateStream(ulong id, InodeRecord ino, ulong size, List<Ext> exts) =>
+        SetStreamFields(id, ino, size, (exts.Count == 0 ? 0 : exts[^1].End) * Bs, HoleBlocks(exts) * Bs);
+
+    /// <summary>
+    /// Pencereli yazmada akışın toplamları listeden alınamaz: ayrılan son akışın son kaydından, delik baytları saklanan değerden penceredeki
+    /// fark kadar oynatılarak bulunur. "Eski" her çağrıda tazelenir (dosya sonunun ötesine yazım iki kez güncelleyebilir). Saklanan değer
+    /// farkı karşılamıyorsa (yanlış alan) bütün liste yeniden sayılır.
+    /// </summary>
+    private void UpdateWindowedStream(ulong id, InodeRecord ino, ulong size, List<Ext> exts, ExtentWindow window)
     {
-        ulong alloced = (exts.Count == 0 ? 0 : exts[^1].End) * Bs;
-        ulong sparse = 0;
-        foreach (var x in exts) if (x.Phys == 0) sparse += x.Blocks * Bs;
+        ulong alloced = 0;
+        if (_fs.Floor(Records.FileExtentKey(ino.PrivateId, ulong.MaxValue)) is { } last && JKey.ComparePrefix(last.Key, ino.PrivateId, JType.FileExtent) == 0)
+            alloced = Bin.U64(last.Key, 8) + (Bin.U64(last.Value, 0) & 0x00FFFFFFFFFFFFFF);
+        ulong before = window.Holes * Bs, now = HoleBlocks(exts) * Bs;
+        ulong stored = ino.Find(Records.XtSparseBytes) is { } field && field.Data.Length >= 8 ? Bin.U64(field.Data, 0) : 0;
+        ulong sparse = stored + now >= before ? stored + now - before : HoleBlocks(LoadExtents(ino.PrivateId)) * Bs;
+        window.Holes = now / Bs;
+        SetStreamFields(id, ino, size, alloced, sparse);
+    }
+
+    private void SetStreamFields(ulong id, InodeRecord ino, ulong size, ulong alloced, ulong sparse)
+    {
         var old = ino.Find(Records.XtDstream);
         ulong written = old is null ? 0 : Bin.U64(old.Data, 24), read = old is null ? 0 : Bin.U64(old.Data, 32);
         ulong defaultCrypto = old is null ? NewDefaultCryptoId : Bin.U64(old.Data, 16); // var olan değer korunur
@@ -322,12 +395,12 @@ public sealed partial class VolumeWriter
     }
 
     /// <summary>Değişiklik evresinde <see cref="PlanStaleZeroing"/>'in planı: delik, sonra son blok (boy henüz değişmez).</summary>
-    private void ApplyStaleZeroing(ulong id, ulong streamId, List<Ext> exts, StalePlan p, ulong size)
+    private void ApplyStaleZeroing(ulong id, ulong streamId, List<Ext> exts, StalePlan p, ulong size, ExtentWindow? window = null)
     {
         if (p.HoleTo > p.HoleFrom) ReplaceRange(streamId, exts, p.HoleFrom, p.HoleTo - p.HoleFrom, 0);
         if (p.Tail is not null)
         {
-            ReplaceBlocks(id, streamId, exts, p.TailBlock, p.Tail, size);
+            ReplaceBlocks(id, streamId, exts, p.TailBlock, p.Tail, size, window);
             System.Security.Cryptography.CryptographicOperations.ZeroMemory(p.Tail);
         }
     }
@@ -397,7 +470,13 @@ public sealed partial class VolumeWriter
     }
 
     /// <summary>
-    /// Dosyadan okur (delikler ve dosya sonu ötesi sıfır); okunan bayt sayısını döndürür. Sıkıştırılmış dosya oturumun görüntüsünün
+    /// Sürücü bu dosyayı <see cref="Read"/> ile mi okumalı (1.9.9): bu oturumda yazılmış çok parçalı, sıkıştırılmamış dosya. Okuyucunun extent
+    /// listesi her yazmadan sonra baştan kurulur; pencere yalnız istenen yeri yükler. Öbür dosyalar okuyucudan okunur.
+    /// </summary>
+    public bool ReadsByWindow(Inode ino) => !ino.IsCompressed && _windowed.Contains(ino.PrivateId);
+
+    /// <summary>
+    /// Dosyadan okur (delikler sıfır); okunan bayt sayısını döndürür. Sıkıştırılmış dosya oturumun görüntüsünün
     /// çözücüsüyle (görünen içerik; <see cref="GetSize"/> ile aynı).
     /// </summary>
     public int Read(ulong id, ulong offset, Span<byte> buffer)
@@ -407,8 +486,14 @@ public sealed partial class VolumeWriter
         ulong size = ino.Dstream?.Size ?? 0;
         if (offset >= size) return 0;
         int n = (int)Math.Min((ulong)buffer.Length, size - offset);
+        var exts = _windowed.Contains(ino.PrivateId)
+            ? LoadExtentWindow(ino.PrivateId, offset / Bs, (offset + (ulong)n + Bs - 1) / Bs)
+            : LoadExtents(ino.PrivateId);
+        // Boy ayrılanı aşıyorsa sıfır uydurulmaz (okuyucu gibi, FileDataReader): pencerenin sonu ancak ayrılan sonda istenenin gerisinde kalır
+        ulong covered = (exts.Count == 0 ? 0 : exts[^1].End) * Bs;
+        if (offset + (ulong)n > covered) throw ApfsException.Corrupt(CoreText.T("Volume.DataBeyondAllocation", size, covered));
         buffer[..n].Clear();
-        foreach (var x in LoadExtents(ino.PrivateId))
+        foreach (var x in exts)
         {
             ulong xs = x.Start * Bs, xe = x.End * Bs;
             ulong a = Math.Max(xs, offset), b = Math.Min(xe, offset + (ulong)n);
@@ -451,7 +536,12 @@ public sealed partial class VolumeWriter
         if (end % Bs != 0 && (last - 1) * Bs < size && !(last - 1 == first && readFirst))
             Read(id, (last - 1) * Bs, buf.AsSpan((int)((last - 1 - first) * Bs), (int)Bs));
         data.CopyTo(buf.AsSpan((int)(offset - first * Bs)));
-        var exts = LoadExtents(ino.PrivateId);
+        // Pencere: yazılan bloklar; dosya sonunun ötesine yazımda eski son bloktan başlar (oradan yazıma dek sıfırlanabilir)
+        bool windowed = _windowed.Contains(ino.PrivateId);
+        var exts = windowed
+            ? LoadExtentWindow(ino.PrivateId, end > size ? Math.Min(first, size / Bs) : first, last)
+            : LoadExtents(ino.PrivateId);
+        var window = windowed ? new ExtentWindow(HoleBlocks(exts)) : null;
         var (newBlocks, runs) = NewBlocksPlan(exts, first, last);
         var cost = WriteCost(runs, Overlap(exts, first, last), MergeablePairs(exts));
         // Dosya sonunun ötesine yazım: aradaki eski bölge sıfır okunmalı
@@ -460,18 +550,20 @@ public sealed partial class VolumeWriter
         EnsureSpace(newBlocks > 0 ? Room.Data : Room.Metadata, cost, newBlocks);
         MutateContent(keepModTime, () =>
         {
-            if (stale is not null) ApplyStaleZeroing(id, ino.PrivateId, exts, stale, size);
-            ReplaceBlocks(id, ino.PrivateId, exts, first, buf, Math.Max(size, end));
+            if (stale is not null) ApplyStaleZeroing(id, ino.PrivateId, exts, stale, size, window);
+            ReplaceBlocks(id, ino.PrivateId, exts, first, buf, Math.Max(size, end), window);
         });
+        if (windowed) WindowWrites++;
+        else if (exts.Count >= WindowThreshold) _windowed.Add(ino.PrivateId);
     }
 
     /// <summary>
     /// [first, first + buf/blok) mantıksal bloklarının içeriğini <paramref name="buf"/> ile değiştirir (tam bloklar) ve boyutu
     /// <paramref name="newSize"/> yapar. Bu işlemde ayrılmış bloklar yerinde, diğerleri yeni bloklara yazılır. Değişiklik evresidir:
     /// çağıran yeni blok gereksinimini önceden denetlemiş olmalı (<see cref="EnsureSpace"/>, <see cref="NewBlocksPlan"/>); <paramref name="exts"/> akışın güncel
-    /// extent listesi (yerinde güncellenir).
+    /// extent listesi (yerinde güncellenir) — <paramref name="window"/> verildiyse yalnız yazılan yerin penceresi (<see cref="LoadExtentWindow"/>).
     /// </summary>
-    private void ReplaceBlocks(ulong id, ulong streamId, List<Ext> exts, ulong first, byte[] buf, ulong newSize)
+    private void ReplaceBlocks(ulong id, ulong streamId, List<Ext> exts, ulong first, byte[] buf, ulong newSize, ExtentWindow? window = null)
     {
         ulong last = first + (ulong)buf.Length / Bs;
         ulong blk = first;
@@ -492,7 +584,8 @@ public sealed partial class VolumeWriter
             ReplaceRange(streamId, exts, blk, cnt, p, NewCryptoId(p));
             blk += cnt; pos += (int)(cnt * Bs);
         }
-        UpdateStream(id, GetInode(id)!, newSize, exts);
+        if (window is null) UpdateStream(id, GetInode(id)!, newSize, exts);
+        else UpdateWindowedStream(id, GetInode(id)!, newSize, exts, window);
     }
 
     /// <summary>
@@ -558,6 +651,7 @@ public sealed partial class VolumeWriter
 
         MutateContent(keepModTime, () =>
         {
+            _windowed.Remove(ino.PrivateId); // boyu sıfırlanıp yeniden yazılan dosya aynı kimliği taşır: yine tam listeden başlar
             if (newBlocks < allocEnd) TruncateExtents(ino.PrivateId, exts, newBlocks);
             if (stale is not null) ApplyStaleZeroing(id, ino.PrivateId, exts, stale, size);
             if (newBlocks > allocEnd) ReplaceRange(ino.PrivateId, exts, allocEnd, newBlocks - allocEnd, 0);

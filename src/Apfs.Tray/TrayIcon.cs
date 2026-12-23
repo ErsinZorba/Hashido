@@ -175,7 +175,7 @@ internal sealed class TrayIcon : IDisposable
                 self.Add(); // Gezgin yeniden başladı: simge yeniden eklenir
                 return IntPtr.Zero;
             }
-            if (msg == WM_SETTINGCHANGE) self.SettingChanged?.Invoke();
+            if (msg is WM_SETTINGCHANGE or WM_SYSCOLORCHANGE) self.SettingChanged?.Invoke();
             if (msg == WM_POWERBROADCAST)
             {
                 // PBT_APMSUSPEND 4; PBT_APMRESUMEAUTOMATIC 0x12 her uyanışta, PBT_APMRESUMESUSPEND 7 kullanıcı girdisiyle

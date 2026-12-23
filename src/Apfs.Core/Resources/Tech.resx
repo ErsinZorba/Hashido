@@ -1161,6 +1161,9 @@
   <data name="Fs.StreamNotKept" xml:space="preserve">
     <value>Alternate data stream not kept: "{0}" ({1} bytes; at most {2} bytes are kept per stream). The file itself was written; Windows was told the stream was written so the copy does not stop.</value>
   </data>
+  <data name="Fs.StreamNameNotKept" xml:space="preserve">
+    <value>Alternate data stream not kept: "{0}" cannot be stored under this name on a Mac disk (reserved for macOS, or not allowed as a stream name). The file itself was written; Windows was told the stream was written so the copy does not stop. Logged once per drive.</value>
+  </data>
   <data name="Fs.RecycleBinUnavailable" xml:space="preserve">
     <value>Recycle Bin unavailable: registering the drive with the Mount Manager failed (NTSTATUS 0x{0:X8}; 0xC0000022 = administrator needed); deletions are permanent on this drive</value>
   </data>
@@ -1215,6 +1218,9 @@
   <data name="Hfs.OpenLimit" xml:space="preserve">
     <value>too much of the disk had to be read to open the HFS+ volume</value>
   </data>
+  <data name="Hfs.OpenTimeout" xml:space="preserve">
+    <value>opening the HFS+ volume took too long; the disk is answering very slowly</value>
+  </data>
   <data name="Hfs.OverflowExtents" xml:space="preserve">
     <value>HFS+ overflow extents of file {0} are missing at block {1}</value>
   </data>
@@ -1244,6 +1250,9 @@
   </data>
   <data name="Image.DmgInvalid" xml:space="preserve">
     <value>the DMG structure is corrupt: {0}</value>
+  </data>
+  <data name="Image.DmgTableSize" xml:space="preserve">
+    <value>the table of contents of the DMG is too large ({0} MB)</value>
   </data>
   <data name="Image.EncryptionInvalid" xml:space="preserve">
     <value>the encryption header of the disk image is corrupt: {0}</value>
@@ -1856,6 +1865,9 @@
   </data>
   <data name="Recovery.Unreadable" xml:space="preserve">
     <value>the disk could not read this place (offset {0})</value>
+  </data>
+  <data name="Recovery.ForkLost" xml:space="preserve">
+    <value>the record of the file's Mac-specific part (resource fork) cannot be read</value>
   </data>
   <data name="Recovery.LeafLostLater" xml:space="preserve">
     <value>a folder record block that was readable before can no longer be read ({0})</value>

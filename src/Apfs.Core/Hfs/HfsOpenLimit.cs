@@ -23,8 +23,12 @@ internal sealed class HfsOpenLimit(IBlockDevice inner, long maxBytes, TimeSpan m
 
     public void Read(long offset, Span<byte> buffer)
     {
-        if (!_lifted && ((_left -= buffer.Length) < 0 || Environment.TickCount64 > _until))
-            throw ApfsException.Corrupt(CoreText.T("Hfs.OpenLimit"));
+        if (!_lifted)
+        {
+            if ((_left -= buffer.Length) < 0) throw ApfsException.Corrupt(CoreText.T("Hfs.OpenLimit"));
+            // Yavaş disk bozuk değildir: okuma hatası sayılır, hizmet aralıklarla yeniden dener
+            if (Environment.TickCount64 > _until) throw new ApfsException(ApfsErrorCode.IoError, CoreText.T("Hfs.OpenTimeout"));
+        }
         inner.Read(offset, buffer);
     }
 

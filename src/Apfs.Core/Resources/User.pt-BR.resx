@@ -135,6 +135,9 @@
   <data name="Image.NoPassphrase" xml:space="preserve">
     <value>esta imagem de disco é aberta com um certificado, não com uma senha</value>
   </data>
+  <data name="Image.NotBundle" xml:space="preserve">
+    <value>esta pasta não é um pacote de imagem do Mac (.sparsebundle)</value>
+  </data>
   <data name="Image.OldEncryption" xml:space="preserve">
     <value>esta imagem de disco foi criptografada pelo método antigo do Mac OS X 10.4 e anteriores; converta-a primeiro em um Mac</value>
   </data>

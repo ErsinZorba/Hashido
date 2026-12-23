@@ -7,6 +7,7 @@ namespace Apfs.Service;
 /// adımı bu sahteyle koşar. Değer virgüllü ret türü dizisidir (Windows'un PNP_VETO_TYPE sayıları; 0 = çıkarıldı): her deneme
 /// sıradakini alır, dizi bitince son değer yinelenir. Ör. "6" hep reddeder, "6,0" bir kez reddedip sonra çıkarır.
 /// <c>APFS_DEV_EJECT_VETO_DELAY_MS</c>: her deneme yanıtlamadan önce bu kadar bekler (Windows'un geç verdiği ret).
+/// <c>APFS_DEV_EJECT_SAMEBOX=1</c>: bütün görüntüler aynı kutunun (tek USB aygıtının) diskleri sayılır.
 /// </summary>
 internal sealed class DevEjector(int[] vetoes) : IDiskEjector
 {
@@ -22,9 +23,11 @@ internal sealed class DevEjector(int[] vetoes) : IDiskEjector
         return list.Count > 0 ? new DevEjector([.. list]) : null;
     }
 
-    public DiskEjector.Target Find(int diskNumber) => new("dev", "dev", Removable: true);
+    /// <summary>Görüntünün taklit aygıtı: her görüntünün kendi kutusu var.</summary>
+    public DiskEjector.Target Find(string diskKey) =>
+        new(diskKey, Environment.GetEnvironmentVariable("APFS_DEV_EJECT_SAMEBOX") == "1" ? "dev-box" : diskKey, Removable: true);
 
-    DiskEjector.Target? IDiskEjector.Find(int diskNumber) => Find(diskNumber);
+    DiskEjector.Target? IDiskEjector.Find(int diskNumber) => Find($"dev-{diskNumber}");
 
     public DiskEjector.Result Eject(DiskEjector.Target target)
     {

@@ -32,6 +32,8 @@ internal static class Look
 
     public static bool IsWindows => Colors.Design == AppDesign.Windows;
     public static bool IsDark => Colors.IsDark;
+    /// <summary>Windows'un karşıtlık teması açık (1.9.9): renkler, zemin ve başlık çubuğu Windows'un; Hashido hiçbirini ezmez.</summary>
+    public static bool IsContrast => Colors.IsContrast;
 
     /// <summary>Açık/koyu değişti (pencereler başlık çubuğunu günceller; rol fırçaları zaten güncel).</summary>
     public static event Action? ThemeChanged;
@@ -86,7 +88,7 @@ internal static class Look
             previous.Remove(key);
         }
         void B(string key, WpfColor c) => V(key, new SolidColorBrush(c));
-        if (!IsWindows)
+        if (!IsWindows && !IsContrast)
         {
             // Hashido: Windows 11 denetimlerinin zemin, kart, metin, vurgu ve uyarı anahtarları kâğıt/mürekkep/zinober (prototip)
             bool dark = p.IsDark;
@@ -156,14 +158,14 @@ internal static class Look
     /// <summary>
     /// Windows'un teması ya da Ayarlar › Tema değişti: palet yeniden okunur. Açık/koyu değiştiyse pencereler yeniden başlamadan
     /// güncellenir (R2 ⟳). Tasarım bu süreçte değişmez (değişince program yeniden açılır: Ayarlar). Yalnız vurgu değiştiyse bir şey
-    /// olmaz, yeni vurgu sonraki açılışta (1.6.1). Okunamayan girdi geçerli değeri korur (<see cref="Palette.Resolve"/>).
+    /// olmaz, yeni vurgu sonraki açılışta (1.6.1). Karşıtlık teması açılınca, kapanınca ya da rengi değişince de uygulanır (1.9.9). Okunamayan girdi geçerli değeri korur (<see cref="Palette.Resolve"/>).
     /// </summary>
     public static void Refresh()
     {
         var next = Palette.Resolve(Palette.ReadInputs() with { DevDesign = IsWindows ? "windows" : "brand" }, Colors);
-        bool darkChanged = next.IsDark != Colors.IsDark;
+        bool changed = next.IsDark != Colors.IsDark || next.Contrast != Colors.Contrast;
         Colors = next;
-        if (!darkChanged || _app is null) return;
+        if (!changed || _app is null) return;
         Apply();
         ThemeChanged?.Invoke();
     }
@@ -204,6 +206,7 @@ internal static class Look
         var p = Colors;
         if (bold)
         {
+            if (IsContrast) return button; // Windows'un kendi birincil düğmesi
             static LinearGradientBrush G((System.Drawing.Color From, System.Drawing.Color To) c)
             {
                 var b = new LinearGradientBrush(C(c.From.ToArgb()), C(c.To.ToArgb()), 0);
@@ -231,17 +234,26 @@ internal static class Look
 
     /// <summary>
     /// Pencerenin görünümü: yazı tipi ve dil, zemin, başlık çubuğu (açık/koyu değişince yenilenir). Zemin Windows 11 tasarımında
-    /// Fluent'in kendisi (Windows 11'de Mica), Hashido'da kâğıt; görüntü düzeneğinde (<see cref="Plain"/>) düz.
+    /// Fluent'in kendisi (Windows 11'de Mica), Hashido'da kâğıt, karşıtlık temasında Windows'un; görüntü düzeneğinde (<see cref="Plain"/>) düz.
     /// </summary>
     public static void Frame(Window w)
     {
         w.FontFamily = BodyFont;
         w.FontSize = 14; // Fluent gövde boyu (WPF'in varsayılanı 12; açılır liste, onay kutusu ve menü metni bunu alır)
         w.Language = XmlLanguage.GetLanguage(CultureInfo.CurrentUICulture.IetfLanguageTag);
-        if (!IsWindows) w.Background = Paper;
-        else if (Plain) w.SetResourceReference(Control.BackgroundProperty, "SolidBackgroundFillColorBaseBrush");
-        void Paint() => Caption(w);
-        w.SourceInitialized += (_, _) => Paint();
+        void Ground()
+        {
+            if (!IsWindows && !IsContrast) w.Background = Paper;
+            else if (Plain) w.SetResourceReference(Control.BackgroundProperty, "SolidBackgroundFillColorBaseBrush");
+            else if (!IsWindows) w.ClearValue(Control.BackgroundProperty);
+        }
+        void Paint()
+        {
+            Ground();
+            Caption(w);
+        }
+        Ground();
+        w.SourceInitialized += (_, _) => Caption(w);
         ThemeChanged += Paint;
         w.Closed += (_, _) => ThemeChanged -= Paint;
     }
@@ -256,8 +268,9 @@ internal static class Look
         if (h == IntPtr.Zero) return;
         var p = Colors;
         int dark = p.IsDark ? 1 : 0;
-        int caption = IsWindows ? unchecked((int)0xFFFFFFFF) : Ref((p.IsDark ? p.Paper : p.Washi).ToArgb()); // DWMWA_COLOR_DEFAULT
-        int text = IsWindows ? unchecked((int)0xFFFFFFFF) : Ref(p.Ink.ToArgb());
+        bool system = IsWindows || IsContrast;
+        int caption = system ? unchecked((int)0xFFFFFFFF) : Ref((p.IsDark ? p.Paper : p.Washi).ToArgb()); // DWMWA_COLOR_DEFAULT
+        int text = system ? unchecked((int)0xFFFFFFFF) : Ref(p.Ink.ToArgb());
         _ = DwmSetWindowAttribute(h, DWMWA_USE_IMMERSIVE_DARK_MODE, ref dark, sizeof(int));
         _ = DwmSetWindowAttribute(h, DWMWA_CAPTION_COLOR, ref caption, sizeof(int));
         _ = DwmSetWindowAttribute(h, DWMWA_TEXT_COLOR, ref text, sizeof(int));

@@ -14,7 +14,7 @@ internal static class HfsJournal
     private const uint HeaderMagic = 0x4A4E4C78, EndianMagic = 0x12345678; // 'JNLx'
     private const uint InfoInFileSystem = 1, InfoNeedsInit = 4;
     private const int HeaderChecksumSize = 44, ListHeaderSize = 32, BlockInfoSize = 16;
-    private const uint ListCheckBlocks = 1;
+    private const uint ListCheckBlocks = 1, ListFirst = 2;
     /// <summary>En çok bu kadar blok kaydı uygulanır (sıradan günlükte binlerce; bozuk günlük belleği şişirmesin).</summary>
     private const int MaxBlocks = 1_000_000;
     /// <summary>En büyük günlük (macOS'un açtığı 8 MB – 512 MB): bozuk boy, sağlama için diskin tamamını okutmasın.</summary>
@@ -135,7 +135,9 @@ internal static class HfsJournal
 
         /// <summary>
         /// Başlangıçtan bitişe (ve sıra numarası ile sağlama tuttuğu sürece bitişten sonrasına: çekilen diskte son işlemler orada kalabilir)
-        /// blok listelerini toplar. Bozuk listede durulur; öncekiler geçerli. Uygulanacak bir şey yoksa null.
+        /// blok listelerini toplar. Bozuk listede durulur; önceki İŞLEMLER geçerli. İşlem birkaç liste olabilir (ilki <see cref="ListFirst"/> işaretli):
+        /// sonrakinin içeriği yarımsa işlemin baştaki listeleri de atılır (Apple gibi), yoksa katalogun yarısı yeni yarısı eski olurdu.
+        /// ⚠️ Listenin BAŞLIĞI bozuksa öncekiler kalır: hangi işleme ait olduğu bilinemez. Uygulanacak bir şey yoksa null.
         /// </summary>
         /// <param name="cutShort">Başlıktaki bitişe varılamadı.</param>
         public HfsOverlayDevice? Replay(out bool cutShort)
@@ -146,6 +148,8 @@ internal static class HfsJournal
             var list = new byte[_listSize];
             long at = _start, consumed = 0;
             uint lastSequence = 0;
+            int transaction = 0; // sürmekte olan işlemin ilk yazması
+            bool firstSeen = false;
             bool past = false; // başlıktaki bitişin ötesi
             while (true)
             {
@@ -164,10 +168,11 @@ internal static class HfsJournal
                     || used < _listSize || used > _size - _headerSize) break;
                 consumed += used;
                 if (consumed > _size - _headerSize) break; // halka bir turdan çok dolanamaz
-                int before = writes.Count;
+                if ((flags & ListFirst) != 0 || !firstSeen) transaction = writes.Count; // işareti hiç görülmediyse her liste kendi başına
+                firstSeen |= (flags & ListFirst) != 0;
                 if (!ReadList(list, count, flags, at, used, writes))
                 {
-                    writes.RemoveRange(before, writes.Count - before);
+                    writes.RemoveRange(transaction, writes.Count - transaction);
                     break;
                 }
                 at = Advance(at, used);

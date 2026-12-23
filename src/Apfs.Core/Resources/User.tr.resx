@@ -135,6 +135,9 @@
   <data name="Image.NoPassphrase" xml:space="preserve">
     <value>bu disk görüntüsü parolayla değil, sertifikayla açılıyor</value>
   </data>
+  <data name="Image.NotBundle" xml:space="preserve">
+    <value>bu klasör bir Mac görüntü paketi (.sparsebundle) değil</value>
+  </data>
   <data name="Image.OldEncryption" xml:space="preserve">
     <value>bu disk görüntüsü Mac OS X 10.4 ve öncesinin eski yöntemiyle şifrelenmiş; önce Mac'te dönüştürün</value>
   </data>

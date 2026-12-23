@@ -269,11 +269,17 @@
   <data name="Image.Busy" xml:space="preserve">
     <value>"{0}" の中のファイルが開かれているか、コピー中です ({1})。今取り出すとコピーは途中で止まります。イメージファイル自体は変わりません。</value>
   </data>
+  <data name="Image.Damaged" xml:space="preserve">
+    <value>このイメージは破損しているか、不完全です。ダウンロードまたはコピーしたものであれば、ファイルを入手し直してください。</value>
+  </data>
   <data name="Image.FileType" xml:space="preserve">
     <value>Mac のディスクイメージ</value>
   </data>
   <data name="Image.HostGone" xml:space="preserve">
     <value>"{0}" が予期せず閉じられ、ドライブが削除されました。もう一度開くことができます。</value>
+  </data>
+  <data name="Image.KeepsChanging" xml:space="preserve">
+    <value>イメージを開いている間、変更が続いていました。Mac の書き込みが終わってから、もう一度開いてください。</value>
   </data>
   <data name="Image.MenuFile" xml:space="preserve">
     <value>イメージファイル (.dmg、.sparseimage)…</value>
@@ -282,7 +288,7 @@
     <value>バンドルフォルダー (.sparsebundle)…</value>
   </data>
   <data name="Image.NoVolume" xml:space="preserve">
-    <value>このファイルには Mac のボリューム (APFS または HFS+) がありません。</value>
+    <value>このファイルには Mac のボリューム (APFS または HFS+) がありません。ダウンロードまたはコピーしたものであれば、不完全な可能性があります。ファイルを入手し直してください。</value>
   </data>
   <data name="Image.OpenFailed" xml:space="preserve">
     <value>"{0}" を開けませんでした</value>
@@ -524,6 +530,9 @@
   <data name="Release.SafeToRemove" xml:space="preserve">
     <value>は安全に取り外せるようにマウントが解除されました。今すぐケーブルを抜いて構いません</value>
   </data>
+  <data name="Release.Sentence" xml:space="preserve">
+    <value>{0}{1}。</value>
+  </data>
   <data name="Release.ServiceStopped" xml:space="preserve">
     <value>はサービスが停止したため、マウントが解除されました</value>
   </data>
@@ -737,6 +746,9 @@
   <data name="Update.Updated" xml:space="preserve">
     <value>{0} はバージョン {1} に更新されました。</value>
   </data>
+  <data name="Update.WorkInProgress" xml:space="preserve">
+    <value>現在、更新をインストールできません。別のウィンドウまたは別のユーザーのセッションで、ファイルのコピーや復旧が行われているか、ディスクイメージが開かれています。終わってからもう一度お試しください。</value>
+  </data>
   <data name="Volume.DefaultName" xml:space="preserve">
     <value>ボリューム {0}</value>
   </data>
@@ -846,6 +858,9 @@
   <data name="Recovery.ReportUnread" xml:space="preserve">
     <value>まったく読み取れず、コピーしなかったファイル: {0:N0}</value>
   </data>
+  <data name="Recovery.ReportMacOnly" xml:space="preserve">
+    <value>内容が Mac 専用の部分にしかなく、コピーしなかったファイル: {0:N0}</value>
+  </data>
   <data name="Recovery.ReportNotWritten" xml:space="preserve">
     <value>コピー先に書き込めなかったファイル: {0:N0}</value>
   </data>
@@ -857,6 +872,15 @@
   </data>
   <data name="Recovery.ListUnread" xml:space="preserve">
     <value>読み取れなかったファイル:</value>
+  </data>
+  <data name="Recovery.ListMacOnly" xml:space="preserve">
+    <value>内容が Mac 専用の部分 (リソースフォーク) にしかなく、コピーしなかったファイル:</value>
+  </data>
+  <data name="Recovery.ListMacPart" xml:space="preserve">
+    <value>内容が Mac 専用の部分 (リソースフォーク) にあるファイル。その部分は「._」で始まる別のファイルとして隣に保存しました。Mac で使うには、2 つのファイルを一緒に exFAT または FAT32 形式のドライブにコピーし、そのドライブを Mac で開いてください。NTFS ディスクからは Mac が 2 つを結合しません:</value>
+  </data>
+  <data name="Recovery.ListExtraMac" xml:space="preserve">
+    <value>コピーしたが、Mac 専用の追加データ (リソースフォーク) はコピーしなかったファイル:</value>
   </data>
   <data name="Recovery.ListNotWritten" xml:space="preserve">
     <value>コピー先に書き込めなかったファイル:</value>

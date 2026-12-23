@@ -27,27 +27,74 @@ internal sealed partial class MountManager
         lock (_gate)
         {
             _released.Clear();
+            foreach (var d in _removing.Values) d.RemovalWatch?.Dispose();
+            _removing.Clear();
             foreach (var part in _disks.Values.SelectMany(d => d.Hfs)) part.NextTry = 0; // okunamayan HFS+ bölümü de hemen denensin
+            foreach (var retry in _disks.Values.SelectMany(d => d.OpenRetries.Values)) retry.NextTry = 0; // APFS bölümü de (1.9.9)
+            foreach (var d in _disks.Values) d.NextResumeCheck = 0;
         }
         RawDiskDevice.ForgetStalled(); // okuması yanıt vermediği için bir süre açılmayan diskler de
     }
 
-    private void OnHandleEvent(string key, DeviceNotifications.NotifyAction action)
+    /// <summary>
+    /// Windows'un çıkarma sorusuyla bırakılmış, sonucu beklenen diskler (<see cref="_gate"/> altında; 1.9.9). Soru önce programlara gelir,
+    /// sonra sürücüler başka bir programın açık dosyası yüzünden reddedebilir: tanıtıcılar kapanır ama disk tanıtıcısının KAYDI yaşar (sonuç
+    /// ona gelir, tanıtıcı kapandıktan sonra da) ve "çekebilirsiniz" ancak çıkınca denir. Sonuç: ret → disk geri bağlanır; "çıkarıldı" olayı ya
+    /// da aygıtın kaybolduğunu gören tarama → bildirim. Gerçek ölçüm (2026-12-23, ST320LT0): ret 2, 3; başarı 2, 4 — "çıkarıldı" (5) gelmedi.
+    /// </summary>
+    private readonly Dictionary<string, TrackedDisk> _removing = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Disk sonuç bekliyorsa beklemeyi bitirir (kaydı ve "yeniden bağlanmasın" işareti kalkar); beklemiyorsa false.</summary>
+    private bool TakeRemoving(TrackedDisk disk)
+    {
+        lock (disk.IdentityLock) // süren bırakma (oturumun kaydı) bitsin: Windows uzun süren yanıtı beklemeden reddetmiş olabilir
+            lock (_gate)
+            {
+                if (!_removing.TryGetValue(disk.Key, out var current) || !ReferenceEquals(current, disk)) return false;
+                _removing.Remove(disk.Key);
+                _released.Remove(disk.Key);
+            }
+        disk.RemovalWatch?.Dispose();
+        return true;
+    }
+
+    private void OnRemoved(TrackedDisk disk)
+    {
+        if (disk.Removal is not { Quiet: false } removal) return;
+        string text = RemovalSentence(disk, removal.Volumes, WinText.U("Release.SafeToRemove"));
+        AddNotice(removal.LostChanges ? "uyarı" : "bilgi", removal.LostChanges ? $"{text} {WinText.U("Release.UnsavedLost")}" : text);
+    }
+
+    /// <summary>Diskin (salt okunur ya da yazma) tanıtıcısına gelen aygıt olayı; yalnız BU nesneye dokunur, aynı yere sonradan bağlanan diske değil.</summary>
+    private void OnHandleEvent(TrackedDisk disk, DeviceNotifications.NotifyAction action)
     {
         switch (action)
         {
             case DeviceNotifications.NotifyAction.QueryRemove:
-                // Windows diski çıkarmak istiyor: tanıtıcıyı geri çağrının içinde, eşzamanlı olarak kapat.
-                ReleaseDisk(key, WinText.U("Release.SafeToRemove"), rememberReleased: true, closeKind: "eject");
+                // Windows diski çıkarmak istiyor: tanıtıcıyı geri çağrının içinde, eşzamanlı olarak kapat. Sonucu bildirecek kayıt yoksa
+                // (kaydolunamadı) hemen söylenir
+                if (disk.RemovalWatch is null)
+                    ReleaseDisk(disk.Key, WinText.U("Release.SafeToRemove"), rememberReleased: true, closeKind: "eject", expected: disk);
+                else if (ReleaseDisk(disk.Key, "", rememberReleased: true, notify: false, closeKind: "eject", expected: disk, awaitOutcome: true))
+                    ServiceLog.Write(WinText.T("Svc.RemovalAsked", disk.Key));
                 break;
             case DeviceNotifications.NotifyAction.QueryRemoveFailed:
-                lock (_gate) _released.Remove(key);
+                if (!TakeRemoving(disk)) break; // soru bize gelmeden de gelebilir
+                ServiceLog.Write(WinText.T("Svc.RemovalRefused", disk.Key));
+                if (disk.Removal is { LostChanges: true }) AddNotice("uyarı", $"{disk.Description}: {WinText.U("Release.UnsavedLost")}");
                 QueueRescan();
                 break;
             case DeviceNotifications.NotifyAction.RemovePending:
+                bool asked;
+                lock (_gate) asked = _removing.TryGetValue(disk.Key, out var removing) && ReferenceEquals(removing, disk);
+                if (asked) ScanRequested?.Invoke(); // çıkıyor: aygıtın kaybolduğunu tarama görür (CheckForRemovedDisks)
+                else ReleaseDisk(disk.Key, WinText.U("Release.Removed"), rememberReleased: false, expected: disk); // aygıt daha yazabilir: oturum kaydedilir
+                break;
             case DeviceNotifications.NotifyAction.RemoveComplete:
-                ReleaseDisk(key, WinText.U("Release.Removed"), rememberReleased: false);
-                lock (_gate) _released.Remove(key);
+                if (TakeRemoving(disk)) OnRemoved(disk);
+                // Aygıt gitti (kablo çekildi; 1.9.9): ölü aygıta kaydetmek denenmez. Önceden "kaydedilemedi" ve "çıkarıldı" iki ayrı bildirimdi,
+                // rapora da kayıt hatası gidiyordu; taramanın aynı durumda yaptığı gibi tek uyarı
+                else ReleaseDisk(disk.Key, WinText.U("Release.Removed"), rememberReleased: false, abandonWrites: true, expected: disk);
                 break;
             case DeviceNotifications.NotifyAction.CustomEvent:
                 // ör. başka bir program bölüm tablosunu yazdı: geri çağrıyı bekletmeden tarama iste (kimlik denetlenir)
@@ -65,8 +112,25 @@ internal sealed partial class MountManager
     private static string ChangedReason =>
         WinText.U("Release.Changed");
 
+    /// <summary>
+    /// "&lt;disk&gt; ("&lt;birim&gt;", …) &lt;Release.*&gt;." bildirimi. Aradaki boşluk ve sondaki nokta dile göre (1.9.9; Japonca ve Çincede
+    /// "。", Japonca ve Korecede konu eki diske bitişik).
+    /// </summary>
+    private static string RemovalSentence(TrackedDisk disk, IReadOnlyList<string> volumes, string reason) =>
+        WinText.U("Release.Sentence", volumes.Count == 0 ? disk.Description : $"{disk.Description} ({string.Join(", ", volumes.Select(v => $"\"{v}\""))})", reason);
+
     /// <summary>Yalnız geliştirme modu: sıradaki bu kadar kimlik okuması hata verir ("dev-identity-fail").</summary>
     private int _devIdentityFailures;
+    /// <summary>Yalnız geliştirme modu: uyanıştaki checkpoint karşılaştırmasının sıradaki bu kadar okuması hata verir.</summary>
+    private int _devCompareFailures;
+    private volatile bool _devIdentityTimeouts;
+
+    private void DevFail(ref int failures, string diskKey)
+    {
+        if (_imageSources is null || Interlocked.Decrement(ref failures) < 0) return;
+        ServiceLog.Write("APFS_DEV_IDENTITY_FAIL");
+        throw new ApfsException(ApfsErrorCode.IoError, _devIdentityTimeouts ? WinText.T("Raw.ReadTimedOut", diskKey, 30) : "APFS_DEV_IDENTITY_FAIL");
+    }
 
     /// <summary>Bölümün yazılabilir sürücüleri (<see cref="_gate"/> altında çağrılır).</summary>
     private static List<ApfsWritableFileSystem> WritableFileSystems(TrackedDisk disk, int container) =>
@@ -86,17 +150,24 @@ internal sealed partial class MountManager
         return any;
     }
 
+    /// <summary>Okuma süresi doldu (disk yanıt vermiyor), başka bir okuma hatası değil.</summary>
+    private static bool TimedOut(Exception e) => e is ApfsException { DetailKey: "Raw.ReadTimedOut" };
+
     /// <summary>Kimlik doğrulandı: kimlik bekletmesi kalkar (uyku işaretli oturum bekletmede kalır; <see cref="TrackedDisk.IdentityLock"/> altında).</summary>
-    private void ReleaseIdentityHold(TrackedDisk disk)
+    /// <returns>Bekletilen oturum vardı.</returns>
+    private bool ReleaseIdentityHold(TrackedDisk disk)
     {
+        bool any = false;
         lock (_gate) // karar ve bayrak aynı kilitte: araya giren uyku işaretli oturumu bekletmesiz bırakamaz (inceleme)
             foreach (var (p, w) in disk.Writes)
             {
                 if (!w.IdentityHold) continue;
                 w.IdentityHold = false;
+                any = true;
                 if (w.Sleep == SleepNone)
                     foreach (var fs in WritableFileSystems(disk, p)) fs.SetWriteHold(false);
             }
+        return any;
     }
 
     /// <summary>
@@ -104,29 +175,30 @@ internal sealed partial class MountManager
     /// bırakır. Değişen diskte yazma oturumu kaydedilmeden terk edilir; disk "bırakıldı" sayılmaz, yeni içerik APFS ise
     /// sonraki tarama onu bağlar.
     /// </summary>
-    private void CheckForRemovedDisks()
+    /// <returns>Uykudan sonra değişmiş bulunan bir disk bırakıldı: hemen yeniden bağlansın.</returns>
+    private bool CheckForRemovedDisks()
     {
         List<TrackedDisk> disks;
         lock (_gate) disks = [.. _disks.Values];
         List<TrackedDisk> verified = [];
+        bool changedAsleep = false;
         foreach (var d in disks)
         {
+            long resumeCheck; // kimlikten önce okunur: bu arada gelen yeni uykunun borcu aşağıda silinmesin
+            lock (_gate) resumeCheck = d.ResumeCheck;
+            string? now; // null = okunamadı (çıkarılmış)
+            string before;
             // Kimlik oku-karşılaştır-uygula, bir bölümün Close'uyla (kimliği değiştirir ve tazeler) aynı kilit altında
             lock (d.IdentityLock)
             {
                 lock (_gate) if (!_disks.TryGetValue(d.Key, out var current) || !ReferenceEquals(current, d)) continue;
-                string? now; // null = okunamadı (çıkarılmış)
+                bool timedOut = false;
                 try
                 {
-                    // Yalnız geliştirme modu (testler, "dev-identity-fail"): sıradaki n kimlik okuması okuma hatası verir
-                    if (_imageSources is not null && Interlocked.Decrement(ref _devIdentityFailures) >= 0)
-                    {
-                        ServiceLog.Write("APFS_DEV_IDENTITY_FAIL");
-                        throw new ApfsException(ApfsErrorCode.IoError, "APFS_DEV_IDENTITY_FAIL");
-                    }
+                    DevFail(ref _devIdentityFailures, d.Key); // yalnız geliştirme modu (testler, "dev-identity-fail")
                     now = PartitionLocator.Fingerprint(d.Device);
                 }
-                catch (ApfsException e) when (e.Code is ApfsErrorCode.IoError or ApfsErrorCode.NotFound) { now = null; }
+                catch (ApfsException e) when (e.Code is ApfsErrorCode.IoError or ApfsErrorCode.NotFound) { (now, timedOut) = (null, TimedOut(e)); }
                 catch (ObjectDisposedException) { now = null; } // bu arada başka bir istek diski bıraktı
                 catch (ApfsException) { now = ""; }              // bölüm tablosu/kapsayıcı başı bozuk: içerik değişmiş
                 catch (Exception e)
@@ -138,41 +210,98 @@ internal sealed partial class MountManager
                 // tarama istenir; uyanıştaki geçici G/Ç hatası kaydedilmemiş değişiklikleri attırmasın. Sonraki denetim karar verir:
                 // kimlik tutarsa bekletme kalkar; yine hata ya da farklı kimlik → aşağıdaki gibi kaydedilmeden bırakılır. Bekletme
                 // 1.1.1 güvencesini korur (biçimlendirme okuma hatası da doğurabilir: bekletilen oturum diske yazmaz).
-                if (now is null && !d.IdentityUnreadOnce && HoldWritesForIdentity(d))
+                if (now is null)
                 {
-                    d.IdentityUnreadOnce = true;
-                    ServiceLog.Write(WinText.T("Svc.WritesHeldUnreadable", d.Key));
-                    ScanRequested?.Invoke();
+                    bool writing, gone = d.IdentityStrikes.Add(timedOut);
+                    lock (_gate)
+                    {
+                        writing = d.Writes.Count > 0;
+                        d.IdentityInDoubt = true;
+                    }
+                    if (writing && !d.WritesHeldUnread && HoldWritesForIdentity(d))
+                    {
+                        d.WritesHeldUnread = true;
+                        ServiceLog.Write(WinText.T("Svc.WritesHeldUnreadable", d.Key));
+                        ScanRequested?.Invoke();
+                        continue;
+                    }
+                    // Salt okunur diskte (1.9.9) kaydedilecek bir şey yok, süren kopya var: bağlı kalır, hemen yeniden denenir. Süresi dolan
+                    // okumada hızlı tarama istenmez (aynı bozuk yerin arkasında beklerdi): sıradaki 15 sn'lik tarama bakar. Uyanışın hemen
+                    // ardından hatalar sayılmaz: hazır olması birkaç saniye süren disk düşmesin (çıkarılmış diski RemoveComplete bırakır)
+                    bool waking = resumeCheck != 0 && Environment.TickCount64 < d.GraceUntil;
+                    if (!writing && (!gone || waking))
+                    {
+                        if (!timedOut) ScanRequested?.Invoke();
+                        continue;
+                    }
+                    // Yazma oturumundaki disk doğrulanamıyorsa da kaydedilmeden bırakılır: biçimlendirme okuma hatası da
+                    // doğurabilir; gerçekten çekilmiş diske zaten yazılamaz.
+                    ReleaseDisk(d.Key, WinText.U("Release.Removed"), rememberReleased: false, abandonWrites: true, expected: d);
                     continue;
                 }
-                // Yazma oturumundaki disk doğrulanamıyorsa da kaydedilmeden bırakılır: biçimlendirme okuma hatası da
-                // doğurabilir; gerçekten çekilmiş diske zaten yazılamaz.
-                if (now is null)
-                    ReleaseDisk(d.Key, WinText.U("Release.Removed"), rememberReleased: false, abandonWrites: true, expected: d);
-                else if (now != d.Fingerprint)
-                    ReleaseDisk(d.Key, ChangedReason, rememberReleased: false, abandonWrites: true, expected: d, contentChanged: true);
-                else if (d.IdentityUnreadOnce)
+                d.IdentityStrikes.Reset();
+                before = d.Fingerprint;
+                bool writes;
+                lock (_gate)
                 {
-                    d.IdentityUnreadOnce = false;
-                    ReleaseIdentityHold(d);
-                    ServiceLog.Write(WinText.T("Svc.WritesResumedVerified", d.Key));
-                    verified.Add(d);
+                    d.IdentityInDoubt = now != before; // aşağıda karşılaştırılırken açılan yazma oturumu değişmiş diske yazmasın
+                    writes = d.Writes.Count > 0;
                 }
-                else verified.Add(d);
+                if (now != before && (resumeCheck == 0 || writes))
+                {
+                    ReleaseDisk(d.Key, ChangedReason, rememberReleased: false, abandonWrites: true, expected: d, contentChanged: true);
+                    changedAsleep |= resumeCheck != 0;
+                    continue;
+                }
+                if (now == before)
+                {
+                    d.WritesHeldUnread = false;
+                    if (ReleaseIdentityHold(d)) ServiceLog.Write(WinText.T("Svc.WritesResumedVerified", d.Key));
+                }
             }
+            // Uyku borcu kimlik kilidi DIŞINDA (halka bozuk yerde yavaş okunabilir; "Güvenle çıkar" ve Windows'un çıkarma sorusu onu beklemesin)
+            if (resumeCheck != 0 && ReleasedAfterSleep(d, resumeCheck, before, now)) changedAsleep = true;
+            else verified.Add(d);
         }
         // HFS+ bölümleri en sonda (yavaş bir bölüm hiçbir diskin APFS denetimini bekletmesin) ve kimlik kilidi DIŞINDA (birim bağlamak uzun
         // sürebilir, yazma oturumunun kapanışı onu beklemesin)
-        foreach (var d in verified) CheckHfsParts(d);
-        // Güvenli kaldırılmış ama aslında hâlâ takılı olmayan diskler listeden düşsün (yeniden takılınca bağlansın)
-        if (_imageSources is null)
+        foreach (var d in verified)
         {
-            List<string> released;
-            lock (_gate) released = [.. _released];
-            // Aygıt yolu \\.\ önekiyle (1.8.2): öneksiz ad göreli dosya yoluydu, çıkarılamayan disk hemen yeniden bağlanıyordu
-            foreach (var key in released)
-                if (!RawDiskDevice.IsPresent(key)) lock (_gate) _released.Remove(key);
+            ReopenContainers(d);
+            CheckHfsParts(d);
         }
+        // Güvenli kaldırılmış ama aslında hâlâ takılı olmayan diskler listeden düşsün (yeniden takılınca bağlansın)
+        List<string> released;
+        lock (_gate) released = [.. _released];
+        foreach (var key in released)
+        {
+            // Aygıt yolu \\.\ önekiyle (1.8.2): öneksiz ad göreli dosya yoluydu, çıkarılamayan disk hemen yeniden bağlanıyordu
+            if (_imageSources is null ? RawDiskDevice.IsPresent(key) : File.Exists(key)) continue;
+            TrackedDisk? removed;
+            lock (_gate)
+            {
+                _released.Remove(key);
+                removed = _removing.GetValueOrDefault(key);
+            }
+            if (removed is not null && TakeRemoving(removed)) OnRemoved(removed);
+        }
+        return changedAsleep;
+    }
+
+    /// <summary>
+    /// Düşen bir okumanın sıradaki denemesi: disk takılalı ya da uyanalı az olduysa (<see cref="TrackedDisk.GraceUntil"/>) hemen (tarama
+    /// istenir; aynı taramada ya da hemen ardındakinde ikinci kez değil); sonra HFS+ bölümündeki gibi (<see cref="Postpone"/>) bir sonraki
+    /// taramada, ardından 1, 2, 4 … en çok 16 dakikada bir.
+    /// </summary>
+    private long RetryAt(TrackedDisk disk, ref int failures)
+    {
+        long now = Environment.TickCount64;
+        if (now < disk.GraceUntil)
+        {
+            ScanRequested?.Invoke();
+            return now + 900; // istenen tarama 1 sn sonra
+        }
+        return ++failures < 2 ? 0 : now + 60_000L * (1 << Math.Min(failures - 2, 4));
     }
 
     /// <param name="abandonWrites">Yazma oturumları varsa kaydetmeden bırak (bkz. <see cref="CloseWrite"/>).</param>
@@ -184,23 +313,29 @@ internal sealed partial class MountManager
     /// ilk çağrı BÜTÜN tanıtıcıları eşzamanlı kapatır (QueryRemove geri çağrısının içinde), sonrakiler bir şey bulmaz.
     /// </remarks>
     /// <param name="closeKind">Yazma oturumu varsa raporda kapanış biçimi (bkz. <see cref="CloseWrite"/>).</param>
+    /// <param name="awaitOutcome">Windows'un çıkarma sorusu: sonucu daha belli değil (<see cref="_removing"/>). Kendi "Güvenle çıkar"ımız bunu
+    /// VERMEZ: her ret denemesinde gelen "reddedildi" olayı diski denemelerin arasında geri bağlardı.</param>
     /// <returns>true: disk bu çağrıyla bırakıldı; false: listede yoktu ya da <paramref name="expected"/> değildi.</returns>
     private bool ReleaseDisk(string key, string reason, bool rememberReleased, bool notify = true, bool abandonWrites = false,
-        TrackedDisk? expected = null, bool contentChanged = false, string closeKind = "removed", StrongBox<bool>? saveFailed = null)
+        TrackedDisk? expected = null, bool contentChanged = false, string closeKind = "removed", StrongBox<bool>? saveFailed = null,
+        bool awaitOutcome = false)
     {
         TrackedDisk? disk;
         lock (_gate)
         {
             if (!_disks.TryGetValue(key, out disk) || (expected is not null && !ReferenceEquals(disk, expected))) return false;
             _disks.Remove(key);
+            // Süren kilit açma (PBKDF2) sıradaki kayda geçmeden, süren bağlama (MountContainer) listeye eklemeden dursun: listeden çıkmasıyla
+            // AYNI kilitte (iptali yalnız yoklayan var, burada çalışan geri çağrı yok)
+            disk.Released.Cancel();
             if (rememberReleased) _released.Add(key);
+            if (awaitOutcome) _removing[key] = disk;
             if (!contentChanged) _hfsChanged.Remove(key); // çıkarıldı: aynı yere takılan disk (başkası da olabilir) bildirimini alsın
             RefreshNameClashes();
         }
         // Okunan içerik değişiyor; çekilen diskin kurtarmasını kendi tutamağının olayı bitirir (bozuk diskte kimlik okunamaması çekilme değildir)
         if (contentChanged) EndRecoveryOf(key, RecoveryJob.EndReason.Changed);
-        disk.Released.Cancel(); // süren kilit açma (PBKDF2) sıradaki kayda geçmeden dursun
-        bool abandoned, lostChanges = false;
+        bool abandoned, lostChanges = false, notSaved = false;
         int sleepOutcome = SleepNone, plainWrites = 0;
         List<TrackedVolume> mounted;
         List<int> writes;
@@ -215,7 +350,7 @@ internal sealed partial class MountManager
             {
                 bool saved = CloseWrite(disk, p, abandonWrites, contentChanged ? "changed" : closeKind, out bool closed, out bool lost, out int sleep);
                 // Kaydederek kapatma düştü (bildirimini CloseWrite verdi; 1.9.6): çağıran "bırakıldı" demesin
-                if (closed && !saved && !abandonWrites && sleep == SleepNone && saveFailed is not null) saveFailed.Value = true;
+                if (closed && !saved && !abandonWrites && sleep == SleepNone) notSaved = true;
                 lostChanges |= lost;
                 if (sleep != SleepNone) sleepOutcome = WorseSleep(sleepOutcome, sleep);
                 else if (closed) plainWrites++;
@@ -232,11 +367,15 @@ internal sealed partial class MountManager
             lock (_gate) containers = [.. disk.Containers.Values];
             foreach (var c in containers) c.Dispose();
             disk.Device.Dispose();
-            disk.RemovalWatch?.Dispose();
+            if (awaitOutcome)
+                disk.Removal = new RemovalOutcome([.. mounted.Where(v => v.State == VolumeStatus.Mounted).Select(v => v.Name)], lostChanges,
+                    Quiet: (notSaved && !lostChanges) || (sleepOutcome != SleepNone && plainWrites == 0));
+            else disk.RemovalWatch?.Dispose();
             List<VolumeKey> keys;
             lock (_gate) { keys = [.. disk.Keys.Values]; disk.Keys.Clear(); }
             foreach (var k in keys) k.Dispose(); // çıkarılan/değişen diskin anahtarı bellekte kalmasın
         }
+        if (saveFailed is not null) saveFailed.Value = notSaved;
         // Yalnız geliştirme modu (testler): bırakılan diskten sonra bellekte kalan çözülmüş anahtar sayısı
         if (_imageSources is not null && Environment.GetEnvironmentVariable("APFS_DEV_LIVE_KEYS") == "1")
             ServiceLog.Write($"APFS_DEV_LIVE_KEYS released {VolumeKey.LiveCount} crypto {VolumeCrypto.LiveCount}");
@@ -252,8 +391,7 @@ internal sealed partial class MountManager
         // Salt okunur diskin kablosu çekildi: veri riski yok, kullanıcı biliyor (Windows da USB çekilince susar) → yalnız günlük.
         // Yazma oturumu vardıysa ya da içerik değiştiyse uyarı kalır. Karar türle verilir, çevrilmiş metinle değil.
         if (closeKind == "removed" && !contentChanged && plainWrites == 0) return true;
-        var names = mounted.Where(v => v.State == VolumeStatus.Mounted).Select(v => $"\"{v.Name}\"").ToList();
-        string text = $"{disk.Description}{(names.Count > 0 ? " (" + string.Join(", ", names) + ")" : "")} {reason}.";
+        string text = RemovalSentence(disk, [.. mounted.Where(v => v.State == VolumeStatus.Mounted).Select(v => v.Name)], reason);
         // Kayıp cümlesi yalnız terk edilen oturumda kaydedilmemiş değişiklik varsa (1.9.1): önceden son değişiklikler zaten
         // kaydedilmişken de "kaydedilmemiş son değişiklikler yazılamadı" deniyordu. Düzey yazma oturumu terk edildiyse yine "uyarı".
         if (lostChanges)

@@ -19,6 +19,8 @@ public interface IFileVolume : IDisposable
 
     Inode Root { get; }
     Inode GetInode(ulong id);
+    /// <summary>Klasörde listelenen girdinin inode'u. HFS+'ta kimlikten üst klasöre götüren kayıt kayıpsa girdi ancak klasörüyle bulunur.</summary>
+    Inode GetInode(DirEntry entry, ulong folder) => GetInode(entry.FileId);
     Inode? TryGetInode(ulong id);
     DirectoryIndex GetDirectory(ulong dirId);
     ulong GetFileSize(Inode inode);
@@ -43,7 +45,7 @@ public static class FileVolumeExtensions
         {
             if (!current.IsDirectory || volume.GetDirectory(current.Id).Find(part) is not { } entry)
                 throw new ApfsException(ApfsErrorCode.NotFound, path);
-            current = volume.GetInode(entry.FileId);
+            current = volume.GetInode(entry, current.Id);
         }
         return current;
     }

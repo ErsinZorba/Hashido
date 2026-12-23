@@ -16,8 +16,10 @@ namespace Apfs.Windows;
 /// <remarks>
 /// G/Ç süre sınırlı (1.9.1; okuyucudaki 1.8.2 deseni, <see cref="OverlappedIo"/>): yazma tanıtıcısı bindirmeli, her okuma/yazma
 /// <see cref="IoTimeout"/> içinde bitmezse iptal edilir ve IoError (<c>Raw.WriteTimedOut</c> / <c>Raw.ReadTimedOut</c>) döner; iptal
-/// de tutmazsa belleği bırakılmaz ve yol "yanıtsız" listesine girer. <see cref="Flush"/> ayrı iş parçacığında aynı süreyle (süre
-/// dolunca <c>CancelSynchronousIo</c>; iş parçacığı tanıtıcıyı kendisi tutar ve sonradan bırakır). Zaman aşımı yazıcıya sıradan
+/// de tutmazsa belleği bırakılmaz ve yol "yanıtsız" listesine girer. <see cref="Flush"/> ayrı iş parçacığında kendi süresiyle
+/// (<see cref="FlushTimeout"/>, 1.9.9: Windows da boşaltmaya sıradan komuttan uzun süre tanır, büyük SMR disk önbelleğini düzenlerken uzun
+/// durabilir; süre dolunca <c>CancelSynchronousIo</c>, iş parçacığı tanıtıcıyı kendisi tutar ve sonradan bırakır). Commit veriyi
+/// boşaltmadan önce yazdığı için takılmış köprüyü yine 30 sn'lik yazma sınırı keser. Zaman aşımı yazıcıya sıradan
 /// aygıt arızasıdır: oturum kaydedilmeden bırakılır, diskteki önceki checkpoint sağlam (kopyala-yaz). Önceden takılan bir USB köprüsü
 /// yazmayı oturum kilidi altında süresiz tutup taramayı, çıkarmayı ve Gezgin'i kilitliyordu. Uzunluk/geometri sorguları açılışta
 /// AYRI, eşzamanlı bir tanıtıcıyla (bindirmeli tanıtıcıda OVERLAPPED'sız <c>DeviceIoControl</c> belgeye aykırı).
@@ -31,8 +33,11 @@ public sealed class RawDiskWriter : IWritableBlockDevice
     private const uint IoctlDiskGetLengthInfo = 0x0007405C;
     private const uint ThreadTerminate = 0x0001; // CancelSynchronousIo için
 
-    /// <summary>Bir okuma/yazmanın ya da diske boşaltmanın en uzun süresi (uyuyan diskin kalkması birkaç saniye sürer).</summary>
+    /// <summary>Bir okuma/yazmanın en uzun süresi (uyuyan diskin kalkması birkaç saniye sürer).</summary>
     public static readonly TimeSpan DefaultIoTimeout = TimeSpan.FromSeconds(30);
+
+    /// <summary>Diske boşaltmanın en uzun süresi (bkz. sınıf açıklaması).</summary>
+    public static readonly TimeSpan DefaultFlushTimeout = TimeSpan.FromSeconds(60);
 
     private readonly SafeFileHandle _handle;
 
@@ -69,7 +74,9 @@ public sealed class RawDiskWriter : IWritableBlockDevice
     }
 
     /// <summary>Yalnız testler: verilen bindirmeli tanıtıcıya yazan aygıt (süre sınırını hiç yanıtlamayan bir kanalla sınamak için).</summary>
-    internal RawDiskWriter(SafeFileHandle overlappedHandle, string path, long length, int sectorSize, TimeSpan ioTimeout, WriteGrant grant)
+    /// <param name="flushTimeout">Verilmezse <paramref name="ioTimeout"/>.</param>
+    internal RawDiskWriter(SafeFileHandle overlappedHandle, string path, long length, int sectorSize, TimeSpan ioTimeout, WriteGrant grant,
+        TimeSpan? flushTimeout = null)
     {
         ArgumentNullException.ThrowIfNull(grant);
         _handle = overlappedHandle;
@@ -77,6 +84,7 @@ public sealed class RawDiskWriter : IWritableBlockDevice
         Length = length;
         SectorSize = sectorSize;
         IoTimeout = ioTimeout;
+        FlushTimeout = flushTimeout ?? ioTimeout;
     }
 
     /// <summary>Uzunluk ve sektör boyu (eşzamanlı tanıtıcıda). Uzunluk alınamazsa IoError.</summary>
@@ -107,8 +115,11 @@ public sealed class RawDiskWriter : IWritableBlockDevice
     public long Length { get; }
     public int SectorSize { get; }
 
-    /// <summary>Bir okuma/yazmanın ya da diske boşaltmanın en uzun süresi (bkz. sınıf açıklaması).</summary>
+    /// <summary>Bir okuma/yazmanın en uzun süresi (bkz. sınıf açıklaması).</summary>
     public TimeSpan IoTimeout { get; } = DefaultIoTimeout;
+
+    /// <summary>Diske boşaltmanın en uzun süresi (bkz. sınıf açıklaması).</summary>
+    public TimeSpan FlushTimeout { get; } = DefaultFlushTimeout;
 
     /// <summary>Okuma: hizasız istekler (dosya verisinin ortasından) sektör hizalı ara bellekle karşılanır.</summary>
     public unsafe void Read(long offset, Span<byte> buffer)
@@ -172,9 +183,9 @@ public sealed class RawDiskWriter : IWritableBlockDevice
     }
 
     /// <summary>
-    /// FlushFileBuffers eşzamanlıdır (bindirmeli tanıtıcıda da): ayrı iş parçacığında, <see cref="IoTimeout"/> ile. Süre dolunca
-    /// <c>CancelSynchronousIo</c> denenir ve IoError döner; iş parçacığı bittiğinde tanıtıcı başvurusunu kendisi bırakır (o ana dek
-    /// tanıtıcı kapanmaz: Dispose onu sonraya bırakır).
+    /// FlushFileBuffers eşzamanlıdır (bindirmeli tanıtıcıda da): ayrı iş parçacığında, <see cref="FlushTimeout"/> ile. Süre dolunca
+    /// <c>CancelSynchronousIo</c> denenir ve IoError döner — boşaltma iptal payında yine de başarıyla bittiyse başarıdır (veri diskte;
+    /// 1.9.9). İş parçacığı bittiğinde tanıtıcı başvurusunu kendisi bırakır (o ana dek tanıtıcı kapanmaz: Dispose onu sonraya bırakır).
     /// </summary>
     public void Flush()
     {
@@ -210,20 +221,29 @@ public sealed class RawDiskWriter : IWritableBlockDevice
             if (added) _handle.DangerousRelease();
             throw;
         }
-        if (!state.Done.Wait(IoTimeout))
+        if (!state.Done.Wait(FlushTimeout))
         {
             lock (state)
                 if (!state.Finished && state.Thread != IntPtr.Zero) CancelSynchronousIo(state.Thread);
             // İptal de tutmazsa (iş parçacığı tanıtıcıyı tutmaya devam eder) aygıt "yanıtsız" listesine (inceleme)
-            if (!state.Done.Wait(TimeSpan.FromMilliseconds(OverlappedIo.CancelGraceMs))) RawDiskDevice.MarkStalled(Path, write: true);
-            throw WriteTimedOut();
+            bool finished = state.Done.Wait(TimeSpan.FromMilliseconds(OverlappedIo.CancelGraceMs));
+            if (!finished) RawDiskDevice.MarkStalled(Path, write: true);
+            int error;
+            lock (state) error = state.Error;
+            if (FlushedInGrace(finished, error)) return;
+            throw WriteTimedOut(FlushTimeout);
         }
         if (state.Error != 0)
             throw new ApfsException(ApfsErrorCode.IoError, $"{Path}: {new Win32Exception(state.Error).Message}") { NativeError = state.Error };
     }
 
-    private ApfsException WriteTimedOut() =>
-        new(ApfsErrorCode.IoError, WinText.T("Raw.WriteTimedOut", Path, (int)Math.Round(IoTimeout.TotalSeconds)));
+    /// <summary>Süresi dolan boşaltma iptal payında başarıyla bitti mi (bitmediyse ya da hatayla/iptalle bittiyse zaman aşımıdır).</summary>
+    internal static bool FlushedInGrace(bool finished, int error) => finished && error == 0;
+
+    private ApfsException WriteTimedOut() => WriteTimedOut(IoTimeout);
+
+    private ApfsException WriteTimedOut(TimeSpan limit) =>
+        new(ApfsErrorCode.IoError, WinText.T("Raw.WriteTimedOut", Path, (int)Math.Round(limit.TotalSeconds)));
 
     private ApfsException ReadTimedOut() =>
         new(ApfsErrorCode.IoError, WinText.T("Raw.ReadTimedOut", Path, (int)Math.Round(IoTimeout.TotalSeconds)));

@@ -138,6 +138,8 @@ public sealed record TrayServices(
 /// <param name="ServiceRequest">1.9.5: hizmete güncelleme isteği (<c>update-nudge</c>, <c>update-install</c>, <c>update-config</c> + Enable);
 /// null = yok (testler; eski davranış).</param>
 /// <param name="ReleaseKeys">1.9.5: yayın imzasının açık anahtarları (null = gömülü, <see cref="ReleaseSignature.EmbeddedKeys"/>).</param>
+/// <param name="WorkInProgress">1.9.9: bu bilgisayarda birinin süren işi var (<see cref="BusyMarker.IsHeld"/>): kurulum onu öldürürdü. Tepsinin
+/// kendi açık görüntüleri de sayılır → onlar kapandıktan SONRA sorulur. null = yok (testler).</param>
 public sealed record UpdateServices(
     Func<ReportRecorder, SentLog, ReportClient?> NewReportClient,
     Func<Version> CurrentVersion,
@@ -150,7 +152,8 @@ public sealed record UpdateServices(
     Action<string> Log,
     Action<Uri> OpenPage,
     Func<string, bool, Task<UnlockResponse?>>? ServiceRequest = null,
-    IReadOnlyList<string>? ReleaseKeys = null)
+    IReadOnlyList<string>? ReleaseKeys = null,
+    Func<bool>? WorkInProgress = null)
 {
     public static UpdateServices Default { get; } = new(
         (local, sent) => new ReportClient(() => UserSettings.ReportsConsent, local, new ServiceReportSource(),
@@ -169,5 +172,6 @@ public sealed record UpdateServices(
         ServiceLog.Write,
         page => AppController.TryStart(new ProcessStartInfo(page.ToString()) { UseShellExecute = true }, Process.Start, ServiceLog.Write),
         // update-install hizmette 30 sn'ye dek karar bekler
-        (op, enable) => PipeProtocol.SendAsync<UnlockResponse>(new Request(op, Enable: enable), TimeSpan.FromSeconds(op == "update-install" ? 45 : 5)));
+        (op, enable) => PipeProtocol.SendAsync<UnlockResponse>(new Request(op, Enable: enable), TimeSpan.FromSeconds(op == "update-install" ? 45 : 5)),
+        WorkInProgress: BusyMarker.IsHeld);
 }

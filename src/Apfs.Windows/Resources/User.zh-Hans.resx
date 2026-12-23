@@ -269,11 +269,17 @@
   <data name="Image.Busy" xml:space="preserve">
     <value>"{0}" 中有文件正在打开或复制 ({1})。现在弹出会中断复制；映像文件本身不会改变。</value>
   </data>
+  <data name="Image.Damaged" xml:space="preserve">
+    <value>此映像已损坏或不完整。如果它是下载或复制来的，请重新获取该文件。</value>
+  </data>
   <data name="Image.FileType" xml:space="preserve">
     <value>Mac 磁盘映像</value>
   </data>
   <data name="Image.HostGone" xml:space="preserve">
-    <value>"{0}" 意外关闭，其驱动器已移除。您可以重新打开它。</value>
+    <value>"{0}" 意外关闭，其驱动器已移除。你可以重新打开它。</value>
+  </data>
+  <data name="Image.KeepsChanging" xml:space="preserve">
+    <value>打开映像时，它一直在变化。请等 Mac 写入完成后再打开。</value>
   </data>
   <data name="Image.MenuFile" xml:space="preserve">
     <value>映像文件 (.dmg、.sparseimage)…</value>
@@ -282,7 +288,7 @@
     <value>映像包文件夹 (.sparsebundle)…</value>
   </data>
   <data name="Image.NoVolume" xml:space="preserve">
-    <value>此文件中没有 Mac 宗卷 (APFS 或 HFS+)。</value>
+    <value>此文件中没有 Mac 卷 (APFS 或 HFS+)。如果它是下载或复制来的，可能不完整；请重新获取该文件。</value>
   </data>
   <data name="Image.OpenFailed" xml:space="preserve">
     <value>无法打开 "{0}"</value>
@@ -441,7 +447,7 @@
     <value>磁盘已被移除或连接已断开。</value>
   </data>
   <data name="Recovery.EndedService" xml:space="preserve">
-    <value>Hashido 服务结束了恢复。您可以重新开始。</value>
+    <value>Hashido 服务结束了恢复。你可以重新开始。</value>
   </data>
   <data name="Recovery.EndedSleep" xml:space="preserve">
     <value>计算机进入了睡眠状态。</value>
@@ -523,6 +529,9 @@
   </data>
   <data name="Release.SafeToRemove" xml:space="preserve">
     <value>已卸载以便安全移除；现在可以拔下线缆了</value>
+  </data>
+  <data name="Release.Sentence" xml:space="preserve">
+    <value>{0} {1}。</value>
   </data>
   <data name="Release.ServiceStopped" xml:space="preserve">
     <value>因服务已停止而被卸载</value>
@@ -737,6 +746,9 @@
   <data name="Update.Updated" xml:space="preserve">
     <value>{0} 已更新到版本 {1}。</value>
   </data>
+  <data name="Update.WorkInProgress" xml:space="preserve">
+    <value>目前无法安装更新。另一个窗口或其他用户的会话中正在复制或恢复文件，或者打开了磁盘映像。请等它结束后再试。</value>
+  </data>
   <data name="Volume.DefaultName" xml:space="preserve">
     <value>卷 {0}</value>
   </data>
@@ -846,6 +858,9 @@
   <data name="Recovery.ReportUnread" xml:space="preserve">
     <value>完全无法读取，未复制：{0:N0}</value>
   </data>
+  <data name="Recovery.ReportMacOnly" xml:space="preserve">
+    <value>内容只在 Mac 专用部分，未复制：{0:N0}</value>
+  </data>
   <data name="Recovery.ReportNotWritten" xml:space="preserve">
     <value>无法写入目标位置：{0:N0}</value>
   </data>
@@ -857,6 +872,15 @@
   </data>
   <data name="Recovery.ListUnread" xml:space="preserve">
     <value>无法读取的文件：</value>
+  </data>
+  <data name="Recovery.ListMacOnly" xml:space="preserve">
+    <value>内容只在 Mac 专用部分（resource fork）的文件，未复制：</value>
+  </data>
+  <data name="Recovery.ListMacPart" xml:space="preserve">
+    <value>内容在 Mac 专用部分（resource fork）的文件；该部分已另存为旁边以“._”开头的文件。要在 Mac 上使用，请将这两个文件一起复制到 exFAT 或 FAT32 格式的驱动器，再在 Mac 上打开该驱动器；在 NTFS 磁盘上，Mac 不会将两者合并：</value>
+  </data>
+  <data name="Recovery.ListExtraMac" xml:space="preserve">
+    <value>已复制，但未复制其 Mac 附加数据（resource fork）的文件：</value>
   </data>
   <data name="Recovery.ListNotWritten" xml:space="preserve">
     <value>无法写入目标位置的文件：</value>
@@ -871,7 +895,7 @@
     <value>完整读取的文件：</value>
   </data>
   <data name="Recovery.TargetOnSource" xml:space="preserve">
-    <value>目标位置就在要恢复的磁盘上。请选择其他磁盘上的文件夹：写入那里会覆盖您想找回的文件。</value>
+    <value>目标位置就在要恢复的磁盘上。请选择其他磁盘上的文件夹：写入那里会覆盖你想找回的文件。</value>
   </data>
   <data name="Recovery.TargetUnknown" xml:space="preserve">
     <value>Windows 无法判断此文件夹在哪个磁盘上，它可能就是要恢复的磁盘。请选择其他磁盘上的文件夹。</value>

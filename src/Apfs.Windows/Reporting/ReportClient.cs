@@ -70,14 +70,18 @@ public sealed class ReportClient : IDisposable
     private async Task LoopAsync(TimeSpan delay, CancellationToken ct)
     {
         int failures = 0;
+        var wake = Volatile.Read(ref _wake);
         while (!ct.IsCancellationRequested)
         {
-            using (var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, Volatile.Read(ref _wake).Token))
+            using (var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, wake.Token))
             {
                 try { await Task.Delay(delay, linked.Token); }
                 catch (OperationCanceledException) when (!ct.IsCancellationRequested) { } // Nudge
                 catch (OperationCanceledException) { return; }
             }
+            // Turdan ÖNCE alınır (1.9.9): tur sürerken gelen dürtme bunu iptal eder, sonraki bekleme hemen biter; yoksa "Hayır" hizmete
+            // 15 dk, art arda hatalarda 6 saate dek geç gidiyordu
+            wake = Volatile.Read(ref _wake);
             UploadOutcome outcome;
             try { outcome = await RunOnceAsync(ct); }
             catch (OperationCanceledException) { return; }

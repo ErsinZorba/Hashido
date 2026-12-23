@@ -74,6 +74,10 @@ public sealed class ServiceUpdater : IDisposable
     private DateTime _nextCheck;
     private DateTime _lastCheckAttempt = DateTime.MinValue;
     private int _checkFailures;
+    // Düşen indirmeler ayrı sayılır (1.9.9): API her seferinde yanıt verdiği için ortak sayaç hep 1'de kalıyor, setup 2 dakikada bir baştan
+    // iniyordu. Yalnız yeni sürümde ya da doğrulanmış setup'ta sıfırlanır.
+    private int _downloadFailures;
+    private Version? _downloadVersion;
     private string? _lastLogged;
 
     // İsteklerin işaretleri (_sync altında)
@@ -124,18 +128,36 @@ public sealed class ServiceUpdater : IDisposable
     /// </summary>
     private void AfterError(Exception e)
     {
-        if (_phase == ServiceUpdateStatus.Downloading)
-        {
-            _checkFailures++;
-            _nextCheck = _host.UtcNow() + UpdatePolicy.RetryDelay(_checkFailures);
-            Set(ServiceUpdateStatus.Waiting, _version, reason: "Error");
-        }
+        if (_phase == ServiceUpdateStatus.Downloading) DownloadFailed(_version, "Error");
         string line = WinText.T("Update.ServiceError", e.GetType().Name, e.Message);
         var now = _host.UtcNow();
         if (line == _lastError && now - _lastErrorLog < TimeSpan.FromMinutes(10)) return;
         _lastError = line;
         _lastErrorLog = now;
         _host.Log(line);
+    }
+
+    /// <summary>
+    /// İndirme düştü (1.9.9): 2 dk, sonra 10 dk beklenir; üçüncüden sonra iş tepsiye bırakılır (<c>unavailable</c>) ve 6 saatte bir denenir
+    /// (saatte bir, tarifeli hatta günde 1 GB'ı aşardı). Bekleme denemenin bittiği andan sayılır.
+    /// </summary>
+    private void DownloadFailed(Version? v, string reason)
+    {
+        _downloadFailures++;
+        bool giveUp = _downloadFailures >= ServiceUpdatePolicy.MaxFailures;
+        _nextCheck = _host.UtcNow() + (giveUp ? ServiceUpdatePolicy.CheckInterval : UpdatePolicy.RetryDelay(_downloadFailures));
+        Set(giveUp ? ServiceUpdateStatus.Unavailable : ServiceUpdateStatus.Waiting, v, reason: reason);
+    }
+
+    /// <summary>Yanıt ya da setup bilgisi alınamadı: kademeli yeniden deneme; üçüncüden sonra (ya da indirme zaten bırakıldıysa) iş tepside.</summary>
+    private void CheckUnanswered(Version? v, DateTime now, string reason)
+    {
+        _checkFailures++;
+        _nextCheck = now + UpdatePolicy.RetryDelay(_checkFailures);
+        // Elde doğrulanmış setup varsa o kalır (bu çalışmada API yanıtıyla doğrulandı)
+        if (_ready is not null) return;
+        bool giveUp = Math.Max(_checkFailures, _downloadFailures) >= ServiceUpdatePolicy.MaxFailures;
+        Set(giveUp ? ServiceUpdateStatus.Unavailable : ServiceUpdateStatus.Waiting, v, reason: reason);
     }
 
     /// <summary>Döngüyü uyandırır (bekleyen işaret varsa yenisi eklenmez).</summary>
@@ -252,8 +274,13 @@ public sealed class ServiceUpdater : IDisposable
             return;
         }
         // Dürtme yanıtsız denetimden sonraki yeniden deneme kademesini de bekler (düşen indirme her dürtmede baştan inmesin)
-        bool nudgeDue = nudged && now - _lastCheckAttempt >= ServiceUpdatePolicy.NudgeInterval && (_checkFailures == 0 || now >= _nextCheck);
-        if (now >= _nextCheck || nudgeDue || now < _lastCheckAttempt) await CheckAsync(now, ct).ConfigureAwait(false);
+        bool nudgeDue = nudged && now - _lastCheckAttempt >= ServiceUpdatePolicy.NudgeInterval
+            && ((_checkFailures == 0 && _downloadFailures == 0) || now >= _nextCheck);
+        // Yeniden açıldı (1.9.9): sıradaki denetim 6 saat sonra olabilir, o zamana dek "kapalı" kalmasın. Evre denetimden ÖNCE değişir:
+        // denetim hata verirse her adımda yeniden sorulmasın
+        bool reenabled = _phase == ServiceUpdateStatus.Off;
+        if (reenabled) Set(ServiceUpdateStatus.Idle, null);
+        if (now >= _nextCheck || nudgeDue || reenabled || now < _lastCheckAttempt) await CheckAsync(now, ct).ConfigureAwait(false);
         TryInstall(_host.UtcNow());
     }
 
@@ -266,15 +293,11 @@ public sealed class ServiceUpdater : IDisposable
             result = await checker.QueryAsync(current, ct).ConfigureAwait(false);
         if (!result.Answered)
         {
-            _checkFailures++;
-            _nextCheck = now + UpdatePolicy.RetryDelay(_checkFailures);
-            string reason = "Check" + (result.Failure ?? "Unknown");
             LogOnce(WinText.T("Update.CheckFailed", result.Failure ?? "Unknown"));
-            // Elde doğrulanmış setup varsa o kalır (bu çalışmada API yanıtıyla doğrulandı); yoksa bekleniyor, 3. kez sonra tepsiye bırakılır
-            if (_ready is null)
-                Set(_checkFailures >= ServiceUpdatePolicy.MaxFailures ? ServiceUpdateStatus.Unavailable : ServiceUpdateStatus.Waiting, _version, reason: reason);
+            CheckUnanswered(_version, now, "Check" + (result.Failure ?? "Unknown"));
             return;
         }
+        int unanswered = _checkFailures;
         _checkFailures = 0;
         _lastLogged = null;
         _nextCheck = now + ServiceUpdatePolicy.CheckInterval;
@@ -291,6 +314,7 @@ public sealed class ServiceUpdater : IDisposable
             return;
         }
         DropReady();
+        if (_downloadVersion != v) (_downloadVersion, _downloadFailures) = (v, 0);
         var state = LoadState();
         if (state.IsFor(v) && state.Failures >= ServiceUpdatePolicy.MaxFailures)
         {
@@ -304,6 +328,12 @@ public sealed class ServiceUpdater : IDisposable
         }
         if (info.Setup is not { } setup)
         {
+            if (result.RateLimited) // GitHub'ın saatlik sınırı (1.9.9): setup bilgisi birazdan gelir, 6 saat beklenmez
+            {
+                _checkFailures = unanswered;
+                CheckUnanswered(v, now, "RateLimited");
+                return;
+            }
             Set(ServiceUpdateStatus.Unavailable, v, reason: "NoSetup");
             return;
         }
@@ -330,12 +360,7 @@ public sealed class ServiceUpdater : IDisposable
                 Report(v, "fail", "Unverifiable");
                 Set(ServiceUpdateStatus.Unavailable, v, reason: "Held");
             }
-            else
-            {
-                _checkFailures++;
-                _nextCheck = now + UpdatePolicy.RetryDelay(_checkFailures);
-                Set(ServiceUpdateStatus.Waiting, v, reason: "Download");
-            }
+            else DownloadFailed(v, "Download");
             return;
         }
         // İmza AYNI yazmaya kapalı tutamak üstünde: doğrulanan baytlar kurulacak baytlardır
@@ -351,6 +376,7 @@ public sealed class ServiceUpdater : IDisposable
             return;
         }
         _ready = got;
+        _downloadFailures = 0;
         _host.Log(WinText.T("Update.ServiceReady", v.ToString(3)));
         Set(ServiceUpdateStatus.Ready, v);
     }

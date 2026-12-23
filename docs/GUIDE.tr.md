@@ -33,7 +33,7 @@ Diski takarsınız, birkaç saniye içinde Dosya Gezgini'nde sürücü harfi ola
 | 10 arayüz dili | Türkçe, English, Deutsch, Français, Español, Português (Brasil), Italiano, 日本語, 简体中文, 한국어 |
 
 ## Kurulum
-`Hashido-Setup-1.9.8.exe` dosyasını çalıştırın ve sihirbazı izleyin (İleri › Kur › Son). Windows 10/11 (64 bit) yeter;
+`Hashido-Setup-1.9.9.exe` dosyasını çalıştırın ve sihirbazı izleyin (İleri › Kur › Son). Windows 10/11 (64 bit) yeter;
 başka bir şey kurmanız gerekmez: .NET programla birlikte gelir, [WinFsp](https://winfsp.dev) sürücüsü yoksa sihirbaz onu da kurar.
 Kurulumdan sonra Başlat menüsünde **Hashido** bulunur ve tepsi simgesi her oturumda kendiliğinden açılır.
 Kurulum, `.dmg` ve `.sparseimage` dosyalarının "Birlikte aç" listesine de Hashido'yu ekler; bu dosyaları bugün açan program değişmez.
@@ -79,9 +79,11 @@ kaldıran hesap için silinir; indirilmiş güncellemeler (`C:\ProgramData\Hashi
 - **Güncellemeler:** program açılınca, penceresi açılınca ve birkaç saatte bir yeni sürüm olup olmadığına bakar. Yeni sürüm
   varsa ana pencerenin üstünde **Güncellemeyi yükle** düğmesi belirir; yoksa dil düğmesinin yanında "Hashido güncel" yazar
   (1.9.5). Güncellemeler arka planda, izin penceresi olmadan kendiliğinden kurulur: Hashido hizmeti yeni kurulum dosyasını
-  indirir, yalnız geliştiricinin imzasını taşıyorsa kurar ve işinizi asla kesmez (yazmaya açık disk, Mac diskinde açık dosya ya
-  da kullanılan bir Hashido penceresi varken kurmaz). **Güncellemeyi yükle** hemen kurar: önce güncelleme indirilir, sonra
-  diskler güvenle çıkarılır; kurulmazsa diskler yeniden bağlanır. Kurulum bitince harici diski yeniden takın (Windows çıkarılan
+  indirir, yalnız geliştiricinin imzasını taşıyorsa kurar ve işinizi asla kesmez (yazmaya açık disk, Mac diskinde açık dosya,
+  açık disk görüntüsü, süren kurtarma, çalışan `apfs extract` ya da `apfs mount` veya kullanılan bir Hashido penceresi varken
+  kurmaz). **Güncellemeyi yükle** hemen kurar: önce güncelleme indirilir, sonra diskler güvenle çıkarılır; kurulmazsa diskler
+  yeniden bağlanır. Dosya kurtarılırken, `apfs extract` ya da `apfs mount` çalışırken veya başka bir kullanıcının açtığı disk
+  görüntüsü varken düğme de kurmaz, nedenini söyler (1.9.9). Kurulum bitince harici diski yeniden takın (Windows çıkarılan
   diski kendiliğinden geri getirmez). Hizmet kuramazsa (ör. GitHub'a ulaşamıyorsa) güncellemeyi
   program kendisi indirir ve eski sürümlerdeki gibi Windows bir kez izninizi ister. Ayarlar › Güncellemeler'den kendiliğinden
   kurulum kapatılır (o zaman yalnız haber verilir; bütün bilgisayarı ilgilendirdiği için bunu yalnız yönetici değiştirebilir).
@@ -144,6 +146,9 @@ Rapor dosyaları ayrı ayrı sayar:
 - **Eski kayıtlardan:** dosyanın en yeni kaydı kaybolmuş, daha eski bir kaydı kullanıldı. Bu dosyalar "Eski kayıtlar" klasöründedir; güncel olmayabilir
   ya da başka dosyaların parçalarını içerebilir.
 - Hiç okunamayan dosyalar kopyalanmaz; raporda yazar.
+- Mac'te bir dosyanın yalnız Mac'e özgü ikinci bir parçası (resource fork) da olabilir. İçeriği yalnız bu parçada olan dosyalarda (eski yazı tipleri gibi)
+  parça, dosyanın yanına adı "._" ile başlayan ayrı bir dosya olarak kaydedilir. Mac'te kullanmak için iki dosyayı birlikte exFAT ya da FAT32 biçimli bir
+  diske (ör. USB belleğe) kopyalayıp Mac'e oradan alın; NTFS diskte Mac ikisini birleştirmez. Öbür dosyaların bu ek verisi kopyalanmaz; rapor adlarını yazar.
 
 "Tamamı okunan" içeriğin doğru olduğu anlamına gelmez: Mac diskleri dosya içeriğini doğrulayan bir işaret tutmaz. Önemli dosyalarınızı açıp bakın.
 
@@ -203,7 +208,8 @@ diski yeniden salt okunur bağlar.
 - Windows'tan oluşturulan dosyalar Mac'te "bilinmeyen" sahipli (her kullanıcı açabilir), dosyalar 0644, klasörler 0755 izinlidir.
   Küçük ek veri akışları (3 804 bayta kadar; ör. "internetten indirildi" işareti `Zone.Identifier`) ile salt okunur ve sistem
   nitelikleri genişletilmiş öznitelik olarak saklanır (1.9.4); Mac'te sıradan genişletilmiş özniteliktirler. Windows erişim
-  listeleri (ACL), arşiv niteliği ve daha büyük akışlar saklanmaz: daha büyük akışı olan dosya yine kopyalanır, o akış olmadan.
+  listeleri (ACL), arşiv niteliği ve daha büyük akışlar saklanmaz. Adı macOS'a ayrılmış olan (`com.apple.…`; Mac'in ağ üzerinden
+  PC'ye kopyaladığı dosyalarda bulunur) ya da Mac diskinde akış adı olamayan akışlar da saklanmaz. Dosya yine kopyalanır, o akış olmadan.
   Salt okunur sürücüde Mac uygulamalarının genişletilmiş öznitelikleri (`com.dropbox.attrs` gibi) akış olarak gösterilmez.
 
 ## Diski çıkarma

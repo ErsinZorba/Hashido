@@ -44,6 +44,7 @@ internal sealed class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        if (_options.Shot is not null) Dev.ShotRig.FakeContrast();
         Look.Install(this); // hiçbir pencereden önce: Fluent teması, palet, rol fırçaları
         // Korece arayüzde satır sözcük arasından kırılsın (1.9.0; temadan SONRA, hiçbir pencereden önce)
         if (System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ko")

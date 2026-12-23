@@ -32,7 +32,19 @@ internal sealed class SparseBundleDevice : IBlockDevice
         _cipher = cipher;
     }
 
-    public static bool IsBundle(string directory) => File.Exists(Path.Combine(directory, "Info.plist")) || File.Exists(Path.Combine(directory, "Info.bckup"));
+    /// <exception cref="ApfsException">Klasöre bakmaya izin yok (<see cref="ApfsErrorCode.AccessDenied"/>): "paket değil" sanılmasın.</exception>
+    public static bool IsBundle(string directory)
+    {
+        return Has("Info.plist") || Has("Info.bckup");
+
+        bool Has(string name)
+        {
+            string file = Path.Combine(directory, name);
+            try { return (File.GetAttributes(file) & FileAttributes.Directory) == 0; }
+            catch (UnauthorizedAccessException e) { throw new ApfsException(ApfsErrorCode.AccessDenied, file, e); }
+            catch (IOException) { return false; }
+        }
+    }
 
     public static SparseBundleDevice Open(string directory, Func<string?>? password)
     {

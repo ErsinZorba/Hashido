@@ -80,19 +80,33 @@ public static class RecoveryTarget
         return n > 0 && n < name.Capacity ? name.ToString().TrimEnd('\\') : null;
     }
 
+    /// <summary>Hedefin biçimine göre gereken yer.</summary>
+    /// <param name="sparse">Hedef delikli dosya tutabiliyor.</param>
+    /// <param name="all">Dosyaların boyu; <paramref name="withoutHoles"/>: delikler çıkınca.</param>
+    /// <param name="everyName">Sert bağın her adı ayrı kopya olursa.</param>
+    internal static long BytesNeeded(string format, bool sparse, long all, long withoutHoles, long everyName) =>
+        KeepsNoHardLinks(format) ? Math.Max(everyName, all) : sparse ? withoutHoles : all;
+
+    /// <summary>Biçim adından: ağ sunucusu sert bağ tutsa da Windows'a bildirmeyebilir, bayrağa bakılsa boşuna reddedilirdi.</summary>
+    private static bool KeepsNoHardLinks(string format) => format.StartsWith("FAT", StringComparison.OrdinalIgnoreCase) || format.Equals("exFAT", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Hedefte yer var mı ve biçimi 4 GB'tan büyük dosyayı alıyor mu.</summary>
     /// <param name="sparseBytes">Hedef delikli dosya tutabiliyorsa gereken yer.</param>
-    public static void RequireSpace(string target, long bytes, long sparseBytes, bool hasLargeFile)
+    /// <param name="everyName">Sert bağın her adı ayrı kopya olursa gereken yer (exFAT, FAT).</param>
+    /// <returns>Her ad ayrı kopyalanacak.</returns>
+    public static bool RequireSpace(string target, long bytes, long sparseBytes, bool hasLargeFile, long everyName = 0)
     {
         string existing = ExistingFolder(target);
         using var h = CreateFileW(RecoveryPath.Long(existing), 0, 7, IntPtr.Zero, 3, 0x02000000, IntPtr.Zero);
         var format = new StringBuilder(64);
         bool known = !h.IsInvalid && GetVolumeInformationByHandleW(h, null, 0, IntPtr.Zero, IntPtr.Zero, out uint features, format, format.Capacity) && (features & 0x40) != 0; // FILE_SUPPORTS_SPARSE_FILES
-        if (known) bytes = sparseBytes;
-        if (GetDiskFreeSpaceExW(RecoveryPath.Long(existing) + "\\", out ulong free, out _, out _) && (ulong)bytes > free)
+        bytes = BytesNeeded(format.ToString(), known, bytes, sparseBytes, everyName);
+        string folder = RecoveryPath.Long(existing);
+        if (GetDiskFreeSpaceExW(Path.EndsInDirectorySeparator(folder) ? folder : folder + "\\", out ulong free, out _, out _) && (ulong)bytes > free)
             throw new ApfsException(ApfsErrorCode.InvalidArgument, WinText.U("Recovery.TargetFull", SizeText.Format(bytes), SizeText.Format((long)Math.Min(free, long.MaxValue))));
         if (hasLargeFile && format.ToString().StartsWith("FAT", StringComparison.OrdinalIgnoreCase))
             throw new ApfsException(ApfsErrorCode.InvalidArgument, WinText.U("Recovery.TargetFat32"));
+        return KeepsNoHardLinks(format.ToString());
     }
 
     [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]

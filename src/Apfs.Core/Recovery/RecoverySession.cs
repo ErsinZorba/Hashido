@@ -23,6 +23,7 @@ public sealed class RecoverySession : IDisposable
     private readonly ApfsSalvage? _apfs;
     private readonly HfsSalvage? _hfs;
     private readonly IProgress<RecoveryProgress>? _progress;
+    private readonly Func<bool>? _retrySkipped;
 
     /// <param name="disk">Diskin tamamı (<see cref="TolerantDevice"/>); oturum kapatmaz.</param>
     public RecoverySession(IBlockDevice disk, RecoverySource source, IProgress<RecoveryProgress>? progress = null) : this(disk, source, progress, null) { }
@@ -31,6 +32,7 @@ public sealed class RecoverySession : IDisposable
     internal RecoverySession(IBlockDevice disk, RecoverySource source, IProgress<RecoveryProgress>? progress, int? cacheBytes)
     {
         _progress = progress;
+        _retrySkipped = disk is TolerantDevice tolerant ? tolerant.RetrySkipped : null;
         var partition = source.Offset == 0 && source.Length == disk.Length ? disk : new OffsetDevice(disk, source.Offset, Math.Min(source.Length, disk.Length - source.Offset));
         if (source.Format == RecoveryFormat.Apfs) _apfs = cacheBytes is { } bytes ? ApfsSalvage.Open(partition, bytes) : ApfsSalvage.Open(partition);
         else _hfs = new HfsSalvage(partition);
@@ -68,7 +70,7 @@ public sealed class RecoverySession : IDisposable
     public Guid ContainerId => _apfs?.ContainerId ?? _hfs!.Volume.Uuid;
 
     /// <summary>Bölümün tamamını okur (büyük diskte saatler sürebilir).</summary>
-    public void DeepScan() => _apfs?.Scan((done, total) => _progress?.Report(new(RecoveryPhase.Scanning, done, total)));
+    public void DeepScan() => _apfs?.Scan((done, total) => _progress?.Report(new(RecoveryPhase.Scanning, done, total)), _retrySkipped);
 
     /// <summary>Hangi birimin olduğu anlaşılamadığı için kullanılmayan eski kayıt bloğu sayısı.</summary>
     public int UnassignedBlocks => _apfs?.UnassignedLeaves ?? 0;

@@ -94,6 +94,13 @@ public static class TrayModel
         return items;
     }
 
+    /// <summary>Win32 menüsüne giden metin (1.9.9): tek <c>&amp;</c> orada kısayol işaretidir ve yazılmaz ("R&amp;D.dmg"), ikilenir.</summary>
+    public static string MenuText(string text) => text.Replace("&", "&&", StringComparison.Ordinal);
+
+    /// <summary>Pencerenin ilk boyu (DIP): istenen, ama ekranın çalışma alanından uzun değil (1.9.9; ölçekli dizüstünde alt düğmeler görev çubuğunun altında kalıyordu).</summary>
+    public static double WindowHeight(double wanted, int workPixels, double scale) =>
+        workPixels > 0 && scale > 0 ? Math.Min(wanted, Math.Floor(workPixels / scale)) : wanted;
+
     /// <summary>
     /// Bu balon gösterilsin mi (Ayarlar › Bildirimler, 1.8.0; kullanıcı kararı 2026-11-22): hepsi; yalnız önemliler = uyarı/hata ya da
     /// kullanıcının başlattığı işin sonucu (<paramref name="requested"/>: Güvenle çıkar, yazmaya aç/kapat, parola penceresi/Hello

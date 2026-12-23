@@ -9,6 +9,7 @@ namespace Apfs.IO;
 public sealed class FileImageDevice : IBlockDevice
 {
     private readonly SafeFileHandle _handle;
+    private readonly string _path;
 
     public FileImageDevice(string path)
     {
@@ -22,6 +23,7 @@ public sealed class FileImageDevice : IBlockDevice
         catch (DirectoryNotFoundException e) { throw new ApfsException(ApfsErrorCode.NotFound, path, e); }
         catch (UnauthorizedAccessException e) { throw new ApfsException(ApfsErrorCode.AccessDenied, path, e); }
         catch (IOException e) { throw new ApfsException(ApfsErrorCode.IoError, e.Message, e); }
+        _path = Path.GetFullPath(path);
         Length = RandomAccess.GetLength(_handle);
     }
 
@@ -56,6 +58,18 @@ public sealed class FileImageDevice : IBlockDevice
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new ApfsException(ApfsErrorCode.IoError, e.Message, e); }
         catch (ObjectDisposedException e) { throw new ApfsException(ApfsErrorCode.IoError, CoreText.T("Io.DeviceClosed"), e); }
+    }
+
+    /// <summary>
+    /// Yolda şimdi duran dosya bu tutamağınki mi (boy ve tarih)? Silinen dosyanın adı hemen boşalır, yerine başkası konabilir; tutamak eskisini okumayı sürdürür.
+    /// </summary>
+    /// <returns>Yoldaki dosya başka ya da bu tutamak artık yanıt vermiyor (diski çekildi): false.</returns>
+    /// <exception cref="ApfsException">Yoldaki dosya açılamadı (yok, izin yok, başka program yazıyor).</exception>
+    internal bool IsFileAtPath()
+    {
+        using var now = new FileImageDevice(_path);
+        try { return RandomAccess.GetLength(_handle) == now.Length && File.GetLastWriteTimeUtc(_handle) == File.GetLastWriteTimeUtc(now._handle); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ObjectDisposedException) { return false; }
     }
 
     public void Dispose() => _handle.Dispose();

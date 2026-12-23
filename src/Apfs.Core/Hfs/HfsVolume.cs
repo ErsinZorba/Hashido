@@ -131,6 +131,8 @@ public sealed class HfsVolume : IFileVolume
 
     /// <summary>Veri çatalının yeri bilinmeyen bölümleri (kurtarma).</summary>
     internal List<(ulong Start, ulong End)> MissingData(ulong id) => OpenFileFork(id, DataFork).Missing();
+    /// <summary>Kaynak çatalının yeri bilinmeyen bölümleri (kurtarma).</summary>
+    internal List<(ulong Start, ulong End)> MissingResource(ulong id) => OpenFileFork(id, ResourceFork).Missing();
 
     /// <summary>
     /// Bölümdeki birimi açar: HFS sarmalayıcısı varsa içindekini; günlükte uygulanmamış değişiklik varsa bellekte üstüne bindirerek (diske
@@ -234,10 +236,23 @@ public sealed class HfsVolume : IFileVolume
     private HfsRecord? FindRecord(uint id)
     {
         if (_salvage is { } salvage) return salvage.Find(id);
-        if (Thread(id) is not { } thread) return null;
+        if (Thread(id) is not { } thread) return Listed(id);
         if ((thread.ParentId == _fileLinks || thread.ParentId == _directoryLinks) && thread.ParentId != 0
             && FindLinkRecord(thread.ParentId, thread.Name) is { } link && HfsCatalog.ObjectId(HfsCatalog.Checked(link.Value.Span)) == id) return link;
-        return GetFolder(thread.ParentId).Find(id) is { } at ? _catalog.At(at) : null;
+        return GetFolder(thread.ParentId).Find(id) is { } at ? _catalog.At(at) : Listed(id);
+    }
+
+    /// <summary>"Thread" kaydı kayıp ya da yanlış girdiler: kimlik → onu listeleyen klasör. Sağlam diskte boştur.</summary>
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<uint, uint> _listedIn = new();
+    private const int MaxListedIn = 100_000;
+
+    private HfsRecord? Listed(uint id) => _listedIn.TryGetValue(id, out uint folder) && GetFolder(folder).Find(id) is { } at ? _catalog.At(at) : null;
+
+    public Inode GetInode(DirEntry entry, ulong folder)
+    {
+        if (TryGetInode(entry.FileId) is { } inode) return inode;
+        if (_salvage is null && entry.FileId <= uint.MaxValue && folder <= uint.MaxValue && _listedIn.Count < MaxListedIn) _listedIn.TryAdd((uint)entry.FileId, (uint)folder);
+        return GetInode(entry.FileId);
     }
 
     /// <summary>Sert bağ klasörlerinin kimliği. Kök klasör burada yalnız taranır, dizini kurulmaz: açılış, girdi sayısınca bellek almasın.</summary>

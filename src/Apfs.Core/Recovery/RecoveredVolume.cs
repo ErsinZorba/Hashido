@@ -1,3 +1,4 @@
+using Apfs.Compression;
 using Apfs.Util;
 using Apfs.Volume;
 
@@ -301,15 +302,86 @@ public sealed class RecoveredVolume : IFileVolume
         return missing.Count > 0 && missing[^1].End >= size ? missing[^1].Start : size;
     }
 
-    /// <summary>Kopyasının kaplayacağı yer: boydan gerçek delikler (<paramref name="holes"/> ise) ve bilinen eksikler çıkınca. Küçük dosyada boy.</summary>
+    /// <summary>
+    /// Kopyasının kaplayacağı yer: boydan gerçek delikler (<paramref name="holes"/> ise) ve bilinen eksikler çıkınca. Küçük dosyada boy. Sıkıştırılmış
+    /// dosyanın kaydında birimden büyük bir boy yazıyorsa 0: inanılmaz (HFS+ kaydında sağlama yok), dosyanın kendisi okunurken düşer.
+    /// </summary>
     public ulong GetStoredSize(Inode inode, bool holes)
     {
         ulong size = GetFileSize(inode);
+        if (inode.IsCompressed && size > (ulong)TotalBytes) return 0;
         inode = Own(inode);
         bool sparse = (inode.InternalFlags & Inode.InternalIsSparse) != 0;
         if (!sparse && size < 64UL << 20) return size; // her dosyanın parça listesini okumaya değmez
         foreach (var (start, end) in _tree.Missing(inode).Concat(holes ? _tree.Holes(inode) : [])) size -= Math.Min(size, end - start);
         return size;
+    }
+
+    // ---- Mac'e özgü ikinci parça (kaynak çatalı) ----
+
+    /// <summary>Kaynak çatalı var ama kaydı okunamıyor.</summary>
+    public const ulong UnknownFork = ulong.MaxValue;
+
+    /// <summary>
+    /// Dosyanın kaynak çatalının boyu; yoksa (sıkıştırılmış dosyadaki sıkıştırmanındır) 0, kaydı okunamıyorsa <see cref="UnknownFork"/>. 🔴 Hata
+    /// VERMEZ: çatalı bozuk dosyanın veri çatalı yine kopyalanır.
+    /// </summary>
+    public ulong GetForkSize(Inode inode)
+    {
+        if (!inode.IsRegularFile || inode.IsCompressed) return 0;
+        try { return OpenFork(Own(inode))?.Length ?? 0; }
+        catch (ApfsException) { return UnknownFork; }
+    }
+
+    private IDataReader? OpenFork(Inode own)
+    {
+        var fork = _inner.OpenXattrStream(own.Id, Decmpfs.ResourceForkName);
+        // APFS'te çatal ayrı bir kayıttır; kaybolduysa dosyanın kendi kaydındaki işaret kalır
+        if (fork is null ? (own.InternalFlags & Inode.InternalHasRsrcFork) != 0 : fork.Length > (ulong)TotalBytes) throw ApfsException.Corrupt(CoreText.T("Recovery.ForkLost"));
+        return fork is { Length: > 0 } ? fork : null;
+    }
+
+    /// <summary>AppleDouble dosyasında çataldan önceki bölüm: başlık (26), iki girdi (2 × 12), Finder bilgisi (32).</summary>
+    public const int AppleDoubleHeader = 82;
+    private const int FinderInfoAt = 50;
+
+    /// <summary>
+    /// İçeriği yalnız kaynak çatalında olan dosyanın yanına konacak "._ad" dosyası (AppleDouble, RFC 1740): Finder bilgisi (tür ve yaratıcı) ve çatal.
+    /// Mac ikisini exFAT/FAT32 bellekten alırken birleştirir. Dosyanın kendi verisi varsa, çatalı yoksa ya da biçime sığmıyorsa (4 GB) null; çatalın
+    /// kaydı okunamıyorsa hata.
+    /// </summary>
+    public IPartialReader? OpenAppleDouble(Inode inode)
+    {
+        if (!inode.IsRegularFile || inode.IsCompressed || GetFileSize(inode) != 0) return null;
+        var own = Own(inode);
+        if (OpenFork(own) is not { } fork || fork.Length > uint.MaxValue - AppleDoubleHeader) return null;
+        var header = new byte[AppleDoubleHeader];
+        void Put(int at, uint value) => System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(at), value);
+        Put(0, 0x00051607);
+        Put(4, 0x00020000);
+        header[25] = 2; // girdi sayısı
+        (uint Id, uint Offset, uint Length)[] entries = [(9, FinderInfoAt, 32), (2, AppleDoubleHeader, (uint)fork.Length)];
+        for (int i = 0; i < entries.Length; i++)
+        {
+            Put(26 + 12 * i, entries[i].Id);
+            Put(30 + 12 * i, entries[i].Offset);
+            Put(34 + 12 * i, entries[i].Length);
+        }
+        var missing = _tree.MissingFork(own).Where(m => m.Start < fork.Length).Select(m => (m.Start + AppleDoubleHeader, Math.Min(m.End, fork.Length) + AppleDoubleHeader)).ToList();
+        try { if (_inner.ReadXattr(own.Id, "com.apple.FinderInfo", 4096) is { Length: >= 32 } info) info.AsSpan(0, 32).CopyTo(header.AsSpan(FinderInfoAt)); }
+        catch (ApfsException) { missing.Insert(0, (FinderInfoAt, AppleDoubleHeader)); }
+        return new Reader(new Joined(header, fork), fork.Length + AppleDoubleHeader, [.. missing], []);
+    }
+
+    private sealed class Joined(byte[] header, IDataReader rest) : IDataReader
+    {
+        public ulong Length => (ulong)header.Length + rest.Length;
+        public int Read(ulong offset, Span<byte> buffer)
+        {
+            int first = offset < (ulong)header.Length ? Math.Min(buffer.Length, header.Length - (int)offset) : 0;
+            if (first > 0) header.AsSpan((int)offset, first).CopyTo(buffer);
+            return first == buffer.Length ? first : first + rest.Read(offset + (ulong)first - (ulong)header.Length, buffer[first..]);
+        }
     }
 
     public string? ReadSymlinkTarget(ulong id) => _inner.ReadSymlinkTarget(Real(id));
@@ -332,13 +404,28 @@ public sealed class RecoveredVolume : IFileVolume
     /// sayısını iletmez, eksik yer ile gerçek deliği ayıramaz).
     /// </summary>
     public const string NotesStream = "Hashido.Recovery";
+    /// <summary>İkinci akış: <see cref="OpenAppleDouble"/>'ın baytları (yalnız onu gerektiren dosyada).</summary>
+    public const string ForkStream = "Hashido.ResourceFork";
 
-    /// <summary>Kopyalayanın baştan bilmesi gerekenler: aynı dosyanın başka adı var mı, bilinen eksikler ve gerçek delikler.</summary>
-    public sealed record Notes(bool Shared, IReadOnlyList<(ulong Start, ulong End)> Missing, IReadOnlyList<(ulong Start, ulong End)> Holes)
+    /// <summary>
+    /// Aynı akış KÖK klasörde, dosyanın kimliğiyle: 255 karakterlik addan sonra akış adına yer kalmaz (Windows "ad geçersiz" der, 1.9.9).
+    /// </summary>
+    public static string StreamById(string stream, ulong id) => $"{stream}.{id:X}";
+
+    /// <summary>Kökte istenen akış <see cref="StreamById"/> biçimindeyse dosyanın kimliği.</summary>
+    public static ulong? IdOfStream(string requested, string stream) =>
+        requested.Length > stream.Length + 1 && requested.StartsWith(stream, StringComparison.OrdinalIgnoreCase) && requested[stream.Length] == '.'
+        && ulong.TryParse(requested.AsSpan(stream.Length + 1), System.Globalization.NumberStyles.AllowHexSpecifier, System.Globalization.CultureInfo.InvariantCulture, out ulong id) ? id : null;
+
+    /// <summary>Kopyalayanın baştan bilmesi gerekenler: aynı dosyanın başka adı var mı, bilinen eksikler, gerçek delikler, kaynak çatalı.</summary>
+    /// <param name="ForkSize"><see cref="GetForkSize"/>.</param>
+    public sealed record Notes(bool Shared, IReadOnlyList<(ulong Start, ulong End)> Missing, IReadOnlyList<(ulong Start, ulong End)> Holes, ulong ForkSize = 0)
     {
+        private const int Fixed = 4;
+
         public byte[] ToBytes()
         {
-            var numbers = new List<ulong>(3 + 2 * (Missing.Count + Holes.Count)) { Shared ? 1UL : 0, (ulong)Missing.Count, (ulong)Holes.Count };
+            var numbers = new List<ulong>(Fixed + 2 * (Missing.Count + Holes.Count)) { Shared ? 1UL : 0, (ulong)Missing.Count, (ulong)Holes.Count, ForkSize };
             foreach (var (start, end) in Missing.Concat(Holes)) numbers.AddRange([start, end]);
             return System.Runtime.InteropServices.MemoryMarshal.AsBytes(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(numbers)).ToArray();
         }
@@ -346,16 +433,16 @@ public sealed class RecoveredVolume : IFileVolume
         public static Notes Parse(ReadOnlySpan<byte> data)
         {
             var n = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, ulong>(data).ToArray();
-            if (n.Length < 3 || n[1] > int.MaxValue / 2 || n[2] > int.MaxValue / 2 || (ulong)n.Length != 3 + 2 * (n[1] + n[2])) throw ApfsException.Corrupt(NotesStream);
-            var ranges = Enumerable.Range(0, (n.Length - 3) / 2).Select(i => (n[3 + 2 * i], n[4 + 2 * i])).ToArray();
-            return new Notes(n[0] != 0, ranges[..(int)n[1]], ranges[(int)n[1]..]);
+            if (n.Length < Fixed || n[1] > int.MaxValue / 2 || n[2] > int.MaxValue / 2 || (ulong)n.Length != Fixed + 2 * (n[1] + n[2])) throw ApfsException.Corrupt(NotesStream);
+            var ranges = Enumerable.Range(0, (n.Length - Fixed) / 2).Select(i => (n[Fixed + 2 * i], n[Fixed + 1 + 2 * i])).ToArray();
+            return new Notes(n[0] != 0, ranges[..(int)n[1]], ranges[(int)n[1]..], n[3]);
         }
     }
 
     public Notes NotesOf(Inode inode)
     {
         var partial = (IPartialReader)OpenFile(inode);
-        return new Notes(inode.ChildrenOrLinks > 1, partial.Missing, partial.Holes);
+        return new Notes(inode.ChildrenOrLinks > 1, partial.Missing, partial.Holes, GetForkSize(inode));
     }
 
     private sealed class Reader(IDataReader inner, ulong length, (ulong Start, ulong End)[] missing, (ulong Start, ulong End)[] holes) : IPartialReader

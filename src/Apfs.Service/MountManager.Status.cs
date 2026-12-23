@@ -66,10 +66,53 @@ internal sealed partial class MountManager
         return UpdateDiskState();
     }
 
-    /// <summary>Yalnız geliştirme modu ("dev-identity-fail"): sıradaki <paramref name="count"/> kimlik okuması hata verir.</summary>
-    public void DevIdentityFail(int count)
+    /// <summary>
+    /// Yalnız geliştirme modu ("dev-identity-fail"): sıradaki <paramref name="count"/> kimlik okuması hata verir
+    /// (<paramref name="timedOut"/>: okuma süresi dolmuş gibi; <paramref name="comparing"/>: kimlik değil, uyanıştaki checkpoint karşılaştırması).
+    /// </summary>
+    public void DevIdentityFail(int count, bool timedOut, bool comparing)
     {
-        if (_imageSources is not null) Interlocked.Exchange(ref _devIdentityFailures, Math.Clamp(count, 0, 100));
+        if (_imageSources is null) return;
+        _devIdentityTimeouts = timedOut;
+        Interlocked.Exchange(ref (comparing ? ref _devCompareFailures : ref _devIdentityFailures), Math.Clamp(count, 0, 100));
+    }
+
+    /// <summary>
+    /// Yalnız geliştirme modu ("dev-device-event"): görüntü diskinin tanıtıcı kayıtlarına Windows'un aygıt olayı gelmiş gibi. Yalnız CANLI
+    /// kayda iletilir (gerçekte de bırakılmış kayda olay gelmez); hiçbiri canlı değilse false.
+    /// </summary>
+    public bool DevDeviceEvent(string diskKey, int action)
+    {
+        List<DeviceNotifications.Registration> watches;
+        lock (_gate) watches = [.. _devWatches.GetValueOrDefault(diskKey) ?? []];
+        bool delivered = false;
+        foreach (var w in watches) delivered |= w.Deliver((DeviceNotifications.NotifyAction)action);
+        return delivered;
+    }
+
+    /// <summary>Yalnız geliştirme modu: görüntü disk → açılmış taklit tanıtıcı kayıtları (<see cref="_gate"/> altında).</summary>
+    private readonly Dictionary<string, List<DeviceNotifications.Registration>> _devWatches = new(StringComparer.OrdinalIgnoreCase);
+
+    private DeviceNotifications.Registration DevWatch(string diskKey, Action<DeviceNotifications.NotifyAction> onEvent)
+    {
+        var watch = new DeviceNotifications.Registration(onEvent);
+        lock (_gate)
+        {
+            if (!_devWatches.TryGetValue(diskKey, out var list)) _devWatches[diskKey] = list = [];
+            list.Add(watch);
+        }
+        return watch;
+    }
+
+    /// <summary>
+    /// Yalnız geliştirme modu (testler): <c>APFS_DEV_CONTAINER_FAIL_FILE</c>'daki dosya durdukça APFS bölümü salt okunur bağlanmak için
+    /// açılamaz (okuma hatası; diskin kimliği okunur). Her deneme günlükte bir satır.
+    /// </summary>
+    private void DevContainerFail()
+    {
+        if (_imageSources is null || Environment.GetEnvironmentVariable("APFS_DEV_CONTAINER_FAIL_FILE") is not { Length: > 0 } flag || !File.Exists(flag)) return;
+        ServiceLog.Write("APFS_DEV_CONTAINER_FAIL_FILE");
+        throw new ApfsException(ApfsErrorCode.IoError, "APFS_DEV_CONTAINER_FAIL_FILE");
     }
 
     // ---------------- Raporlama ----------------

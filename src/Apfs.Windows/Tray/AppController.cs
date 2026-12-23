@@ -206,6 +206,7 @@ public sealed partial class AppController : IDisposable
             WinFspMissing = false;
             _startable = _startFailed = false;
             Status = s;
+            _failedPolls = 0;
             // Kutulu sürücü gidince Gezgin'in o birim için bıraktığı kayıtlar (1.9.4); beklenmedik hata yoklamayı (ve zamanlayıcının
             // async void'i üzerinden tepsiyi) düşürmesin
             try { _recycleKeys.Sweep(s); }
@@ -228,6 +229,9 @@ public sealed partial class AppController : IDisposable
         {
             if (!ServiceDown) WinFspMissing = !_services.IsWinFspAvailable();
             ServiceDown = true;
+            // Duran hizmetin "güncellerim" sözüne güvenilmez (1.9.9): tepsi kendi yoluna döner. Tek başarısız yoklamada değil: düğme akışı
+            // saniyede bir yoklar, bir kez geciken yanıt onu izin pencereli yola düşürürdü
+            if (++_failedPolls >= FailedPollLimit && Status is { Update: not null } old) Status = old with { Update = null };
             // Her yoklamada (2 sn): kurulum bitince ya da hizmet devre dışından çıkınca düğme gelsin
             _startable = !WinFspMissing && _services.CanStartService();
             RaiseIfChanged();
@@ -240,6 +244,9 @@ public sealed partial class AppController : IDisposable
         // pencere açılmaz (_asked, _unlocking).
         if (asked is not null) await AskPasswordsAsync(asked, switchingAtStart);
     }
+
+    private const int FailedPollLimit = 5;
+    private int _failedPolls;
 
     private readonly RecycleVolumeKeys _recycleKeys = new();
 
@@ -706,11 +713,11 @@ public sealed partial class AppController : IDisposable
         {
             int images = _images.Count;
             if (!await CloseImagesOnAsync(d.Volumes, owner)) return false;
-            var r = await AfterImagesAsync(images, () => SendEjectAsync(d.Id, force: false));
+            var r = await AfterImagesAsync(images, () => SendEjectAsync(d.Id, force: false, EjectTimeout));
             if (r is { Busy: true })
             {
                 if (!await ConfirmAsync(owner, WinText.U("Eject.BusyHeading"), r.Message, WinText.U("Action.EjectAnyway"), ConfirmTone.Alert)) return false;
-                r = await SendEjectAsync(d.Id, force: true);
+                r = await SendEjectAsync(d.Id, force: true, EjectTimeout);
             }
             if (r is { Ok: true }) return true;
             await InformAsync(owner, null, r?.Message ?? WinText.U("Eject.Failed"), InformIcon.Warning);
@@ -759,7 +766,7 @@ public sealed partial class AppController : IDisposable
                 if (d.Volumes.Any(v => v.Writable) || !_ejecting.Add(d.Id)) return false;
                 RaiseIfChanged();
                 UnlockResponse? r;
-                try { r = await SendEjectAsync(d.Id, force: false); }
+                try { r = await SendEjectAsync(d.Id, force: false, TimeSpan.FromSeconds(60)); } // yalnız salt okunur diskler: boşaltma yok
                 finally
                 {
                     _ejecting.Remove(d.Id);
@@ -791,9 +798,15 @@ public sealed partial class AppController : IDisposable
         finally { QuietNotices = false; }
     }
 
-    private async Task<UnlockResponse?> SendEjectAsync(string disk, bool force)
+    /// <summary>
+    /// Kullanıcının çıkarmasının süresi (1.9.9; önce 60 sn): yazılabilir disk son kaydını ve kapanışını yazarken yavaş diskte birkaç uzun
+    /// boşaltma sürebilir (<see cref="RawDiskWriter.DefaultFlushTimeout"/>); çıkarma sürerken "hizmete ulaşılamıyor" denmesin.
+    /// </summary>
+    private static readonly TimeSpan EjectTimeout = TimeSpan.FromMinutes(5);
+
+    private async Task<UnlockResponse?> SendEjectAsync(string disk, bool force, TimeSpan timeout)
     {
-        var (reached, r) = await RequestAsync<UnlockResponse>(new Request("eject", Disk: disk, Force: force), TimeSpan.FromSeconds(60));
+        var (reached, r) = await RequestAsync<UnlockResponse>(new Request("eject", Disk: disk, Force: force), timeout);
         return reached ? r : new UnlockResponse(false, WinText.U("Error.ServiceUnreachable"));
     }
 
