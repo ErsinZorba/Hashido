@@ -44,7 +44,7 @@ internal sealed class MainWindow : Window
         Features = features;
         Title = Branding.ProductName;
         Icon = Look.AppIcon;
-        Width = 500;
+        Width = 520;
         Height = 640;
         MinWidth = 380;
         MinHeight = 360;

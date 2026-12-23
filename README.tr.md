@@ -14,7 +14,7 @@ kaynaklı, hafif bir araç. Diski takarsınız, birkaç saniye içinde Dosya Gez
 > **Önce salt okunur.** Diskler her zaman salt okunur bağlanır; program kendiliğinden diske hiçbir şey yazmaz. Yazma deneyseldir
 > ve her disk için o diskin **Yazmaya izin ver** düğmesiyle ayrıca izin verirsiniz.
 
-<p align="center"><img src="docs/images/tr/main.png" width="206" alt="Üç Mac diskiyle Hashido ana penceresi: Fotoğraflar (salt okunur), Arşiv (şifreli, kilitli) ve Projeler (yazılabilir)"> <img src="docs/images/tr/write.png" width="293" alt="Bu diske yazmaya izin verilsin mi? onayı ve deneysel özellik uyarıları"> <img src="docs/images/tr/password.png" width="318" alt="Şifreli Arşiv birimi için ipuçlu parola penceresi"></p>
+<p align="center"><img src="docs/images/tr/main.png" width="211" alt="Üç Mac diskiyle Hashido ana penceresi: Fotoğraflar (salt okunur), Arşiv (şifreli, kilitli) ve Projeler (yazılabilir)"> <img src="docs/images/tr/write.png" width="289" alt="Bu diske yazmaya izin verilsin mi? onayı ve deneysel özellik uyarıları"> <img src="docs/images/tr/password.png" width="314" alt="Şifreli Arşiv birimi için ipuçlu parola penceresi"></p>
 
 ## Özellikler
 - **Takınca kendiliğinden bağlanma:** arka planda çalışan hizmet Mac disklerini bulur; her kullanıcı birimi ayrı sürücü harfi alır,

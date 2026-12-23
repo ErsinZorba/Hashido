@@ -53,7 +53,7 @@ internal sealed class DisksView
         _rescan = new ActionButton(WinText.U("Action.Rescan"), ButtonKind.Quiet, "", iconOnly: true, iconSize: 17) { BusyText = WinText.U("Action.Rescanning") };
         _rescan.Invoked += async () => await app.RescanAsync();
         // Disk görüntüsü (1.9.8): dosya mı paket klasörü mü (Windows'un penceresi ikisini birden seçtirmez) küçük menüden
-        var image = new ActionButton(WinText.U("Action.OpenImage"), ButtonKind.Quiet, "\uE8E5", iconOnly: true, iconSize: 17);
+        var image = new ActionButton(WinText.U("Action.OpenImage"), ButtonKind.Quiet, "\uE838", iconOnly: true, iconSize: 17);
         var imageMenu = new ContextMenu
         {
             PlacementTarget = image, Placement = PlacementMode.Bottom, FontFamily = Look.BodyFont, FontSize = 14,

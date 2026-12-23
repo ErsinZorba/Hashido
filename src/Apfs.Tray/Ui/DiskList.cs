@@ -110,17 +110,12 @@ internal sealed class DiskList
         header.Children.Add(title);
         block.Children.Add(header);
 
-        if (m.Placeholder is { } placeholder)
+        if (m.RecoverText is { } recover) block.Children.Add(UnopenedRow(d, m, recover));
+        else if (m.Placeholder is { } placeholder)
         {
             // Yazma durumu değişirken bölümün birimleri kısa süre listede olmaz (denetlenip yeniden bağlanır) / birim yok
             var none = UiKit.Text(placeholder, Compact ? 12 : 14, Role.InkSoft);
             block.Children.Add(Compact ? UiKit.Margin(none, 0, 4, 0, 4) : Card(none));
-        }
-        if (m.RecoverText is { } recover)
-        {
-            var b = Right(new ActionButton(recover, ButtonKind.Quiet) { Context = m.Title });
-            b.Invoked += async () => await _app.RecoverAsync(d.Id);
-            block.Children.Add(b);
         }
         // Yazma bölüm başınadır: tek bölümlü diskte neden birimlerin altında, düğme altta sağda; çok bölümlüde her bölümün nedeni ve
         // düğmesi o bölümün SON biriminin altında (B14). 1.9.6: çok bölümde her bölüm bir grup (aralarında ince çizgi), erişilebilirlik
@@ -158,6 +153,35 @@ internal sealed class DiskList
         if (m.Checking) actions.Children.Add(new ActionButton(m.CheckingText, ButtonKind.Quiet) { BusyText = m.CheckingText, Busy = true }); // en sağda
         if (actions.Children.Count > 0) block.Children.Add(Right(actions));
         return block;
+    }
+
+    /// <summary>Hiçbir birimi açılamayan disk: birim satırının düzeninde sorun işareti, "Açılamadı" ve "Dosyaları kurtar…" düğmesi.</summary>
+    private FrameworkElement UnopenedRow(DiskStatus d, DiskModel m, string recover)
+    {
+        var row = new DockPanel();
+        var glyph = new GateGlyph(GlyphKind.Problem, Compact ? 26 : 30)
+        {
+            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, Compact ? 12 : 18, 0),
+        };
+        row.Children.Add(glyph);
+        var button = new ActionButton(recover, ButtonKind.Secondary)
+        {
+            Context = m.Title, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(Compact ? 12 : 16, 0, 0, 0),
+            Padding = Compact ? new Thickness(10, 3, 10, 4) : new Thickness(12, 5, 12, 6),
+        };
+        button.Invoked += async () => await _app.RecoverAsync(d.Id);
+        DockPanel.SetDock(button, Dock.Right);
+        row.Children.Add(button);
+        var text = UiKit.Text(m.Placeholder ?? "", Compact ? 12 : 14, Role.Alert);
+        text.VerticalAlignment = VerticalAlignment.Center;
+        row.Children.Add(text);
+        if (Compact)
+        {
+            row.Margin = new Thickness(0, 5, 0, 7);
+            return row;
+        }
+        row.MinHeight = 44;
+        return Card(row);
     }
 
     private const string EjectGlyph = ""; // Segoe Fluent "Eject"
@@ -325,9 +349,11 @@ internal sealed class DiskList
             _compact = compact;
             Bar = new ProgressBar
             {
-                Minimum = 0, Maximum = 100, Height = compact ? 4 : 3, MinHeight = 0, Margin = new Thickness(0, 6, 0, 6),
+                Minimum = 0, Maximum = 100, Height = 5, MinHeight = 0, UseLayoutRounding = true, Margin = new Thickness(0, 5, 0, 5),
                 HorizontalAlignment = HorizontalAlignment.Stretch, Visibility = Visibility.Collapsed,
             };
+            // Boş kısım temanın soluk çizgisi (Hashido'da markanınki Look'tan gelir)
+            if (Look.IsWindows) Bar.SetResourceReference(Control.BackgroundProperty, "ControlStrongStrokeColorDisabledBrush");
             var dot = UiKit.Text("·", compact ? 12 : 13, Role.InkSoft, wrap: false);
             _text = UiKit.Text("", compact ? 12 : 13, Role.InkSoft);
             Line = new FlowLine(status, dot, _text);

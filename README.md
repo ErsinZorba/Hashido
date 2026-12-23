@@ -14,7 +14,7 @@ any other drive. Plug the disk in and within a few seconds it shows up in File E
 > **Read-only first.** Disks are always mounted read-only; the program never writes to a disk on its own. Writing is
 > experimental, and you allow it separately for each disk with its **Allow writing** button.
 
-<p align="center"><img src="docs/images/en/main.png" width="206" alt="Hashido main window with three Mac disks: Photos (read-only), Archive (encrypted, locked) and Projects (writable)"> <img src="docs/images/en/write.png" width="293" alt="Allow writing to this disk? confirmation with the experimental-feature warnings"> <img src="docs/images/en/password.png" width="304" alt="Password window for the encrypted volume Archive, with its hint"></p>
+<p align="center"><img src="docs/images/en/main.png" width="211" alt="Hashido main window with three Mac disks: Photos (read-only), Archive (encrypted, locked) and Projects (writable)"> <img src="docs/images/en/write.png" width="289" alt="Allow writing to this disk? confirmation with the experimental-feature warnings"> <img src="docs/images/en/password.png" width="300" alt="Password window for the encrypted volume Archive, with its hint"></p>
 
 ## Features
 - **Automatic mounting:** a background service finds Mac disks; each user volume gets its own drive letter, and macOS internal
