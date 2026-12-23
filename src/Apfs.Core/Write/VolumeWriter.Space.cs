@@ -374,6 +374,7 @@ public sealed partial class VolumeWriter
     {
         // Yalnız denetim: klon/sıkıştırılmış dosya burada dönüştürülmez (ilk yazım dönüştürür); sıkıştırılmışın blokları yok sayılır
         var ino = RequireRegularFile(id);
+        RequireContentOnDisk(ino);
         if (IsContentReadOnly(id)) throw new ApfsException(ApfsErrorCode.Unsupported, CoreText.T("VolWriter.CompressedReadOnly"));
         RequireWithinMaxSize(allocationSize);
         ulong blocks = (allocationSize + Bs - 1) / Bs;

@@ -116,12 +116,21 @@ internal sealed class PipeServer(MountManager manager, ReportRecorder reports, S
                     "update-nudge" when updater is not null => Nudge(updater),
                     "update-install" when updater is not null => await InstallAsync(updater, server),
                     "update-config" when updater is not null => ConfigureUpdate(updater, req.Enable, server),
+                    // Bozuk diskten kurtarma (1.9.8)
+                    "recover-list" => await Task.Run(manager.RecoverList, ct),
+                    "recover-start" => manager.RecoverStart(req.Disk, req.Container, req.Enable, req.Recovery),
+                    "recover-status" => manager.RecoverStatus(req.Recovery),
+                    "recover-unlock" => await manager.RecoverUnlockAsync(req.Recovery, req.Container, req.Volume, req.Password, CallerOf(server)),
+                    "recover-folders" => manager.RecoverFolders(req.Recovery, req.Container, req.Volume, req.Since),
+                    "recover-retry" => manager.RecoverRetry(req.Recovery),
+                    "recover-stop" => await Task.Run(() => manager.RecoverStop(req.Recovery), ct),
                     "reports-pull" => PullReports(req.ReportAfter, req.ReportLease),
                     "reports-ack" => Ack(req.ReportAfter, req.ReportLease),
                     "reports-config" => Configure(req.Enable, CallerOf(server)),
                     // Yalnız geliştirme modu (--image; testler): uyku/uyanış ve kimlik okuma hatası taklidi. Kurulu hizmette "bilinmeyen istek".
                     "dev-power" when manager.IsDevelopment =>
                         await Task.Run(() => { manager.DevPower(req.Enable); return new UnlockResponse(true, ""); }, ct),
+                    "dev-recovery-pull" when manager.IsDevelopment => DevRecoveryPull(),
                     "dev-identity-fail" when manager.IsDevelopment => DevIdentityFail(req.Volume),
                     "dev-disk-state" when manager.IsDevelopment => DevDiskState(req.Volume),
                     "dev-handover" when manager.IsDevelopment => new UnlockResponse(true, manager.DevHandover(req.Volume, PipeProtocol.PipeName) ?? ""),
@@ -214,6 +223,12 @@ internal sealed class PipeServer(MountManager manager, ReportRecorder reports, S
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException) { }
         if (ServiceLog.EchoToConsole && Environment.GetEnvironmentVariable("APFS_DEV_CALLER_NOT_ADMIN") == "1") admin = false;
         return (sid, admin);
+    }
+
+    private UnlockResponse DevRecoveryPull()
+    {
+        manager.DevRecoveryPull();
+        return new UnlockResponse(true, "");
     }
 
     private UnlockResponse DevIdentityFail(int count)

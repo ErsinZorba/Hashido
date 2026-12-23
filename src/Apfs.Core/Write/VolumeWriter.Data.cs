@@ -349,13 +349,13 @@ public sealed partial class VolumeWriter
     // Dışa açık işlemler
 
     /// <summary>
-    /// İçeriği değiştirilemeyen dosya mı: macOS'un bu sürümün açamadığı türde (LZBITMAP, tekilleştirme) ya da bozuk biçimde sıkıştırdığı
+    /// İçeriği değiştirilemeyen dosya mı: içeriği yalnız bulutta olan ya da macOS'un bu sürümün düz akışa çevirmediği türde (LZBITMAP, tekilleştirme) ya da bozuk biçimde sıkıştırdığı
     /// dosya. Klon ve açılabilen sıkıştırılmış dosya 1.9.4'ten beri yazılabilir (ilk yazımda düz akışa çevrilir). Ad değiştirme,
     /// silme, zaman ve gizli bayrağı bu dosyalarda da serbesttir.
     /// </summary>
     public bool IsContentReadOnly(ulong id) =>
         GetInode(id) is { } ino && (ino.Mode & Inode.ModeTypeMask) == Inode.ModeRegular &&
-        (ino.BsdFlags & Inode.BsdFlagCompressed) != 0 && !CanUnpack(id);
+        ((ino.BsdFlags & Inode.BsdFlagDataless) != 0 || ((ino.BsdFlags & Inode.BsdFlagCompressed) != 0 && !CanUnpack(id)));
 
     /// <summary>Dosyanın görünen boyutu (oturumun güncel görüntüsü; sıkıştırılmış dosyada açılmış boy).</summary>
     public ulong GetSize(ulong id)

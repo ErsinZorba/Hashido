@@ -46,5 +46,17 @@ public sealed class FileImageDevice : IBlockDevice
         catch (ObjectDisposedException e) { throw new ApfsException(ApfsErrorCode.IoError, CoreText.T("Io.DeviceClosed"), e); }
     }
 
+    /// <summary>Dosyanın o anki boyu ve son yazılma zamanı (açık tutamaktan: yerine başka dosya konduysa okunan yine eskisidir).</summary>
+    internal void AppendStamp(System.Security.Cryptography.IncrementalHash hash)
+    {
+        try
+        {
+            hash.AppendData(BitConverter.GetBytes(RandomAccess.GetLength(_handle)));
+            hash.AppendData(BitConverter.GetBytes(File.GetLastWriteTimeUtc(_handle).Ticks));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new ApfsException(ApfsErrorCode.IoError, e.Message, e); }
+        catch (ObjectDisposedException e) { throw new ApfsException(ApfsErrorCode.IoError, CoreText.T("Io.DeviceClosed"), e); }
+    }
+
     public void Dispose() => _handle.Dispose();
 }

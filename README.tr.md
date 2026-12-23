@@ -20,18 +20,21 @@ kaynaklı, hafif bir araç. Diski takarsınız, birkaç saniye içinde Dosya Gez
 - **Takınca kendiliğinden bağlanma:** arka planda çalışan hizmet Mac disklerini bulur; her kullanıcı birimi ayrı sürücü harfi alır,
   macOS'un iç birimleri (Önyükleme, Kurtarma…) gizlenir.
 - **Eski Mac diskleri de:** Mac'in önceki biçimi HFS+ (Mac OS Genişletilmiş) ile biçimlendirilmiş diskler salt okunur açılır.
+- **Time Machine:** APFS yedek diskinde "Time Machine" klasörü görünür, her yedek kendi tarihiyle durur; bir dosyanın eski hâlini oradan kopyalayın.
+- **Mac disk görüntüleri:** `.dmg`, `.sparseimage` ve `.sparsebundle` dosyaları salt okunur sürücü olarak açılır; parolalıysa parolasıyla.
 - **Şifreli birimler (deneysel):** **Kilidi aç** parolayı ipucuyla sorar; parola yalnız **Bu bilgisayarda hatırla** seçilirse
   kaydedilir (Windows Kimlik Bilgileri Yöneticisi; Windows Hello kuruluysa onun onayıyla).
-- **Mac dosyaları olduğu gibi:** macOS'un sıkıştırdığı dosyalar (zlib, LZVN, LZFSE), Türkçe ve Unicode adlar, Windows'ta yasak
+- **Mac dosyaları olduğu gibi:** macOS'un sıkıştırdığı dosyalar (zlib, LZVN, LZFSE, LZBITMAP), Türkçe ve Unicode adlar, Windows'ta yasak
   karakterler, 4 GB üstü dosyalar, bir diskte birden çok birim.
 - **APFS'e yazma (deneysel):** disk baştan sona denetlendikten sonra Gezgin'de dosya kopyalayabilir, oluşturabilir, adlandırabilir,
   silebilir ve düzenleyebilirsiniz; silinenler Geri Dönüşüm Kutusu'na gider.
 - **Bozuk diskler:** program çökmez; ne olduğunu anlaşılır bir dille söyler, sağlam birimler açılmaya devam eder.
+  **Dosyaları kurtar…** hâlâ okunabilenleri başka bir diske kopyalar ve rapor verir.
 - **Sessiz güncellemeler:** yeni sürümler arka planda kurulur; yalnız geliştiricinin imzasını taşıyorsa ve hiçbir zaman bir disk
   yazmaya açıkken ya da Mac diskindeki bir dosya kullanılırken değil.
 - **Windows'a yakışır:** Windows 11'in kendi görünümü, açık ve koyu, 10 dilde.
 
-Henüz desteklemedikleri (HFS+'a yazma, Time Machine anlık görüntüleri, DMG dosyaları ve dahası):
+Henüz desteklemedikleri (HFS+'a yazma, disk onarma ve biçimlendirme, dahası):
 [Desteklenmeyenler](https://github.com/ErsinZorba/Hashido/blob/main/docs/GUIDE.tr.md#desteklenmeyenler).
 
 ## İndirme ve kurulum

@@ -20,18 +20,21 @@ any other drive. Plug the disk in and within a few seconds it shows up in File E
 - **Automatic mounting:** a background service finds Mac disks; each user volume gets its own drive letter, and macOS internal
   volumes (Preboot, Recovery…) are hidden.
 - **Older Mac disks too:** disks in the Mac's earlier format, HFS+ (Mac OS Extended), open read-only.
+- **Time Machine:** an APFS backup disk shows a "Time Machine" folder with every backup under its date; copy an earlier version of a file from it.
+- **Mac disk images:** `.dmg`, `.sparseimage` and `.sparsebundle` files open as a read-only drive, with their password if they have one.
 - **Encrypted volumes (experimental):** **Unlock** asks for the password with its hint; it is saved only if you choose
   **Remember on this computer** (Windows Credential Manager, with a Windows Hello check if it is set up).
-- **Mac files as they are:** macOS compressed files (zlib, LZVN, LZFSE), accented and non-Latin names, characters forbidden on
+- **Mac files as they are:** macOS compressed files (zlib, LZVN, LZFSE, LZBITMAP), accented and non-Latin names, characters forbidden on
   Windows, files over 4 GB, several volumes on one disk.
 - **Writing to APFS (experimental):** after a full check of the disk you can copy, create, rename, delete and edit files in File Explorer;
   deleted files go to the Recycle Bin.
 - **Damaged disks:** the program does not crash; it tells you what happened in plain words, and intact volumes still open.
+  **Recover files…** copies what can still be read to another disk and gives you a report.
 - **Quiet updates:** new versions install in the background, only when they carry the developer's signature and never while
   a disk is open for writing or a file on a Mac disk is in use.
 - **Looks at home:** Windows 11's own look, light and dark, in 10 languages.
 
-What it does not do yet (writing to HFS+, Time Machine snapshots, DMG files and more):
+What it does not do yet (writing to HFS+, repairing or formatting disks and more):
 [Not supported](https://github.com/ErsinZorba/Hashido/blob/main/docs/GUIDE.md#not-supported).
 
 ## Download and install

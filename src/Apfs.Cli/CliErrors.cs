@@ -11,7 +11,7 @@ internal static class CliErrors
     /// <summary>Komutun kaynağındaki APFS kapsayıcısı; seçilen bölüm HFS+ ise <see cref="ApfsOnly"/>.</summary>
     public static ApfsContainer OpenApfs(CliOptions o, string command)
     {
-        var opened = SourceOpener.OpenVolumes(o.Require(0, WinText.T("Cli.ArgSource")), o.Partition);
+        var opened = SourceOpener.OpenVolumes(o.Require(0, WinText.T("Cli.ArgSource")), o.Partition, Passwords.ForImage(o));
         if (opened.Container is { } container) return container;
         opened.Dispose();
         throw ApfsOnly(command);

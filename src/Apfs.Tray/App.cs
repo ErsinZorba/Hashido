@@ -10,8 +10,10 @@ namespace Apfs.Tray;
 /// <param name="Updated">Setup güncelleme kipinin sonunda açtı (<c>--updated</c>, 1.8.0).</param>
 /// <param name="Shot">Görüntü düzeneği (yalnız geliştirme kanalında; <see cref="Dev.ShotRig"/>); programda null.</param>
 /// <param name="UpdatedByService">1.9.5: <c>--updated=service</c> (hizmetin sessiz kurulumundan sonra; olayın tetiği).</param>
+/// <param name="Images">1.9.8: açılacak disk görüntüleri (<c>--open-image</c>).</param>
+/// <param name="Reopen">1.9.8: onları kullanıcı değil, yeniden başlayan tepsi istedi (<c>--reopen</c>): sürücüleri Gezgin'de gösterilmez.</param>
 internal sealed record LaunchOptions(EventWaitHandle? ShowEvent, bool Show, ReportRecorder Reports, bool Updated, Dev.ShotOptions? Shot,
-    bool UpdatedByService = false);
+    bool UpdatedByService = false, IReadOnlyList<string>? Images = null, bool Reopen = false);
 
 /// <summary>
 /// WPF uygulaması (XAML'siz; Main <see cref="Program"/>'da). Pencereler kapansa da süreç sürer (<see cref="ShutdownMode.OnExplicitShutdown"/>;

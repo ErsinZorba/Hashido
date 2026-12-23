@@ -51,6 +51,9 @@
   <data name="Cli.CheckRead" xml:space="preserve">
     <value>  Read: {0:N0} files, {1:N0} folders, {2:N0} symlinks, {3:N0} other; {4:N1} MB, {5:N1} s</value>
   </data>
+  <data name="Cli.CloudOnly" xml:space="preserve">
+    <value>  Content only in the cloud (e.g. iCloud Drive), not on this disk: {0:N0} files</value>
+  </data>
   <data name="Cli.Compressed" xml:space="preserve">
     <value>  Compressed: {0}</value>
   </data>
@@ -117,15 +120,21 @@ Usage:
   apfs dump &lt;source&gt;                         Dumps internal structures (development: checkpoint, space manager, volume superblocks)
   apfs mount &lt;source&gt; [X:]                   Mounts volumes as drive letters (Ctrl+C unmounts);
                                              if there are several volumes each gets its own letter; --all for internal volumes
+  apfs recover &lt;source&gt; &lt;target folder&gt;     Copies the readable files of a damaged disk to another disk and writes a report;
+                                             --deep: reads the whole partition to find lost records
   apfs register / unregister                 (Administrator) WinFsp registration for physical disks
 
-&lt;source&gt;: disk image file or \\.\PhysicalDriveN (requires administrator rights)
+&lt;source&gt;: disk image (.dmg, .sparseimage, .sparsebundle or raw) or \\.\PhysicalDriveN (requires administrator rights)
 Options: --volume N (volume index, default 0), --partition N (partition index: APFS partitions first, then HFS+)
+         --snapshot &lt;name|N&gt; (ls, extract, mount: the volume as it was in that snapshot; "info" lists them)
 HFS+ disks: info, ls, extract and mount; check and dump work on APFS only
 Encrypted volumes: --password-prompt (asks for the password) or --password-stdin (reads the password from standard input)</value>
   </data>
   <data name="Cli.HelpHint" xml:space="preserve">
     <value>For help: apfs help</value>
+  </data>
+  <data name="Cli.ImageEncrypted" xml:space="preserve">
+    <value>The disk image is protected with a password.</value>
   </data>
   <data name="Cli.InfoBlockSize" xml:space="preserve">
     <value>  Block size      {0} bytes</value>
@@ -159,6 +168,9 @@ Encrypted volumes: --password-prompt (asks for the password) or --password-stdin
   </data>
   <data name="Cli.InfoSize" xml:space="preserve">
     <value>  Size            {0} ({1:N0} blocks)</value>
+  </data>
+  <data name="Cli.InfoSnapshots" xml:space="preserve">
+    <value>  Snapshots       {0}</value>
   </data>
   <data name="Cli.InfoUsed" xml:space="preserve">
     <value>  Used            {0}</value>
@@ -228,6 +240,9 @@ Encrypted volumes: --password-prompt (asks for the password) or --password-stdin
   </data>
   <data name="Cli.NoMountableVolume" xml:space="preserve">
     <value>no volume that can be mounted</value>
+  </data>
+  <data name="Cli.NoSuchSnapshot" xml:space="preserve">
+    <value>snapshot {0} does not exist; the volume has {1} snapshots</value>
   </data>
   <data name="Cli.NoSuchVolume" xml:space="preserve">
     <value>volume {0} does not exist</value>
@@ -300,6 +315,15 @@ Encrypted volumes: --password-prompt (asks for the password) or --password-stdin
   </data>
   <data name="Ejector.Refused" xml:space="preserve">
     <value>Windows could not eject the disk right now (code {0:X}/{1}{2}). Try again in a moment.</value>
+  </data>
+  <data name="Image.LogChanged" xml:space="preserve">
+    <value>{0}: the image changed while open; drives removed, it will be opened again</value>
+  </data>
+  <data name="Image.LogFailed" xml:space="preserve">
+    <value>{0}: disk image: {1}</value>
+  </data>
+  <data name="Image.LogInbox" xml:space="preserve">
+    <value>Channel for opening disk images: {0}</value>
   </data>
   <data name="Ipc.MalformedResponse" xml:space="preserve">
     <value>malformed service response (no disk list)</value>
@@ -474,6 +498,21 @@ Encrypted volumes: --password-prompt (asks for the password) or --password-stdin
   </data>
   <data name="Svc.PipeNameTaken" xml:space="preserve">
     <value>pipe name {0} is held by another process; the tray cannot connect until it is released. Retrying every 5 seconds.</value>
+  </data>
+  <data name="Svc.RecoveryEnded" xml:space="preserve">
+    <value>{0}: recovery ended ({1})</value>
+  </data>
+  <data name="Svc.RecoveryFailed" xml:space="preserve">
+    <value>{0}: unexpected recovery error: {1}: {2}</value>
+  </data>
+  <data name="Svc.RecoveryMounted" xml:space="preserve">
+    <value>{0}: recovered volume "{1}" mounted at {2}</value>
+  </data>
+  <data name="Svc.RecoveryPartSkipped" xml:space="preserve">
+    <value>{0}: partition "{1}" cannot be recovered: {2}</value>
+  </data>
+  <data name="Svc.RecoveryStarted" xml:space="preserve">
+    <value>{0}: recovery started</value>
   </data>
   <data name="Svc.ReportDropped" xml:space="preserve">
     <value>Report event "{0}" was not queued (does not match the schema: {1}).</value>
@@ -684,5 +723,50 @@ Encrypted volumes: --password-prompt (asks for the password) or --password-stdin
   </data>
   <data name="Update.StateWriteFailed" xml:space="preserve">
     <value>Update state could not be saved: {0}</value>
+  </data>
+  <data name="Recovery.LinkTarget" xml:space="preserve">
+    <value>the target of the symbolic link "{0}" is lost</value>
+  </data>
+  <data name="Recovery.ShortRead" xml:space="preserve">
+    <value>the file ended earlier than expected</value>
+  </data>
+  <data name="Cli.RecoverNothing" xml:space="preserve">
+    <value>no Mac volume whose files can be read was found</value>
+  </data>
+  <data name="Cli.RecoverNothingQuick" xml:space="preserve">
+    <value>no Mac volume was found at the start of the disk; --deep searches the whole disk</value>
+  </data>
+  <data name="Cli.RecoverPartition" xml:space="preserve">
+    <value>Partition "{0}" ({1}, {2})</value>
+  </data>
+  <data name="Cli.RecoverAllOld" xml:space="preserve">
+    <value>the newest record of volume "{0}" could not be read or verified; all of its files come from old records</value>
+  </data>
+  <data name="Cli.RecoverVolumeLost" xml:space="preserve">
+    <value>volume {0} could not be found</value>
+  </data>
+  <data name="Cli.RecoverVolumeSkipped" xml:space="preserve">
+    <value>volume "{0}" was skipped: {1}</value>
+  </data>
+  <data name="Cli.RecoverSuggestDeep" xml:space="preserve">
+    <value>some records are lost; running again with --deep reads the whole partition and may bring more files back (it can take hours)</value>
+  </data>
+  <data name="Cli.RecoverReading" xml:space="preserve">
+    <value>Reading folders: {0:N0} blocks</value>
+  </data>
+  <data name="Cli.RecoverSearching" xml:space="preserve">
+    <value>Searching for Mac volumes: {0} of {1}</value>
+  </data>
+  <data name="Cli.RecoverScanning" xml:space="preserve">
+    <value>Reading the whole partition: {0} of {1}</value>
+  </data>
+  <data name="Cli.RecoverCopying" xml:space="preserve">
+    <value>Copying: {0:N0} of {1:N0} files, {2} of {3}</value>
+  </data>
+  <data name="Cli.RecoverRetrying" xml:space="preserve">
+    <value>Trying the skipped places again: {0:N0} of {1:N0} files</value>
+  </data>
+  <data name="Recovery.TooDeep" xml:space="preserve">
+    <value>folders are nested too deeply; the rest was skipped</value>
   </data>
 </root>

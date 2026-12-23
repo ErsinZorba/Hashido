@@ -39,7 +39,8 @@ public sealed class EncryptionRolling
     public bool Understood => Problem is null;
 
     /// <summary>Birimin er_state nesnesini okur; birimde dönüşüm yoksa null. Okunamayan/bilinmeyen durum "anlaşılmamış" döner.</summary>
-    internal static EncryptionRolling? Read(ObjectReader reader, ulong oid)
+    /// <param name="salvage">Kurtarma: okuma hatası da "okunamayan durum"dur, birim yine açılır.</param>
+    internal static EncryptionRolling? Read(ObjectReader reader, ulong oid, bool salvage = false)
     {
         if (oid == 0) return null;
         byte[] b;
@@ -48,7 +49,7 @@ public sealed class EncryptionRolling
             if (oid >= reader.BlockCount) return Unknown(CoreText.T("Er.Unreadable", oid));
             b = reader.ReadObject(oid, ApfsConstants.TypeErState);
         }
-        catch (ApfsException e) when (e.Code is not ApfsErrorCode.IoError)
+        catch (ApfsException e) when (salvage || e.Code is not ApfsErrorCode.IoError)
         {
             return Unknown(CoreText.T("Er.Unreadable", oid));
         }

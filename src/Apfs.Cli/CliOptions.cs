@@ -10,6 +10,8 @@ internal sealed class CliOptions
     public HashSet<string> Flags { get; } = new(StringComparer.OrdinalIgnoreCase);
     public int Volume { get; private set; }
     public int Partition { get; private set; }
+    /// <summary>Anlık görüntünün adı ya da sırası (1.9.8); verilmediyse null.</summary>
+    public string? Snapshot { get; private set; }
 
     public static CliOptions Parse(string[] args)
     {
@@ -25,6 +27,10 @@ internal sealed class CliOptions
                     break;
                 case "--partition":
                     o.Partition = ParseInt(args, ++i, a);
+                    o.Flags.Add("--partition-set");
+                    break;
+                case "--snapshot":
+                    o.Snapshot = ++i < args.Length && args[i].Length > 0 ? args[i] : throw new CliUsageException(WinText.T("Cli.ArgMissing", a));
                     break;
                 default:
                     if (a.StartsWith('-') && a.Length > 1 && !a.StartsWith(@"\\")) o.Flags.Add(a);

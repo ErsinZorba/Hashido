@@ -9,8 +9,9 @@ namespace Apfs.Compression;
 /// macOS dosya sistemi sıkıştırması (decmpfs). Sıkıştırılmış bir dosyanın verisi "com.apple.decmpfs" özniteliğindedir:
 /// 16 baytlık başlık ('cmpf', tür, açılmış boyut) ve küçük dosyalarda doğrudan sıkıştırılmış veri. Büyük dosyalarda veri
 /// "com.apple.ResourceFork" özniteliğinde, her biri 64 KiB'a açılan bloklar halinde durur.
-/// Türler: 1 ve 9 sıkıştırılmamış, 3/4 zlib, 7/8 LZVN, 10 sıkıştırılmamış (kaynak çatalı), 11/12 LZFSE.
+/// Türler: 1 ve 9 sıkıştırılmamış, 3/4 zlib, 7/8 LZVN, 10 sıkıştırılmamış (kaynak çatalı), 11/12 LZFSE, 13/14 LZBITMAP.
 /// Tek sayılı (ve 1) türler öznitelikte, çift sayılılar kaynak çatalında saklanır.
+/// 0x80000001 (dosya) ve 0x80000002 (paket): içerik diskte değil, yalnız bulutta (xnu bsd/sys/decmpfs.h).
 /// </summary>
 public static class Decmpfs
 {
@@ -43,8 +44,19 @@ public static class Decmpfs
         _ => CoreText.T("Decmpfs.TypeOther", type),
     };
 
-    internal static bool IsSupported(uint type) => type is 1 or 3 or 4 or 7 or 8 or 9 or 10 or 11 or 12;
-    internal static bool IsInline(uint type) => type is 1 or 3 or 7 or 9 or 11;
+    /// <summary>İçeriği okunabilen türler.</summary>
+    internal static bool IsSupported(uint type) => CanRewrite(type) || type is 13 or 14;
+
+    /// <summary>
+    /// Yazılabilir sürücüde içeriği değiştirilebilen türler (ilk yazımda düz akışa çevrilir). LZBITMAP okunur ama yazılmaz: bu
+    /// çevrim Mac'te doğrulanmadı.
+    /// </summary>
+    internal static bool CanRewrite(uint type) => type is 1 or 3 or 4 or 7 or 8 or 9 or 10 or 11 or 12;
+
+    internal static bool IsInline(uint type) => type is 1 or 3 or 7 or 9 or 11 or 13;
+
+    /// <summary>İçerik diskte değil (eski macOS sürümlerinin bulut dosyası işareti; yenisi SF_DATALESS).</summary>
+    private static bool IsDataless(uint type) => type is 0x80000001 or 0x80000002;
 
     internal static ApfsException Unsupported(uint type) =>
         new(ApfsErrorCode.Unsupported, CoreText.T("Decmpfs.UnsupportedType", TypeName(type)));
@@ -55,6 +67,7 @@ public static class Decmpfs
         var attr = volume.ReadXattr(inode.Id, AttrName)
             ?? throw new ApfsException(ApfsErrorCode.Corrupt, CoreText.T("Decmpfs.NoCompressionInfo"));
         var h = ParseHeader(attr);
+        if (IsDataless(h.Type)) throw ApfsException.ContentNotOnDisk();
         if (!IsSupported(h.Type)) throw Unsupported(h.Type);
         // Tek boy kaynağı: görünen boy (GetFileSize) inode'dakini alır; okuyucu başlıktakiyle çalışır. İkisi ayrıysa kopya sessizce
         // kısa ya da sıfırla uzun kalırdı → çelişki bozukluktur.
@@ -85,7 +98,7 @@ public static class Decmpfs
     /// <summary>
     /// <paramref name="src"/>'nin <see cref="DecodeChunk"/> ile açılabileceği en çok bayt (yalnız üst sınır; gerçek çözme yine
     /// tam boyu ister). Sıkıştırılmamış işaretli veri kendi boyu; deflate en çok 1032:1 (2 bitte 258 bayt); LZVN en çok 271 bayt / 2
-    /// baytlık işlem; LZFSE bloklarının başlıkları açılmış boylarını söyler (toplamları, çözmeden).
+    /// baytlık işlem; LZFSE ve LZBITMAP bloklarının başlıkları açılmış boylarını söyler (toplamları, çözmeden).
     /// </summary>
     internal static ulong InlineCapacity(uint type, ReadOnlySpan<byte> src, ulong size)
     {
@@ -97,13 +110,15 @@ public static class Decmpfs
             3 => (src[0] & 0x0F) == 0x0F ? n - 1 : n * 1032,
             7 => src[0] == 0x06 ? n - 1 : n * 136,
             11 => n - 1 == size && src[0] != (byte)'b' ? n - 1 : Lzfse.DeclaredSize(src),
+            13 => src[0] == 0xFF ? n - 1 : Lzbitmap.DeclaredSize(src),
             _ => 0,
         };
     }
 
     /// <summary>
     /// Bir parçayı (öznitelik içi veri veya kaynak çatalı bloğu) tam olarak <paramref name="output"/> uzunluğunda açar.
-    /// Sıkıştırılmamış işaretleri: zlib için ilk baytın alt dört biti 0xF, LZVN için 0x06, kopyalama için 0xCC.
+    /// Sıkıştırılmamış işaretleri: zlib için ilk baytın alt dört biti 0xF, LZVN için 0x06, kopyalama için 0xCC,
+    /// LZBITMAP için 0xFF (macOS 27.3'te 256 ilk bayt denenerek ölçüldü).
     /// </summary>
     internal static void DecodeChunk(uint type, ReadOnlySpan<byte> src, Span<byte> output)
     {
@@ -130,6 +145,11 @@ public static class Decmpfs
                 if (src.Length == output.Length + 1 && src[0] != (byte)'b') { CopyExact(src[1..], output); return; }
                 if (Lzfse.Decode(src, output) != output.Length)
                     throw new ApfsException(ApfsErrorCode.Corrupt, CoreText.T("Decmpfs.LzfseShort"));
+                return;
+            case 13 or 14:
+                if (src[0] == 0xFF) { CopyExact(src[1..], output); return; }
+                if (Lzbitmap.Decode(src, output) != output.Length)
+                    throw new ApfsException(ApfsErrorCode.Corrupt, CoreText.T("Decmpfs.LzbitmapShort"));
                 return;
             default:
                 throw Unsupported(type);

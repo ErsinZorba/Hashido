@@ -26,6 +26,7 @@ internal sealed class TrayHost
     private readonly DispatcherTimer _reveal;
     private readonly RegisteredWaitHandle? _showWait;
     private readonly DeferredRestart _restart;
+    private readonly ImageInbox _images;
     private MainWindow? _main;
     private readonly Lock _toastGate = new();
     /// <summary>Bu süreçte kullanım günü olarak sayılan son yerel gün (kayıt defteri her değişiklikte okunmasın).</summary>
@@ -113,6 +114,9 @@ internal sealed class TrayHost
         // Hizmet WinFsp yüzünden başlamıyor (1.9.5): olayı tepsi yazar (sürüm başına bir kez)
         _app.Changed += () => { if (_app.WinFspMissing) _features.ReportWinFspMissing(); };
         _app.Start();
+        // Disk görüntüleri (1.9.8): başka örneğe "Birlikte aç" ile verilenler ve bu örneğin komut satırındakiler (sahipsiz kutularla)
+        _images = new ImageInbox(path => Post(async () => await _app.OpenImageAsync(path, null)));
+        foreach (string path in options.Images ?? []) Post(async () => await _app.OpenImageAsync(path, null, reveal: !options.Reopen));
         _features.Start(options.Updated, options.UpdatedByService);
         if (options.Show) ShowMain();
         // İlk açılışta (ya da daha önce cevaplanmadıysa) bir kez raporlama onayı sorulur; cevap gelene kadar hiçbir şey toplanmaz
@@ -159,12 +163,16 @@ internal sealed class TrayHost
         if (!wasVisible) _features.MainWindowShown();
     }
 
-    private void UpdateTooltip() => _icon.Tip = TrayModel.Tooltip(_app.ServiceDown, _app.MountedVolumes.Count());
+    private void UpdateTooltip()
+    {
+        int volumes = _app.ShownVolumes.Count();
+        _icon.Tip = TrayModel.Tooltip(_app.ServiceDown && volumes == 0, volumes); // hizmet kapalıyken de açık görüntü olabilir
+    }
 
     /// <summary>Sağ tık menüsü: öğeler <see cref="TrayModel.Menu"/>'den, her açılışta yeniden (Windows'un menüsü; koyu temada koyu).</summary>
     private void ShowMenu()
     {
-        var items = TrayModel.Menu(_app.Status, _app.ServiceDown, _app.IsEjecting);
+        var items = TrayModel.Menu(_app.Status, _app.ServiceDown, _app.IsEjecting, _app.Images);
         var rows = items.Select((item, i) => (Id: i + 1, Text: item.Kind == TrayMenuKind.Separator ? null : item.Text, item.Enabled,
             Default: item.Kind == TrayMenuKind.OpenMain)).ToList();
         int chosen = _icon.ShowMenu(rows, Look.IsDark);
@@ -176,8 +184,11 @@ internal sealed class TrayHost
             // Menüden çıkarma sahipsiz kutularla (ekranın ortasında, en üstte; J5)
             case TrayMenuKind.Eject: Post(async () => await _app.EjectAsync(picked.Disk!, null)); break;
             case TrayMenuKind.Rescan: Post(async () => await _app.RescanAsync()); break;
+            case TrayMenuKind.OpenImage: Post(async () => await ImagePicker.OpenFilesAsync(_app, null)); break;
+            case TrayMenuKind.Recover: Post(async () => await _app.RecoverAsync()); break;
             case TrayMenuKind.OpenLog: Post(async () => await _app.OpenLogAsync()); break;
-            case TrayMenuKind.Exit: Exit(); break;
+            // Süren kurtarma varsa sorulur (1.9.8); yoksa eskisi gibi hemen
+            case TrayMenuKind.Exit: Post(async () => { if (!_app.Recovering || await _app.Recovery.MayExitAsync()) Exit(); }); break;
         }
     }
 
@@ -189,11 +200,18 @@ internal sealed class TrayHost
     private void Restart(bool show = true)
     {
         if (_exiting) return; // Çıkış seçildikten sonra yeni örnek başlamaz
-        string exe = Environment.ProcessPath!;
-        string args = $"--restart {RestartHandoff.FromArg} {Environment.ProcessId}" + (show ? " --show" : "") + (PipeProtocol.PipeName == PipeProtocol.DefaultPipeName ? "" : $" --pipe \"{PipeProtocol.PipeName}\"");
-        try { Process.Start(new ProcessStartInfo(exe, args) { UseShellExecute = false }); }
+        var info = new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false };
+        List<string> args = ["--restart", RestartHandoff.FromArg, Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture)];
+        if (show) args.Add("--show");
+        if (PipeProtocol.PipeName != PipeProtocol.DefaultPipeName) args.AddRange(["--pipe", PipeProtocol.PipeName]);
+        // Açık görüntülerin süreçleri bu örnekle kapanır; yeni örnek aynı dosyaları yeniden açar (1.9.8)
+        foreach (string path in _app.ImagePaths) args.AddRange([ImageInbox.Argument, path]);
+        if (_app.ImagePaths.Count > 0) args.Add("--reopen");
+        foreach (string arg in args) info.ArgumentList.Add(arg);
+        try { Process.Start(info); }
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException) { return; }
         Exit();
+        _app.WaitForImageHosts(TimeSpan.FromSeconds(3)); // yeni örnek bu sürecin çıkmasını bekler: harfler o zamana dek boşalsın
     }
 
     /// <summary>Çıkış: onaysız ve hemen (A16); simge kalkar, zamanlayıcılar durur, pencereler kapanır (A13). Diskler hizmette bağlı kalır.</summary>
@@ -203,6 +221,7 @@ internal sealed class TrayHost
         _exiting = true;
         _reveal.Stop();
         _showWait?.Unregister(null);
+        _images.Dispose();
         _app.Dispose();
         _restart.Dispose();
         _features.Dispose();

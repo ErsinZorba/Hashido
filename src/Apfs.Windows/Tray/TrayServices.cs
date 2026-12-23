@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Apfs.Windows.Images;
 using Apfs.Windows.Ipc;
 using Apfs.Windows.Reporting;
 
@@ -34,6 +35,8 @@ public sealed class PipeChannel : ITrayChannel
 /// <param name="ServiceStartable">1.9.6: hizmet kapalıyken "Hizmeti başlat" gösterilir mi; null = gerçek sorgu
 /// (<see cref="CanStartService"/>).</param>
 /// <param name="StartService">Hizmeti yükseltilmiş başlatır, çıkış kodunu döner; null = <see cref="ServiceControl.StartElevatedAsync"/>.</param>
+/// <param name="NewImageHost">1.9.8: disk görüntüsünün süreci; null = gerçek süreç (<see cref="ImageHostProcess"/>).</param>
+/// <param name="RevealDrive">1.9.8: açılan görüntünün sürücüsünü gösterir; null = Dosya Gezgini.</param>
 public sealed record TrayServices(
     ITrayChannel Channel,
     CredentialStore Credentials,
@@ -48,8 +51,22 @@ public sealed record TrayServices(
     Action<NoticeCursor>? WriteNoticeCursor = null,
     Func<bool>? WinFspAvailable = null,
     Func<bool>? ServiceStartable = null,
-    Func<Task<int>>? StartService = null)
+    Func<Task<int>>? StartService = null,
+    Func<IImageHost>? NewImageHost = null,
+    Action<string>? RevealDrive = null,
+    Func<string, IDisposable?>? KeepAwake = null)
 {
+    /// <summary>Bırakılana dek bilgisayar kendiliğinden uyumaz (<see cref="AwakeLock"/>).</summary>
+    public IDisposable? HoldAwake(string reason) => KeepAwake is { } hold ? hold(reason) : AwakeLock.Hold(reason);
+
+    public IImageHost StartImageHost() => NewImageHost?.Invoke() ?? new ImageHostProcess();
+
+    public void Reveal(string mountPoint)
+    {
+        if (RevealDrive is { } reveal) reveal(mountPoint);
+        else AppController.OpenDrive(mountPoint, Process.Start, Log);
+    }
+
     /// <summary>
     /// "Hizmeti başlat" gösterilir mi (yalnız hizmete ulaşılamazken): hizmet kurulu, devre dışı değil ve bir Hashido kurulumu sürmüyor
     /// (kurulum ortasında hizmet yarım dosyalarla başlamasın). Geliştirme kanalında hiç (gerçek hizmeti başlatırdı).

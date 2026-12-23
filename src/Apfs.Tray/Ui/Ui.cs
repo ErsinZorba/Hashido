@@ -91,9 +91,15 @@ internal static class UiKit
     /// </summary>
     public static TextBlock Link(string text, Action onClick, double size = 14)
     {
+        return new TextBlock(LinkInline(text, onClick)) { FontSize = size, TextWrapping = TextWrapping.Wrap };
+    }
+
+    /// <summary>Bir metnin içindeki köprü (<see cref="Link(string, Action, double)"/>'in kendisi).</summary>
+    public static Hyperlink LinkInline(string text, Action onClick)
+    {
         var link = new Hyperlink(new Run(text)) { Foreground = Look.Brush(Role.Link), TextDecorations = null }; // WinUI'deki gibi alt çizgisiz
         link.Click += (_, _) => onClick();
-        return new TextBlock(link) { FontSize = size, TextWrapping = TextWrapping.Wrap };
+        return link;
     }
 
     /// <summary>Adresi varsayılan tarayıcıda açan köprü metni.</summary>

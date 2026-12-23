@@ -20,13 +20,13 @@ public sealed class HfsVolume : IFileVolume
     private const uint AttrInline = 0x10, AttrFork = 0x20, AttrExtents = 0x30;
     private const string FinderInfoName = "com.apple.FinderInfo";
     /// <summary>Sert bağ hedeflerinin durduğu gizli kök klasörleri (dört NUL ile başlar / satır başıyla biter; NUL <see cref="HfsCatalog.ParseName"/> ile U+2400).</summary>
-    private const string FileLinksFolder = "\u2400\u2400\u2400\u2400HFS+ Private Data", DirectoryLinksFolder = ".HFS+ Private Directory Data\r";
+    internal const string FileLinksFolder = "\u2400\u2400\u2400\u2400HFS+ Private Data", DirectoryLinksFolder = ".HFS+ Private Directory Data\r";
 
     private readonly IBlockDevice _device;
     private readonly bool _ownsDevice;
     private readonly HfsVolumeHeader _header;
-    private readonly HfsBTree _extentsTree, _catalog;
-    private readonly HfsBTree? _attributes;
+    private readonly IHfsTree _extentsTree, _catalog;
+    private readonly IHfsTree? _attributes;
     private uint _fileLinks, _directoryLinks; // özel klasörlerin kimliği (yoksa 0; açılışta)
 
     private readonly LruCache<ulong, Inode> _inodes = new(65_536);
@@ -70,6 +70,67 @@ public sealed class HfsVolume : IFileVolume
         Uuid = VolumeUuid(header);
         FindLinkFolders();
     }
+
+    // ---- Kurtarma (1.9.8; okuma yolu bunları kullanmaz) ----
+
+    /// <summary>Ağaçları diskten değil, bulunan yapraklardan okunan birimin kaynakları.</summary>
+    /// <param name="Find">Kimliğin dosya ya da klasör kaydı ("thread" kaydı kayıp olabilir).</param>
+    internal sealed record SalvageSource(IHfsTree Extents, IHfsTree Catalog, IHfsTree Attributes, Func<uint, HfsRecord?> Find, uint FileLinks, uint DirectoryLinks, string Name);
+
+    private readonly SalvageSource? _salvage;
+
+    internal static HfsVolume OpenSalvaged(IBlockDevice volume, HfsVolumeHeader header, string journal, SalvageSource source) => new(volume, header, journal, source);
+
+    private HfsVolume(IBlockDevice device, HfsVolumeHeader header, string journal, SalvageSource source)
+    {
+        _device = device;
+        _header = header;
+        JournalStatus = journal;
+        Warnings = [];
+        _salvage = source;
+        (_extentsTree, _catalog, _attributes) = (source.Extents, source.Catalog, source.Attributes);
+        (_fileLinks, _directoryLinks) = (source.FileLinks, source.DirectoryLinks);
+        IsCaseInsensitive = !header.IsHfsx || _catalog.KeyCompareType != BinaryCompare;
+        Name = source.Name;
+        Uuid = VolumeUuid(header);
+    }
+
+    /// <summary>
+    /// Çatalın bulunabilen parçaları: taşan kaydı kayıp ya da birimin dışını gösteren bölüm "yeri bilinmiyor" olarak durur, gerisi okunur.
+    /// </summary>
+    internal static HfsFork AssembleFork(IBlockDevice device, HfsVolumeHeader header, IHfsTree extents, uint fileId, byte fork, HfsForkData data)
+    {
+        var list = new List<HfsExtent>();
+        ulong covered = 0;
+        void Add(HfsExtent e)
+        {
+            bool inside = e.StartBlock != HfsFork.MissingBlock && (ulong)e.StartBlock + e.BlockCount <= header.TotalBlocks;
+            list.Add(inside ? e : new HfsExtent(HfsFork.MissingBlock, e.BlockCount));
+            covered += e.BlockCount;
+        }
+        void Skip(ulong to)
+        {
+            if (to > covered) Add(new HfsExtent(HfsFork.MissingBlock, (uint)Math.Min(to - covered, uint.MaxValue)));
+        }
+        foreach (var e in data.Extents) Add(e);
+        if (covered < data.TotalBlocks)
+        {
+            foreach (var r in extents.Scan(key => Be.U32(key, 2).CompareTo(fileId) is var c && c != 0 ? c : key[0].CompareTo(fork)))
+            {
+                ulong start = Be.U32(r.Key.Span, 6);
+                if (covered >= data.TotalBlocks) break;
+                if (start < covered || start >= data.TotalBlocks || r.Value.Length < HfsExtent.PerRecord * 8) continue;
+                Skip(start);
+                foreach (var e in HfsExtent.ParseRecord(r.Value.Span, 0)) Add(e);
+            }
+            Skip(data.TotalBlocks);
+        }
+        if (data.LogicalSize <= (ulong)header.TotalBlocks * header.BlockSize) Skip((data.LogicalSize + header.BlockSize - 1) / header.BlockSize);
+        return new HfsFork(device, header, list.ToArray(), data.LogicalSize);
+    }
+
+    /// <summary>Veri çatalının yeri bilinmeyen bölümleri (kurtarma).</summary>
+    internal List<(ulong Start, ulong End)> MissingData(ulong id) => OpenFileFork(id, DataFork).Missing();
 
     /// <summary>
     /// Bölümdeki birimi açar: HFS sarmalayıcısı varsa içindekini; günlükte uygulanmamış değişiklik varsa bellekte üstüne bindirerek (diske
@@ -172,6 +233,7 @@ public sealed class HfsVolume : IFileVolume
     /// adıyla inilir (<see cref="FindLinkRecord"/>).</summary>
     private HfsRecord? FindRecord(uint id)
     {
+        if (_salvage is { } salvage) return salvage.Find(id);
         if (Thread(id) is not { } thread) return null;
         if ((thread.ParentId == _fileLinks || thread.ParentId == _directoryLinks) && thread.ParentId != 0
             && FindLinkRecord(thread.ParentId, thread.Name) is { } link && HfsCatalog.ObjectId(HfsCatalog.Checked(link.Value.Span)) == id) return link;
@@ -200,19 +262,11 @@ public sealed class HfsVolume : IFileVolume
         var records = new List<ushort>();
         foreach (var r in _catalog.Scan(ByParent(id)))
         {
-            var v = r.Value.Span;
-            if (HfsCatalog.RecordType(v) is HfsCatalog.FolderThread or HfsCatalog.FileThread) continue;
-            v = HfsCatalog.Checked(v);
-            uint child = HfsCatalog.ObjectId(v);
-            ids.Add(child);
+            if (HfsCatalog.RecordType(r.Value.Span) is HfsCatalog.FolderThread or HfsCatalog.FileThread) continue;
+            ids.Add(HfsCatalog.ObjectId(HfsCatalog.Checked(r.Value.Span)));
             nodes.Add(r.Position.Node);
             records.Add(r.Position.Record);
-            string name = HfsCatalog.ParseName(r.Key.Span, 4);
-            if (name.Length == 0 || id == RootId && IsInternalRootName(name)) continue;
-            // Sert bağın türü hedefinden önce bilinir: klasör bağı klasör, dosya bağı dosyadır
-            bool folder = HfsCatalog.RecordType(v) == HfsCatalog.FolderRecord || HfsCatalog.IsDirectoryLink(v);
-            var type = folder ? DirEntryType.Directory : HfsCatalog.EntryType(HfsCatalog.ToInode(v, id, _header.BlockSize, linked: false));
-            entries.Add(new DirEntry(name, child, type, 0));
+            if (Entry(r, id) is { } entry) entries.Add(entry);
         }
         var (sortedIds, order) = (ids.ToArray(), Enumerable.Range(0, ids.Count).ToArray());
         Array.Sort(sortedIds, order);
@@ -224,8 +278,20 @@ public sealed class HfsVolume : IFileVolume
         return folderIndex;
     }
 
+    /// <summary>Dosya ya da klasör kaydının listedeki girdisi; macOS'un göstermediği iç klasörlerde null.</summary>
+    internal DirEntry? Entry(HfsRecord record, uint parentId)
+    {
+        var v = HfsCatalog.Checked(record.Value.Span);
+        string name = HfsCatalog.ParseName(record.Key.Span, 4);
+        if (name.Length == 0 || parentId == RootId && IsInternalRootName(name)) return null;
+        // Sert bağın türü hedefinden önce bilinir: klasör bağı klasör, dosya bağı dosyadır
+        bool folder = HfsCatalog.RecordType(v) == HfsCatalog.FolderRecord || HfsCatalog.IsDirectoryLink(v);
+        var type = folder ? DirEntryType.Directory : HfsCatalog.EntryType(HfsCatalog.ToInode(v, parentId, _header.BlockSize, linked: false));
+        return new DirEntry(name, HfsCatalog.ObjectId(v), type, 0);
+    }
+
     /// <summary>macOS'un kök klasörde göstermediği adlar: sert bağ klasörleri ve günlük dosyaları.</summary>
-    private static bool IsInternalRootName(string name) =>
+    internal static bool IsInternalRootName(string name) =>
         name is FileLinksFolder or DirectoryLinksFolder or ".journal" or ".journal_info_block";
 
     /// <summary>Test: klasör önbelleğinin sınırı (büyük klasör yolunu küçük görüntüyle denemek için).</summary>
@@ -308,6 +374,7 @@ public sealed class HfsVolume : IFileVolume
     /// <summary>Çatalın içeriği: kayıttaki 8 parça yetmiyorsa kalanı taşan parçalar ağacından.</summary>
     private HfsFork OpenFork(uint fileId, byte fork, HfsForkData data)
     {
+        if (_salvage is not null) return AssembleFork(_device, _header, _extentsTree, fileId, fork, data);
         ulong inRecord = 0;
         foreach (var e in data.Extents) inRecord += e.BlockCount;
         if (inRecord >= data.TotalBlocks) return new HfsFork(_device, _header, data.Extents, data.LogicalSize);

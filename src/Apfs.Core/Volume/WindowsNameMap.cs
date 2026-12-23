@@ -208,7 +208,7 @@ public sealed class WindowsNameMap
     /// <paramref name="windowsName"/>'e uzantısından önce <c>~k</c> ekler (uzantı: baştaki nokta sayılmadan son noktadan sonrası);
     /// sonuç 255 karakteri aşarsa adın gövdesi kısaltılır (vekil çifti bölünmez).
     /// </summary>
-    internal static string WithSuffix(string windowsName, int k)
+    public static string WithSuffix(string windowsName, int k)
     {
         string suffix = "~" + k.ToString(CultureInfo.InvariantCulture);
         int dot = windowsName.LastIndexOf('.');

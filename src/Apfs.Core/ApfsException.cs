@@ -81,4 +81,7 @@ public sealed class ApfsException : Exception
     private static string Suffix(string? detail) => string.IsNullOrEmpty(detail) ? "" : $" ({detail})";
 
     internal static ApfsException Corrupt(string detail) => new(ApfsErrorCode.Corrupt, detail);
+
+    /// <summary>Dosyanın içeriği diskte değil, yalnız bulutta (iCloud Drive ve benzerleri): boş ya da sıfır dolu içerik yerine hata.</summary>
+    internal static ApfsException ContentNotOnDisk() => new(ApfsErrorCode.Unsupported, CoreText.U("Volume.ContentNotOnDisk"));
 }

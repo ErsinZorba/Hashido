@@ -7,7 +7,7 @@ namespace Apfs.Windows;
 /// <param name="AnyWritable">Bir bölüm yazmaya açık (yazma oturumu var).</param>
 /// <param name="OpenFiles">Bağlı sürücülerdeki bütün açık dosya tanıtıcıları (boşta olanlar dahil).</param>
 /// <param name="IdleFor">Bağlı sürücülerde son açılış/okuma/yazmadan beri geçen süre (sürücü yoksa çok büyük).</param>
-/// <param name="OperationInProgress">Süren kilit açma, çıkarma ya da yazmaya geçiş var.</param>
+/// <param name="OperationInProgress">Süren kilit açma, çıkarma, yazmaya geçiş ya da açık disk görüntüsü (<see cref="BusyMarker"/>) var.</param>
 public readonly record struct ServiceDiskState(int Disks, bool AnyWritable, int OpenFiles, TimeSpan IdleFor, bool OperationInProgress);
 
 /// <summary>Sessiz kurulumun koşulları (hepsi o anki durum; <see cref="ServiceUpdatePolicy.ShouldInstall"/>).</summary>

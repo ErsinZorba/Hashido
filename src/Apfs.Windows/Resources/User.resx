@@ -33,14 +33,26 @@
   <data name="Action.Checking" xml:space="preserve">
     <value>Checking…</value>
   </data>
+  <data name="Action.ChooseFolder" xml:space="preserve">
+    <value>Choose folder…</value>
+  </data>
   <data name="Action.Close" xml:space="preserve">
     <value>Close</value>
   </data>
   <data name="Action.ContinueAnyway" xml:space="preserve">
     <value>Continue anyway</value>
   </data>
+  <data name="Action.ContinueInBackground" xml:space="preserve">
+    <value>Keep going in the background</value>
+  </data>
+  <data name="Action.CopyFiles" xml:space="preserve">
+    <value>Copy</value>
+  </data>
   <data name="Action.Details" xml:space="preserve">
     <value>Details</value>
+  </data>
+  <data name="Action.Eject" xml:space="preserve">
+    <value>Eject</value>
   </data>
   <data name="Action.EjectAnyway" xml:space="preserve">
     <value>Eject anyway</value>
@@ -66,11 +78,23 @@
   <data name="Action.Open" xml:space="preserve">
     <value>Open</value>
   </data>
+  <data name="Action.OpenFolder" xml:space="preserve">
+    <value>Open folder</value>
+  </data>
+  <data name="Action.OpenImage" xml:space="preserve">
+    <value>Open disk image…</value>
+  </data>
   <data name="Action.OpenLog" xml:space="preserve">
     <value>Open log</value>
   </data>
   <data name="Action.OpenMain" xml:space="preserve">
     <value>Open main window</value>
+  </data>
+  <data name="Action.OpenReport" xml:space="preserve">
+    <value>Open report</value>
+  </data>
+  <data name="Action.RecoverFiles" xml:space="preserve">
+    <value>Recover files…</value>
   </data>
   <data name="Action.Rescan" xml:space="preserve">
     <value>Scan again</value>
@@ -84,6 +108,9 @@
   <data name="Action.Saving" xml:space="preserve">
     <value>Saving…</value>
   </data>
+  <data name="Action.ScanWholeDisk" xml:space="preserve">
+    <value>Scan the whole disk</value>
+  </data>
   <data name="Action.Settings" xml:space="preserve">
     <value>Settings</value>
   </data>
@@ -93,14 +120,23 @@
   <data name="Action.StarOnGitHub" xml:space="preserve">
     <value>Star on GitHub</value>
   </data>
+  <data name="Action.StartRecovery" xml:space="preserve">
+    <value>Start</value>
+  </data>
   <data name="Action.StartService" xml:space="preserve">
     <value>Start the service</value>
   </data>
   <data name="Action.StartingService" xml:space="preserve">
     <value>Starting…</value>
   </data>
+  <data name="Action.StopRecovery" xml:space="preserve">
+    <value>Stop</value>
+  </data>
   <data name="Action.Unlock" xml:space="preserve">
     <value>Unlock</value>
+  </data>
+  <data name="Card.Backups" xml:space="preserve">
+    <value>{0} backups</value>
   </data>
   <data name="Card.Checking" xml:space="preserve">
     <value>Checking the disk…</value>
@@ -120,8 +156,17 @@
   <data name="Card.NoVolumes" xml:space="preserve">
     <value>This disk has no volumes to show (only macOS internal volumes).</value>
   </data>
+  <data name="Card.OneBackup" xml:space="preserve">
+    <value>1 backup</value>
+  </data>
+  <data name="Card.OneSnapshot" xml:space="preserve">
+    <value>1 snapshot</value>
+  </data>
   <data name="Card.ReadOnly" xml:space="preserve">
     <value>read-only</value>
+  </data>
+  <data name="Card.Snapshots" xml:space="preserve">
+    <value>{0} snapshots</value>
   </data>
   <data name="Card.Space" xml:space="preserve">
     <value>{1} free of {0}</value>
@@ -182,6 +227,12 @@
   <data name="Drive.Shadowed" xml:space="preserve">
     <value>In your Windows session, {0} points to another drive (a mapped network drive or a subst drive), so File Explorer would open that drive instead of "{1}". Disconnect that mapping and "{1}" appears as {0}.</value>
   </data>
+  <data name="Duration.HoursMinutes" xml:space="preserve">
+    <value>{0} h {1} min</value>
+  </data>
+  <data name="Duration.Minutes" xml:space="preserve">
+    <value>{0} min</value>
+  </data>
   <data name="Eject.Busy" xml:space="preserve">
     <value>A file on {0} is open or being copied right now ({1}). If you eject now, the copy will be cut short; your Mac disk will not be harmed.</value>
   </data>
@@ -211,6 +262,42 @@
   </data>
   <data name="Hello.Unlock" xml:space="preserve">
     <value>Unlock with the saved password: {0}</value>
+  </data>
+  <data name="Image.AllFiles" xml:space="preserve">
+    <value>All files</value>
+  </data>
+  <data name="Image.Busy" xml:space="preserve">
+    <value>A file in "{0}" is open or being copied ({1}). If you eject now, the copy stops halfway; the image file itself does not change.</value>
+  </data>
+  <data name="Image.FileType" xml:space="preserve">
+    <value>Mac disk images</value>
+  </data>
+  <data name="Image.HostGone" xml:space="preserve">
+    <value>"{0}" closed unexpectedly; its drive was removed. You can open it again.</value>
+  </data>
+  <data name="Image.MenuFile" xml:space="preserve">
+    <value>Image file (.dmg, .sparseimage)…</value>
+  </data>
+  <data name="Image.MenuFolder" xml:space="preserve">
+    <value>Bundle folder (.sparsebundle)…</value>
+  </data>
+  <data name="Image.NoVolume" xml:space="preserve">
+    <value>There is no Mac volume (APFS or HFS+) in this file.</value>
+  </data>
+  <data name="Image.OpenFailed" xml:space="preserve">
+    <value>"{0}" could not be opened</value>
+  </data>
+  <data name="Image.Opening" xml:space="preserve">
+    <value>Opening…</value>
+  </data>
+  <data name="Image.Refreshing" xml:space="preserve">
+    <value>This image is being changed right now; it opens again when the changes stop.</value>
+  </data>
+  <data name="Image.Reopened" xml:space="preserve">
+    <value>The contents of "{0}" changed; it was opened again with its new contents.</value>
+  </data>
+  <data name="Image.Unreachable" xml:space="preserve">
+    <value>"{0}" cannot be read: the disk or network connection it is on was lost.</value>
   </data>
   <data name="Language.Windows" xml:space="preserve">
     <value>Windows language</value>
@@ -320,6 +407,114 @@
   <data name="Password.Title" xml:space="preserve">
     <value>{0}: encrypted volume</value>
   </data>
+  <data name="Recovery.AlreadyRunning" xml:space="preserve">
+    <value>Another recovery is already running. Wait until it finishes.</value>
+  </data>
+  <data name="Recovery.ChooseDisk" xml:space="preserve">
+    <value>Damaged disk</value>
+  </data>
+  <data name="Recovery.ChooseTarget" xml:space="preserve">
+    <value>Copy to</value>
+  </data>
+  <data name="Recovery.CloseText" xml:space="preserve">
+    <value>It can keep going after this window closes; you get a notification when it finishes. "{0}" in the notification area menu opens this window again.</value>
+  </data>
+  <data name="Recovery.Copying" xml:space="preserve">
+    <value>Copying: {0:N0} / {1:N0} files, {2} / {3}</value>
+  </data>
+  <data name="Recovery.Counting" xml:space="preserve">
+    <value>Counting files…</value>
+  </data>
+  <data name="Recovery.DoneHeading" xml:space="preserve">
+    <value>Recovery finished</value>
+  </data>
+  <data name="Recovery.DoneNotice" xml:space="preserve">
+    <value>Recovery finished. Read completely: {0:N0}, incomplete: {1:N0}, from old records: {2:N0}.</value>
+  </data>
+  <data name="Recovery.EjectBusy" xml:space="preserve">
+    <value>Files are being recovered from {0}. If you eject now, recovery stops halfway.</value>
+  </data>
+  <data name="Recovery.EndedChanged" xml:space="preserve">
+    <value>Another program changed the contents of the disk.</value>
+  </data>
+  <data name="Recovery.EndedDiskGone" xml:space="preserve">
+    <value>The disk was removed or its connection was lost.</value>
+  </data>
+  <data name="Recovery.EndedService" xml:space="preserve">
+    <value>The Hashido service ended the recovery. You can start it again.</value>
+  </data>
+  <data name="Recovery.EndedSleep" xml:space="preserve">
+    <value>The computer went to sleep.</value>
+  </data>
+  <data name="Recovery.ExitText" xml:space="preserve">
+    <value>If Hashido closes now, recovery stops halfway. The files copied so far stay where they are.</value>
+  </data>
+  <data name="Recovery.Intro" xml:space="preserve">
+    <value>Hashido copies the files it can read to another disk and never writes to the damaged one. It does not bring back deleted files. If the disk clicks or keeps disconnecting, stop and take it to a specialist.</value>
+  </data>
+  <data name="Recovery.NoDisks" xml:space="preserve">
+    <value>No Mac disk or removable disk is connected. Connect the disk; it appears here within a few seconds.</value>
+  </data>
+  <data name="Recovery.NoTarget" xml:space="preserve">
+    <value>Choose a folder on another disk.</value>
+  </data>
+  <data name="Recovery.NothingFound" xml:space="preserve">
+    <value>No Mac volume with readable files was found on this disk.</value>
+  </data>
+  <data name="Recovery.ReadOnlyFirst" xml:space="preserve">
+    <value>Writing is allowed on this disk. Choose "Back to read-only" first, then try again.</value>
+  </data>
+  <data name="Recovery.Reading" xml:space="preserve">
+    <value>Reading folders…</value>
+  </data>
+  <data name="Recovery.Remaining" xml:space="preserve">
+    <value>About {0} left</value>
+  </data>
+  <data name="Recovery.Retrying" xml:space="preserve">
+    <value>Trying the skipped areas again…</value>
+  </data>
+  <data name="Recovery.RunningHeading" xml:space="preserve">
+    <value>Recovery is still running</value>
+  </data>
+  <data name="Recovery.ScanOffer" xml:space="preserve">
+    <value>Some records on the disk could not be read. Scanning the whole disk may find more files.</value>
+  </data>
+  <data name="Recovery.ScanTime" xml:space="preserve">
+    <value>This takes about {0}, longer if the disk is failing.</value>
+  </data>
+  <data name="Recovery.Scanning" xml:space="preserve">
+    <value>Scanning the whole disk: {0} / {1}</value>
+  </data>
+  <data name="Recovery.Searching" xml:space="preserve">
+    <value>Looking for a Mac volume…</value>
+  </data>
+  <data name="Recovery.StoppedHeading" xml:space="preserve">
+    <value>Recovery stopped before it finished</value>
+  </data>
+  <data name="Recovery.Title" xml:space="preserve">
+    <value>Recover files from a damaged disk</value>
+  </data>
+  <data name="Recovery.Unrecognized" xml:space="preserve">
+    <value>no Mac partition found</value>
+  </data>
+  <data name="Recovery.UpdateBlocked" xml:space="preserve">
+    <value>The update cannot be installed while files are being recovered. Try again when recovery finishes.</value>
+  </data>
+  <data name="Recovery.VolumeAllOld" xml:space="preserve">
+    <value>its newest record could not be read; all files come from old records</value>
+  </data>
+  <data name="Recovery.VolumeLost" xml:space="preserve">
+    <value>A volume whose record could not be found</value>
+  </data>
+  <data name="Recovery.VolumeNoPassword" xml:space="preserve">
+    <value>skipped, no password given</value>
+  </data>
+  <data name="Recovery.Volumes" xml:space="preserve">
+    <value>Volumes to copy</value>
+  </data>
+  <data name="Recovery.WriteBlocked" xml:space="preserve">
+    <value>Files are being recovered from this disk. Writing can be allowed when recovery finishes.</value>
+  </data>
   <data name="Release.Changed" xml:space="preserve">
     <value>was changed by another program (e.g. reformatted); the drive was removed</value>
   </data>
@@ -364,6 +559,12 @@
   </data>
   <data name="Settings.CheckNow" xml:space="preserve">
     <value>Check now</value>
+  </data>
+  <data name="Settings.DamagedHeading" xml:space="preserve">
+    <value>Damaged disk</value>
+  </data>
+  <data name="Settings.DamagedText" xml:space="preserve">
+    <value>If a Mac disk does not open or some of its files cannot be read, Hashido can copy the readable files to another disk.</value>
   </data>
   <data name="Settings.Design" xml:space="preserve">
     <value>Design</value>
@@ -464,6 +665,9 @@
   <data name="Tray.MenuEject" xml:space="preserve">
     <value>{0}{1}: safely eject</value>
   </data>
+  <data name="Tray.MenuEjectImage" xml:space="preserve">
+    <value>{0}{1}: eject</value>
+  </data>
   <data name="Tray.MenuNoDisk" xml:space="preserve">
     <value>No Mac disk attached</value>
   </data>
@@ -502,6 +706,9 @@
   </data>
   <data name="Update.ConfirmHeading" xml:space="preserve">
     <value>Install {0} {1}?</value>
+  </data>
+  <data name="Update.ConfirmImages" xml:space="preserve">
+    <value>Open disk images are closed too.</value>
   </data>
   <data name="Update.ConfirmText" xml:space="preserve">
     <value>Attached Mac disks are safely ejected first. Windows will ask for permission to install.</value>
@@ -599,5 +806,86 @@ Writing is EXPERIMENTAL. Make sure you have a backup of your important files.
   </data>
   <data name="Write.RemountedReadOnly" xml:space="preserve">
     <value>The disk was mounted read-only again.</value>
+  </data>
+  <data name="Recovery.Folder" xml:space="preserve">
+    <value>Hashido recovery {0}</value>
+  </data>
+  <data name="Recovery.ReportFile" xml:space="preserve">
+    <value>Hashido recovery report.txt</value>
+  </data>
+  <data name="Recovery.IncompleteMark" xml:space="preserve">
+    <value> (incomplete)</value>
+  </data>
+  <data name="Recovery.UnnamedVolume" xml:space="preserve">
+    <value>Unnamed volume</value>
+  </data>
+  <data name="Recovery.NothingRead" xml:space="preserve">
+    <value>nothing could be read</value>
+  </data>
+  <data name="Recovery.MissingPart" xml:space="preserve">
+    <value>{0}: {1} of {2} missing</value>
+  </data>
+  <data name="Recovery.ReportTitle" xml:space="preserve">
+    <value>Hashido recovery report, {0}</value>
+  </data>
+  <data name="Recovery.ReportStopped" xml:space="preserve">
+    <value>Recovery was stopped before it finished; the files below were copied up to that point.</value>
+  </data>
+  <data name="Recovery.ReportStoppedBy" xml:space="preserve">
+    <value>Recovery stopped before it finished: {0}</value>
+  </data>
+  <data name="Recovery.ReportComplete" xml:space="preserve">
+    <value>Read completely: {0:N0}</value>
+  </data>
+  <data name="Recovery.ReportIncomplete" xml:space="preserve">
+    <value>Incomplete: {0:N0} (the missing parts are filled with zeros)</value>
+  </data>
+  <data name="Recovery.ReportOld" xml:space="preserve">
+    <value>From old records: {0:N0} (of these, incomplete: {1:N0})</value>
+  </data>
+  <data name="Recovery.ReportUnread" xml:space="preserve">
+    <value>Could not be read at all, not copied: {0:N0}</value>
+  </data>
+  <data name="Recovery.ReportNotWritten" xml:space="preserve">
+    <value>Could not be written to the destination: {0:N0}</value>
+  </data>
+  <data name="Recovery.ReportWarning" xml:space="preserve">
+    <value>"Read completely" does not mean the content is correct: Mac disks keep no mark that verifies file content. Open and check your important files. Files from old records may be outdated or may contain parts of other files.</value>
+  </data>
+  <data name="Recovery.ListIncomplete" xml:space="preserve">
+    <value>Incomplete files:</value>
+  </data>
+  <data name="Recovery.ListUnread" xml:space="preserve">
+    <value>Files that could not be read:</value>
+  </data>
+  <data name="Recovery.ListNotWritten" xml:space="preserve">
+    <value>Files that could not be written to the destination:</value>
+  </data>
+  <data name="Recovery.ListFolders" xml:space="preserve">
+    <value>Folders where some files may be missing from the list:</value>
+  </data>
+  <data name="Recovery.ListOld" xml:space="preserve">
+    <value>Files from old records:</value>
+  </data>
+  <data name="Recovery.ListComplete" xml:space="preserve">
+    <value>Files read completely:</value>
+  </data>
+  <data name="Recovery.TargetOnSource" xml:space="preserve">
+    <value>The destination is on the disk being recovered. Choose a folder on another disk: writing there would overwrite the files you want back.</value>
+  </data>
+  <data name="Recovery.TargetUnknown" xml:space="preserve">
+    <value>Windows cannot tell which disk this folder is on, so it could be the disk being recovered. Choose a folder on another disk.</value>
+  </data>
+  <data name="Recovery.TargetFull" xml:space="preserve">
+    <value>There is not enough space at the destination: {0} needed, {1} free.</value>
+  </data>
+  <data name="Recovery.TargetFat32" xml:space="preserve">
+    <value>The destination is formatted as FAT32, which cannot hold files larger than 4 GB. Choose a folder on an NTFS or exFAT disk.</value>
+  </data>
+  <data name="Recovery.ReportRecordsLost" xml:space="preserve">
+    <value>Some records of the disk are lost: there may be files that appear in none of the lists here.</value>
+  </data>
+  <data name="Recovery.ListSameFolder" xml:space="preserve">
+    <value>Folders that are another place of a folder already copied (copied once):</value>
   </data>
 </root>

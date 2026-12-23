@@ -45,7 +45,7 @@ internal sealed record ShotOptions(string Png, string View, string Fake, string?
 /// (<see cref="Look.Refresh"/>) çağrılır, aynı pencere yeniden çekilir (açık/koyu yeniden başlatmadan; Ek A R2 ⟳).
 /// <para>Görünümler: main, settings, settings-update (Güncellemeler kartında "Kur"; -narrow: en dar pencere), flyout, write, write-many, eject-busy, update, inform, details, about, unlock, unlock-wrong,
 /// unlock-saved-invalid, hello, consent, sent. Senaryolar: mixed, multi, busy, empty, down (hizmeti başlat düğmesi), down-off (düğmesiz),
-/// hfs, hfs-only (APFS'siz HFS+ disk satırı), model (aygıt adlı başlık), connecting, readme (README görselleri:
+/// broken (hiçbir birimi açılamayan disk), hfs, hfs-only (APFS'siz HFS+ disk satırı), model (aygıt adlı başlık), connecting, readme (README görselleri:
 /// adlar ve sayılar dile göre; <c>localization-tool/v180/readme-shots.ps1</c>).</para>
 /// </summary>
 internal static class ShotRig
@@ -93,16 +93,19 @@ internal static class ShotRig
 
     private static async Task ShootAsync(ShotOptions o)
     {
-        var channel = new FakeChannel(o.Fake);
+        var channel = new FakeChannel(o.Fake) { Recovery = o.View };
         var services = new TrayServices(channel, new CredentialStore($"HashidoShot/{Guid.NewGuid():N}/"),
             () => Task.FromResult(HelloAvailability.Available), (_, _) => Task.FromResult(HelloResult.Canceled), _ => { },
             drive => channel.Space(drive),
             // 1.9.6: "down" hizmeti başlatılabilir gösterir; "down-off" devre dışı ya da kurulum sürüyor (düğme yok)
-            ServiceStartable: () => o.Fake == "down");
+            ServiceStartable: () => o.Fake == "down", NewImageHost: () => new FakeImage());
         var host = new WpfUiHost();
         // Mantığın kendiliğinden açtığı parola penceresi (sahte kilitli birim) beklemesin: düzenekte hemen vazgeçilir
         var app = new AppController(new NoPrompts(host), SynchronizationContext.Current!, services);
         if (o.Fake != "connecting") await app.PollAsync();
+        // 1.9.8: açık disk görüntüleri (disklerin altında; "images-only": takılı disk yok; "down" + görüntü: hizmet kapalı)
+        if (o.Fake.StartsWith("images", StringComparison.Ordinal))
+            foreach (string path in FakeImage.Paths) _ = app.OpenImageAsync(path, null, reveal: false);
         app.WatchSpace(host, true);
         await Task.Delay(300); // alan sorguları (arka planda) dönsün
 
@@ -127,6 +130,7 @@ internal static class ShotRig
             case "main-support":  // 1.9.5 P2: destek satırı (sorunsuz liste için --fake readme)
             case "settings":
             case "settings-support":
+            case "settings-damaged": // 1.9.8: "Bozuk disk" kartı
             case "settings-notify":
             case "settings-update":
             case "settings-update-narrow":
@@ -159,6 +163,11 @@ internal static class ShotRig
                     Descendants(main).OfType<ActionButton>().First(b => b.IsVisible && AutomationName(b) == WinText.U("Action.Sponsor")).BringIntoView();
                     await Task.Delay(500);
                 }
+                if (o.View == "settings-damaged")
+                {
+                    Descendants(main).OfType<ActionButton>().First(b => b.IsVisible && AutomationName(b) == WinText.U("Action.RecoverFiles")).BringIntoView();
+                    await Task.Delay(500);
+                }
                 if (o.View.StartsWith("settings-update", StringComparison.Ordinal)) // Güncellemeler kartı görünür yere kaydırılır
                 {
                     Descendants(main).OfType<ActionButton>().First(b => b.IsVisible && AutomationName(b) == WinText.U("Action.Install")).BringIntoView();
@@ -171,6 +180,17 @@ internal static class ShotRig
                 flyout.ShowForShot();
                 await Task.Delay(900);
                 target = flyout;
+                break;
+            case "recover":         // 1.9.8: kurtarma penceresinin sayfaları (akış gerçek, hizmet sahte)
+            case "recover-empty":
+            case "recover-problem":
+            case "recover-scan":
+            case "recover-decide":
+            case "recover-done":
+                var recovery = RecoverAsync(app, o.View);
+                if (await Task.WhenAny(recovery, dialogShown.Task) == recovery) await recovery; // hata yutulup zaman aşımına dönmesin
+                target = await dialogShown.Task;
+                await Task.Delay(o.View switch { "recover-scan" => 7500, "recover-decide" or "recover-done" => 3000, _ => 900 }); // kalan süre 5 sn sonra yazılır
                 break;
             case "hello":
                 target = await HelloOwnerWindow.ShowAsync(WinText.U("Hello.Unlock", "Archive, Vault"));
@@ -191,6 +211,17 @@ internal static class ShotRig
             await Task.Delay(900);
             await CaptureAsync(target, Path.Combine(Path.GetDirectoryName(Path.GetFullPath(o.Png))!, Path.GetFileNameWithoutExtension(o.Png) + "-switched.png"));
         }
+    }
+
+    private static async Task RecoverAsync(AppController app, string view)
+    {
+        await app.RecoverAsync();
+        if (app.Recovery.Disks is not [var first, ..]) return;
+        await app.Recovery.SelectDiskAsync(first.Id);
+        if (view == "recover") return;
+        // Hedef gerçek bir klasör: "recover-problem"da sahte disk o klasörün diskidir (ret metni), öbürlerinde başka bir numara
+        await app.Recovery.SetTargetAsync(FakeChannel.RecoveryTarget);
+        if (view != "recover-problem") await app.Recovery.StartAsync();
     }
 
     private static string AutomationName(DependencyObject o) => System.Windows.Automation.AutomationProperties.GetName(o);
@@ -264,8 +295,10 @@ internal static class ShotRig
         int sw = w * 8 / 10, sh = hgt * 8 / 10;
         var px = new byte[sw * sh * 4];
         new FormatConvertedBitmap(shot, PixelFormats.Bgra32, null, 0).CopyPixels(new Int32Rect(x + w / 10, y + hgt / 10, sw, sh), px, sw * 4, 0);
-        for (int i = 4; i < px.Length; i += 4)
-            if (px[i] != px[0] || px[i + 1] != px[1] || px[i + 2] != px[2]) return; // istemci alanı çizilmiş
+        // Yazı onlarca ara ton bırakır; birkaç düz renk yalnız zemindir (sayfası değişen pencerenin yazısız karesi, 1.9.8)
+        var colors = new HashSet<int>();
+        for (int i = 0; i < px.Length; i += 4)
+            if (colors.Add(px[i] | px[i + 1] << 8 | px[i + 2] << 16) && colors.Count > 8) return; // istemci alanı çizilmiş
         var content = new RenderTargetBitmap(w, hgt, dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
         content.Render(target);
         var dv = new DrawingVisual();
@@ -301,7 +334,7 @@ internal static class ShotRig
                     problems.Add($"{(t.TextTrimming != TextTrimming.None ? "trimmed" : "clipped")}: \"{shown}\" ({t.ActualWidth:0} px)");
             }
             // Düğmenin metni düğmeye sığıyor mu (1.9.6: metnin kendi genişliği sığar görünürken düğme onu kesiyordu)
-            if (o is ButtonBase cb && cb.IsVisible && cb.ActualWidth > 0 && (cb.Content as string ?? (cb.Content as TextBlock)?.Text) is { Length: > 0 } label)
+            if (o is ButtonBase { Content: not TextBlock { TextWrapping: TextWrapping.Wrap } } cb && cb.IsVisible && cb.ActualWidth > 0 && (cb.Content as string ?? (cb.Content as TextBlock)?.Text) is { Length: > 0 } label)
             {
                 var natural = new FormattedText(label, CultureInfo.CurrentUICulture, cb.FlowDirection,
                     new Typeface(cb.FontFamily, cb.FontStyle, cb.FontWeight, cb.FontStretch), cb.FontSize, Brushes.Black, VisualTreeHelper.GetDpi(cb).PixelsPerDip);
@@ -355,7 +388,14 @@ internal static class ShotRig
         // 1.9.6: sonraki adımı söyleyen hata kutuları (en uzunları)
         "inform-write-failed" => host.InformAsync(null, WinText.U("Write.EnableFailedTitle"), WinText.U("Write.EnableFailed", CoreText.U("Error.ChecksumMismatch")), InformIcon.Info),
         "inform-eject-failed" => host.InformAsync(null, null, WinText.U("Eject.Failed"), InformIcon.Warning),
+        // 1.9.8: açılamayan disk görüntüsü ve güncellemenin onayı (görüntüler de kapanır)
+        "inform-image" => host.InformAsync(null, WinText.U("Image.OpenFailed", "Installer 2027.dmg"), new ApfsException(ApfsErrorCode.Unsupported, CoreText.U("Image.NewBundle")).Message, InformIcon.Warning),
+        "eject-image" => host.ConfirmAsync(null, WinText.U("Eject.BusyHeading"), WinText.U("Image.Busy", "Installer 2027.dmg", "M: \"Installer\""), WinText.U("Action.EjectAnyway"), ConfirmTone.Alert),
+        "update-images" => host.ConfirmAsync(null, WinText.U("Update.ConfirmHeading", Branding.ProductName, "1.9.9"), WinText.U("Update.ConfirmTextService") + "\n\n" + WinText.U("Update.ConfirmImages"), WinText.U("Action.Install"), ConfirmTone.Caution),
         "details" => app.ShowDetailsAsync(null, new VolumeStatus(1, "System data", VolumeStatus.Failed, null, null, FakeChannel.FailedText)),
+        // 1.9.8: bozuk birimin Ayrıntı'sında "Dosyaları kurtar…"; kurtarma sürerken pencereyi kapatma sorusu
+        "details-recover" => app.ShowDetailsAsync(null, new VolumeStatus(1, "System data", VolumeStatus.Failed, null, null, FakeChannel.FailedText, Damaged: true), disk),
+        "recover-close" => host.ChooseAsync(null, WinText.U("Recovery.RunningHeading"), WinText.U("Recovery.CloseText", WinText.U("Action.RecoverFiles")), WinText.U("Action.ContinueInBackground"), WinText.U("Action.StopRecovery"), ConfirmTone.Caution),
         // 1.9.4: Mac'in çipiyle şifrelenmiş birimin Ayrıntı'sı
         "details-chip" => app.ShowDetailsAsync(null, FakeChannel.ChipVolume()),
         "about" => MessageWindow.AboutAsync(null, "1.8.0"),
@@ -445,9 +485,30 @@ internal sealed class NoPrompts(IUiHost inner) : IUiHost
     public Task<bool> ConfirmAsync(object? owner, string heading, string text, string proceed, ConfirmTone tone) => inner.ConfirmAsync(owner, heading, text, proceed, tone);
     public Task<int?> ChooseAsync(object? owner, string heading, string text, string first, string second, ConfirmTone tone) => inner.ChooseAsync(owner, heading, text, first, second, tone);
     public Task InformAsync(object? owner, string? heading, string text, InformIcon icon) => inner.InformAsync(owner, heading, text, icon);
+    public Task<bool> InformWithActionAsync(object? owner, string? heading, string text, string action) => inner.InformWithActionAsync(owner, heading, text, action);
+    public void ShowRecovery(RecoveryFlow flow) => inner.ShowRecovery(flow);
     public Task<PasswordAnswer?> AskPasswordAsync(PasswordRequest request) => Task.FromResult<PasswordAnswer?>(null);
     public Task<T> RunWithHelloOwnerAsync<T>(string message, Func<IntPtr, Task<T>> verify) => verify(IntPtr.Zero);
     public void Notify(string text, NoticeLevel level) { }
+}
+
+/// <summary>Düzeneğin sahte görüntü süreci (1.9.8): dosya adına göre bağlı, içeriği değişen ya da hâlâ açılan görüntü.</summary>
+internal sealed class FakeImage : Apfs.Windows.Images.IImageHost
+{
+    public static readonly string[] Paths = [@"C:\Downloads\Installer 2027.dmg", @"Z:\Backups\MacBook.sparsebundle", @"Z:\Backups\Old.sparseimage"];
+
+    public event Action<Apfs.Windows.Images.ImageReply?>? Received;
+    public void Start() { }
+    public void Dispose() { }
+    public bool WaitForExit(TimeSpan limit) => true;
+
+    public void Send(Apfs.Windows.Images.ImageRequest r)
+    {
+        if (r.Op != Apfs.Windows.Images.ImageRequest.Open || r.Path == Paths[2]) return;
+        Received?.Invoke(new(Apfs.Windows.Images.ImageReply.Mounted, r.Seq, r.Path == Paths[0]
+            ? [new(0, "Installer", VolumeStatus.Mounted, "M:", null, null, Format: VolumeStatus.HfsPlus)]
+            : [new(0, "Time Machine Backups", VolumeStatus.Mounted, "L:", null, null, Snapshots: 24, SnapshotFolder: VolumeStatus.TimeMachineFolder), new(1, "Vault", VolumeStatus.NeedsPassword, null, null, null)]));
+    }
 }
 
 /// <summary>Düzeneğin sahte hizmet kanalı: senaryoya göre durum; öbür istekler yanıtsız.</summary>
@@ -461,11 +522,57 @@ internal sealed class FakeChannel(string scenario) : ITrayChannel
 
     public Task<T?> SendAsync<T>(Request request, TimeSpan timeout)
     {
-        if (scenario is "down" or "down-off") throw new TimeoutException();
+        if (scenario is "down" or "down-off" or "images-down") throw new TimeoutException();
+        if (request.Op.StartsWith("recover-", StringComparison.Ordinal)) return Task.FromResult((T?)Recover(request));
         if (request.Op != "status") return Task.FromResult<T?>(default);
         object status = new StatusResponse(Disks(), [], 0);
         return Task.FromResult((T?)status);
     }
+
+    /// <summary>Kurtarma penceresinin görünümü (1.9.8; <c>--view recover…</c>).</summary>
+    public string Recovery { get; init; } = "";
+
+    /// <summary>Kopyalanan sahte dosyaların hedefi; "recover-done" gerçekten birkaç küçük dosya kopyalar.</summary>
+    public static string RecoveryTarget => s_target.Value;
+
+    private static readonly Lazy<string> s_target = new(() =>
+    {
+        string folder = Directory.CreateTempSubdirectory("hashido-shot-").FullName;
+        AppDomain.CurrentDomain.ProcessExit += (_, _) => { try { Directory.Delete(folder, recursive: true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } };
+        return folder;
+    });
+
+    private object? Recover(Request r)
+    {
+        // Hedefin bulunduğu gerçek disk: yalnız "recover-problem"da kurtarılan disk odur
+        int own = 90;
+        if (Recovery == "recover-problem")
+            for (int n = 0; n < 32; n++)
+                try { Apfs.Windows.Recovery.RecoveryTarget.Check(n, null, RecoveryTarget); }
+                catch (ApfsException) { own = n; break; }
+        string id = $"PhysicalDrive{own}";
+        string drive = Path.Combine(RecoveryTarget, "kaynak");
+        switch (r.Op)
+        {
+            case "recover-list":
+                return new RecoveryListResponse(Recovery == "recover-empty" ? [] :
+                    [new(id, id, WinText.U("Disk.PhysicalName", 6, "250 GB"), true, false), .. Recovery == "recover-problem" ? [] : new RecoverableDisk[] { new("PhysicalDrive8", "PhysicalDrive8", "SanDisk Extreme 55AE (931 GB)", false, false) }]);
+            case "recover-start" when Recovery == "recover-done":
+                Directory.CreateDirectory(drive);
+                for (int i = 0; i < 12; i++) File.WriteAllText(Path.Combine(drive, $"{i}.txt"), "x");
+                goto default;
+            case "recover-folders": return new RecoveryFoldersResponse(["/a"]);
+            case "recover-stop" or "recover-retry": return new UnlockResponse(false, "");
+            default:
+                if (Recovery == "recover-scan") return new RecoveryStatus("s", RecoveryStatus.Scanning, (long)(DateTime.UtcNow - _started).TotalSeconds * 40_000_000 + 60_000_000_000, 250_000_000_000);
+                if (Recovery == "recover-done") return new RecoveryStatus("s", RecoveryStatus.Ready, Volumes: [new(0, 0, "Photos", RecoveryVolumeStatus.Ready, drive, RecordsLost: true)]);
+                return new RecoveryStatus("s", RecoveryStatus.Ready, Volumes:
+                    [new(0, 0, "Photos", RecoveryVolumeStatus.Ready, "R:"), new(0, 1, "Archive", RecoveryVolumeStatus.Ready, "S:", AllOld: true), new(0, 2, "Vault", RecoveryVolumeStatus.Skipped), new(0, 3, "", RecoveryVolumeStatus.Lost)],
+                    CanScan: true, ScanSeconds: 7800);
+        }
+    }
+
+    private readonly DateTime _started = DateTime.UtcNow;
 
     /// <summary>1.9.7: yalnız HFS+ birimi olan disk.</summary>
     private static DiskStatus HfsDisk() => new("PhysicalDrive7", @"\\.\PhysicalDrive7", WinText.U("Disk.PhysicalName", 7, "465 GB"),
@@ -473,8 +580,22 @@ internal sealed class FakeChannel(string scenario) : ITrayChannel
 
     private List<DiskStatus> Disks() => scenario switch
     {
-        "empty" => [],
+        "empty" or "images-only" => [],
+        "images" => [HfsDisk()],
         "hfs-only" => [HfsDisk()],
+        // 1.9.8: hiçbir birimi açılamayan disk ("Dosyaları kurtar…" satırın altında)
+        "broken" => [new("PhysicalDrive6", @"\\.\PhysicalDrive6", WinText.U("Disk.PhysicalName", 6, "250 GB"), []), HfsDisk()],
+        // 1.9.8: Time Machine diski (yedek sayısı bağlantı), tek yedekli ve başka anlık görüntülü birimler
+        "snapshots" =>
+        [
+            new("4", @"\\.\PhysicalDrive4", "Disk 4 (931 GB)",
+                [new(0, "Time Machine Backups", VolumeStatus.Mounted, "T:", null, null, Snapshots: 124, SnapshotFolder: VolumeStatus.TimeMachineFolder)]),
+            new("5", @"\\.\PhysicalDrive5", "Disk 5 (465 GB)",
+            [
+                new(0, "Macintosh HD - Data", VolumeStatus.Mounted, "S:", null, null, Snapshots: 1, SnapshotFolder: VolumeStatus.TimeMachineFolder),
+                new(1, "Photos", VolumeStatus.Mounted, "F:", null, null, Snapshots: 3, SnapshotFolder: "Snapshots"),
+            ]),
+        ],
         // 1.9.7: karışık disk (yazmaya açılabilen APFS bölümü + düğmesiz HFS+ bölümü + açılamayan HFS+ bölümü) ve altında HFS+ disk
         "hfs" =>
         [

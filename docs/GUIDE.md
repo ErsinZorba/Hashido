@@ -22,17 +22,21 @@ Plug the disk in and within a few seconds it shows up in File Explorer with a dr
 | Simple interface | A main window and a small panel in the notification area: disks, "Open", "Unlock", "Safely eject" |
 | Multiple volumes | Each user volume gets its own drive letter; macOS internal volumes (Preboot, Recovery…) are hidden |
 | HFS+ disks (read-only) | Disks in the Mac's earlier format, Mac OS Extended: journaled or not, case-sensitive or not (1.9.7) |
+| Time Machine and snapshots (read-only) | Every backup under its date in a "Time Machine" folder on the drive (1.9.8) |
+| Mac disk images (read-only) | `.dmg`, `.sparseimage` and `.sparsebundle` files, also password-protected, open as a drive (1.9.8) |
 | Encrypted volumes (experimental) | The tray icon asks for the password (with its hint); it is saved only if you choose "Remember on this computer" |
-| Compressed files | zlib, LZVN, LZFSE (macOS transparent compression) |
+| Compressed files | zlib, LZVN, LZFSE, LZBITMAP (macOS transparent compression) |
 | Unicode names | Accented and non-Latin names; the Mac's NFD form; characters forbidden on Windows (`: ? *` …) |
 | Large files | Over 4 GB, fragmented and sparse files |
 | Damaged disks | The program does not crash; it tells you what happened in plain words; intact volumes still open |
+| Recovering files | Copies the files that can still be read from a damaged disk to another disk, with a report (1.9.8) |
 | 10 interface languages | English, Türkçe, Deutsch, Français, Español, Português (Brasil), Italiano, 日本語, 简体中文, 한국어 |
 
 ## Installation
-Run `Hashido-Setup-1.9.7.exe` and follow the wizard (Next › Install › Finish). Windows 10/11 (64-bit) is all you need;
+Run `Hashido-Setup-1.9.8.exe` and follow the wizard (Next › Install › Finish). Windows 10/11 (64-bit) is all you need;
 nothing else has to be installed: .NET comes with the program, and if the [WinFsp](https://winfsp.dev) driver is missing the wizard
 installs it too. After installation, **Hashido** is in the Start menu and the tray icon starts automatically at every sign-in.
+Setup also adds Hashido to the "Open with" list of `.dmg` and `.sparseimage` files; the program that opens them now does not change.
 
 - **Processor:** x64 (Intel/AMD). On Windows 11 on ARM (ARM64) the program runs through Windows' built-in x64 emulation;
   there is no separate ARM64 package.
@@ -51,12 +55,12 @@ deleted for the account that uninstalls; downloaded updates (`C:\ProgramData\Has
 - **Main window** (Start menu, or "Open main window" in the tray menu): each attached Mac disk is listed with its name and
   **Safely eject** next to it; below it, one row per volume with its drive letter, a thin bar with the free space ("153 GB free of
   465 GB"; red when less than 10% is free) and one button: **Open** (opens it in File Explorer), **Unlock** if it is encrypted,
-  **Details** if it could not be opened. "Scan again" and "Settings" are the icon buttons at the top. Closing the window does not
+  **Details** if it could not be opened. "Open disk image…", "Scan again" and "Settings" are the icon buttons at the top. Closing the window does not
   close the program; the disks stay mounted and the program keeps running in the notification area. A Mac disk formatted as
   HFS+ (Mac OS Extended) opens the same way (1.9.7); its row says "Read-only · HFS+" and there is no **Allow writing** button for
   it. If the background service is not running, the window says so and, unless the service is disabled, offers **Start the service** (Windows asks for permission).
 - **Tray panel**: left-click the Hashido icon (the red seal) next to the clock; the same actions in a small panel. The right-click
-  menu has "Open main window", "safely eject" for each disk, "Scan again", "Open log" and "Exit".
+  menu has "Open main window", "safely eject" for each disk, "Scan again", "Open disk image…", "Recover files…", "Open log" and "Exit".
 - **Appearance:** two designs, Windows 11 (Windows' own look and accent color; the default) and Hashido (paper and ink), each light
   or dark. Choose them under Settings (the gear icon) › Appearance; changing the design restarts the program, light and dark switch at once. With the
   theme set to "Match Windows" (the default), the program follows Windows' app mode (Settings › Personalization › Colors) and
@@ -90,6 +94,63 @@ deleted for the account that uninstalls; downloaded updates (`C:\ProgramData\Has
 
 <p align="center"><img src="images/en/designs.png" width="720" alt="The main window in the Windows 11 design (top) and the Hashido design (bottom), light and dark"></p>
 <p align="center"><img src="images/en/password.png" width="400" alt="Password window for the encrypted volume Archive, with its hint"></p>
+
+## Time Machine and snapshots
+When you connect an APFS Time Machine disk, its drive has a folder named `Time Machine` with one folder per backup, named by its date and time
+(for example `2026-12-21 10.30`; 1.9.8). Open a date to see the Mac as it was then, and copy the files you need. The row
+of the volume shows how many backups there are ("Read-only · 24 backups"); clicking the number opens the folder.
+
+- An encrypted backup disk is opened with its password first (**Unlock**), like any other encrypted volume.
+- Other volumes can have snapshots too, for example the ones macOS keeps on a Mac's own startup disk. There the folder (`Time Machine`, or
+  `Snapshots` if none of them belongs to Time Machine) is not listed on the drive, so that copying the whole drive does not copy the same
+  files many times; the number in the row opens it.
+- Copying a whole backup drive copies every date in full and can need many times the space the disk uses. Copy the folders you need instead.
+- Older Time Machine disks in HFS+ format keep their backups as ordinary folders under `Backups.backupdb`; those open as before.
+
+## Disk images (.dmg, .sparseimage, .sparsebundle)
+Hashido opens the Mac's disk image files as a read-only drive (1.9.8). There are several ways to open one:
+- the **Open disk image…** icon at the top of the main window: "Image file" for `.dmg` and `.sparseimage`, "Bundle folder" for
+  `.sparsebundle` (on Windows a bundle is an ordinary folder),
+- dragging the file or the bundle folder onto the main window,
+- **Open disk image…** in the tray menu,
+- **Open with › Hashido** in File Explorer, for `.dmg` and `.sparseimage` files.
+
+The image appears under the disks with its volumes and a drive letter (M: if it is free); **Eject** closes it. If the image is protected with a
+password, Hashido asks for it; this password is never saved. The image file itself is never changed.
+
+- An image opens under your own Windows account, not in the background service, and only you, administrators and Windows itself can reach its
+  drive. It closes when you exit Hashido.
+- If the image was downloaded from the internet, the files you copy out of it carry the same mark, so Windows warns you before running them.
+- The image can be on a network drive, for example a Time Machine backup kept there as a `.sparsebundle`. If the Mac changes it while it is open, its drive closes and opens
+  again with the new contents once the changes stop.
+- If the image is on a Mac disk, **Safely eject** for that disk closes the image first.
+
+## Recovering files from a damaged disk
+If a Mac disk does not open or some of its files cannot be read, **Recover files…** copies what can still be read to another disk (1.9.8). Hashido
+never writes to the damaged disk. You find it in the **Details** of a damaged volume that could not be opened, under a disk whose volumes
+could not be found, in **Settings › Damaged disk** and in the tray menu.
+
+1. Choose the damaged disk and a folder on **another** disk, then click **Start**. Hashido refuses a folder on the damaged disk itself, because
+   writing there would overwrite the files you want back.
+2. If some records of the disk could not be read, Hashido offers to **scan the whole disk** and says about how long it takes. The scan can find
+   more files.
+3. The files are copied to a new folder named `Hashido recovery` with the date. When it is done you see the totals and can open the folder and
+   the report (`Hashido recovery report.txt`).
+
+The report counts the files separately:
+- **Read completely:** every part of the file was read, from the disk's newest records.
+- **Incomplete:** some parts could not be read; they are filled with zeros and "(incomplete)" is added to the file's name.
+- **From old records:** the newest record of the file is lost and an earlier one was used. These files are in the "Old records" folder; they may
+  be outdated or contain parts of other files.
+- Files that could not be read at all are not copied; the report lists them.
+
+"Read completely" does not mean the content is correct: Mac disks keep no mark that verifies file content. Open and check your important files.
+
+- Recovery does **not** bring back deleted files, and it copies the current state of the disk, not the earlier dates in Time Machine.
+- If the disk clicks or keeps disconnecting, stop: every further read can damage it more. Take it to a data recovery specialist.
+- An encrypted volume needs its password here too, unless it is already unlocked.
+- While files are being recovered the volumes that could be read have temporary drive letters, the computer does not go to sleep by itself and updates wait. You can close the window
+  and let it go on in the background; a notification tells you when it is finished.
 
 ## Language
 The program starts in the Windows display language (English, Turkish, German, French, Spanish, Brazilian Portuguese, Italian,
@@ -129,13 +190,13 @@ read-only again.
   first **Unlock** it, then **Allow writing**. While writing is allowed, a locked volume cannot be unlocked: first choose
   **Back to read-only**.
 - These stay read-only, and the reason is shown under the volume: volumes whose macOS encryption has not finished or was changed later, volumes encrypted
-  by hardware (T2/Apple Silicon) or with per-file keys, disks with snapshots (e.g. Time Machine), macOS system/backup volumes, Fusion
+  by hardware (T2/Apple Silicon) or with per-file keys, disks with snapshots (e.g. Time Machine; they can be read), macOS system/backup volumes, Fusion
   Drive, volumes with a quota (and, in a partition with several volumes, a reserved size), and disks whose internal structure shows
   an inconsistency. One such volume keeps its whole partition read-only.
 - Files created with "Duplicate" on the Mac (clones) and files macOS stores compressed (mostly application and system files) can
   be edited since 1.9.4: on the first change a clone gets its own copy (the other copy stays as it was), and a compressed file is
-  stored uncompressed from then on. A file compressed with an unsupported method, or larger than 4 GiB uncompressed, stays
-  read-only: when you try to save over it, Windows says "access denied" (edit a copy).
+  stored uncompressed from then on. A file compressed with LZBITMAP or an unsupported method, one larger than 4 GiB uncompressed, and one
+  whose content is only in the cloud stay read-only: when you try to save over such a file, Windows says "access denied" (edit a copy).
 - Files deleted in File Explorer go to the Windows Recycle Bin (1.9.4), which keeps them in a hidden folder on the disk. You can
   turn this off in **Settings › Writable disks**; then deleting is permanent and Windows asks "permanently delete?" (as on a USB
   stick). A file larger than the Recycle Bin's size is deleted permanently, as on any drive.
@@ -174,8 +235,10 @@ If the disk is reformatted by another program (Rufus, Disk Management…) while 
   consistency). When a damaged structure is found, the program does not crash; it tells you what happened in plain words.
 - If an HFS+ disk was unplugged from the Mac without ejecting, its last changes may still be waiting in the disk's journal. Hashido
   applies them in memory only, while reading; nothing is written to the disk.
+- Disk images are opened by a separate `apfs` process under your own account, one for each image; the background service
+  never reads image files. Recovery reads the disk with read permission only, and the copying is done under your account.
 - Components: `apfs-service` (LocalSystem service: finds and mounts disks), `apfs-tray` (main window, tray icon and panel, password
-  window, notifications), `apfs` (command-line tool).
+  window, notifications), `apfs` (command-line tool; also opens disk images for the tray program).
 - WinFsp - Windows File System Proxy, Copyright (C) Bill Zissimopoulos — <https://github.com/winfsp/winfsp>. The setup wizard
   contains WinFsp's unmodified official installer package (GPLv3 + FLOSS exception; see `THIRD_PARTY_NOTICES.md`).
 
@@ -189,8 +252,11 @@ apfs check <source> --full [--gizle]   Full structural check: owner of every blo
 apfs check <source> --gate             The write gate's decision for this disk and its reasons (read-only)
 apfs dump <source> [path]              Development: internal structure dump (with a path, that file's raw records)
 apfs mount <source> [X:]               Manual mount (Ctrl+C unmounts); --all for internal volumes
+apfs recover <source> <folder>         Copies the readable files of a damaged disk to a folder on another disk; --deep scans the whole partition
 ```
-`<source>`: a disk image file or `\\.\PhysicalDriveN` (requires administrator). For encrypted volumes `--password-prompt`.
+`<source>`: a disk image (`.dmg`, `.sparseimage`, `.sparsebundle` or a raw image) or `\\.\PhysicalDriveN` (requires administrator). For
+encrypted volumes and images `--password-prompt`. `--partition N` and `--volume N` choose one partition or volume (`info` always shows all volumes). `info` also lists the snapshots
+(Time Machine backups) of a volume; `ls`, `extract` and `mount` open one with `--snapshot <name or number>`.
 `check` and `dump` work on APFS only; the other commands also read HFS+.
 After installation the tool is not added to PATH; run it with its full path: `& "C:\Program Files\Hashido\apfs.exe" info \\.\PhysicalDrive2`
 (after an upgrade from 1.3.0 or earlier: `C:\Program Files\APFS for Windows\apfs.exe`).
@@ -210,13 +276,16 @@ After installation the tool is not added to PATH; run it with its full path: `& 
 
 ## Compressed files
 macOS stores many files transparently compressed. These files look and open normally on Windows too; their sizes are shown
-uncompressed. A file compressed with an unsupported method (e.g. LZBITMAP) appears in the list, gives a "The request is not
-supported" error when opened, and the reason is written to the log.
+uncompressed. A file compressed with an unknown method appears in the list, gives a "The request is not supported" error when opened,
+and the reason is written to the log. The same goes for a file whose content is not on the disk, only in the cloud (for example iCloud
+Drive): download it on the Mac first.
 
 ## Not supported
 Writing to a locked encrypted volume; changing the password of an encrypted volume, encrypting/decrypting;
-repair, formatting; snapshots and the Time Machine structure; Fusion Drive; the sealed macOS system volume; DMG/sparsebundle files;
-writing to HFS+ disks, encrypted HFS+ volumes, the older HFS format used before 1998; hardware encryption of Apple Silicon/T2 internal disks.
+repair, formatting; bringing back deleted files; Fusion Drive; the sealed macOS system volume; writing to HFS+ disks, encrypted HFS+
+volumes, the older HFS format used before 1998; hardware encryption of Apple Silicon/T2 internal disks. Disk images: writing to them, ASIF images
+(new in macOS 26), the newer `.sparsebundle` format, images split into several files (`.dmgpart`), images that open with a certificate and
+images from very old Mac OS X versions.
 
 ## Code signing
 Releases are not code-signed yet, so Windows shows a SmartScreen warning ("Windows protected your PC") when you run the setup. An application to

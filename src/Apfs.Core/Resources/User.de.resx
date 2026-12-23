@@ -120,6 +120,27 @@
   <data name="Gate.WriteBlocker" xml:space="preserve">
     <value>Der Datenträger verwendet eine Funktion, die diese Version nicht auf dem neuesten Stand halten kann ({0}); das Schreiben wurde nicht aktiviert.</value>
   </data>
+  <data name="Image.Asif" xml:space="preserve">
+    <value>ASIF-Images, die es seit macOS 26 gibt, können noch nicht geöffnet werden</value>
+  </data>
+  <data name="Image.Encrypted" xml:space="preserve">
+    <value>das Image selbst ist mit einem Passwort geschützt</value>
+  </data>
+  <data name="Image.MultiPart" xml:space="preserve">
+    <value>dieses Image ist auf mehrere Dateien (.dmgpart) verteilt; fügen Sie sie zuerst auf dem Mac zusammen</value>
+  </data>
+  <data name="Image.NewBundle" xml:space="preserve">
+    <value>dieses Image-Bundle liegt in einem neueren Mac-Format vor, das noch nicht geöffnet werden kann</value>
+  </data>
+  <data name="Image.NoPassphrase" xml:space="preserve">
+    <value>dieses Image wird mit einem Zertifikat geöffnet, nicht mit einem Passwort</value>
+  </data>
+  <data name="Image.OldEncryption" xml:space="preserve">
+    <value>dieses Image ist mit dem alten Verfahren von Mac OS X 10.4 und älter verschlüsselt; konvertieren Sie es zuerst auf einem Mac</value>
+  </data>
+  <data name="Image.OldFormat" xml:space="preserve">
+    <value>dies ist ein sehr altes DMG-Format; konvertieren Sie es zuerst auf einem Mac</value>
+  </data>
   <data name="Mount.WinFspMissing" xml:space="preserve">
     <value>WinFsp ist nicht installiert. So installieren Sie es: winget install WinFsp.WinFsp</value>
   </data>
@@ -131,6 +152,9 @@
   </data>
   <data name="Partition.Unpartitioned" xml:space="preserve">
     <value>nicht partitionierter APFS-Container</value>
+  </data>
+  <data name="Volume.ContentNotOnDisk" xml:space="preserve">
+    <value>der Inhalt der Datei liegt nicht auf diesem Datenträger, sondern nur in der Cloud (z. B. iCloud Drive); laden Sie sie zuerst auf dem Mac herunter</value>
   </data>
   <data name="Volume.RoleBackup" xml:space="preserve">
     <value>Sicherung</value>
@@ -158,5 +182,11 @@
   </data>
   <data name="Volume.RoleVm" xml:space="preserve">
     <value>Virtueller Speicher</value>
+  </data>
+  <data name="Recovery.LostFolder" xml:space="preserve">
+    <value>Verlorene Dateien</value>
+  </data>
+  <data name="Recovery.OldFolder" xml:space="preserve">
+    <value>Alte Einträge</value>
   </data>
 </root>

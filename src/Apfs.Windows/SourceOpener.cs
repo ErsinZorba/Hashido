@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Apfs.Container;
 using Apfs.Hfs;
+using Apfs.Images;
 using Apfs.IO;
 using Apfs.Partitions;
 
@@ -32,16 +33,18 @@ public static partial class SourceOpener
         return m.Success ? int.Parse(m.Groups[1].Value) : null;
     }
 
-    public static IBlockDevice OpenDevice(string source) =>
-        ParsePhysicalDrive(source) is int n ? new RawDiskDevice(n) : new FileImageDevice(source);
+    /// <summary>Fiziksel disk ya da disk görüntüsü (ham, DMG, .sparseimage, .sparsebundle). <paramref name="imagePassword"/> yalnız görüntünün
+    /// kendisi parolalıysa sorulur. Görüntüyü burada açan, dosyanın içeriğini kendi hesabıyla ayrıştırır: SYSTEM hizmeti bu yolu kullanmaz.</summary>
+    public static IBlockDevice OpenDevice(string source, Func<string?>? imagePassword = null) =>
+        ParsePhysicalDrive(source) is int n ? new RawDiskDevice(n) : DiskImage.Open(source, imagePassword);
 
     /// <summary>
     /// Kaynağın <paramref name="partitionIndex"/>. Mac bölümünü açar (1.9.7): önce APFS bölümleri, sonra HFS+ bölümleri sayılır — HFS+
     /// bölümü APFS bölümlerinin numarasını kaydırmaz (<see cref="OpenContainer(IBlockDevice, int, bool)"/> ve yazma aynı sırayı kullanır).
     /// </summary>
-    public static OpenedSource OpenVolumes(string source, int partitionIndex = 0)
+    public static OpenedSource OpenVolumes(string source, int partitionIndex = 0, Func<string?>? imagePassword = null)
     {
-        var device = OpenDevice(source);
+        var device = OpenDevice(source, imagePassword);
         try
         {
             var survey = PartitionLocator.Survey(device);

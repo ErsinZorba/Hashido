@@ -310,6 +310,19 @@ internal class DialogWindow : Window
         Height = Math.Ceiling(content) + frameH;
     }
 
+    /// <summary>İçerik değişti (kurtarma penceresinin sayfaları): boy yeniden hesaplanır, pencerenin ortası yerinde kalır.</summary>
+    protected void Refit()
+    {
+        IntPtr h = OpenWindows.Handle(this);
+        if (h == IntPtr.Zero || IsClosed || !IsLoaded) return;
+        double before = Height, scale = OpenWindows.Scale(h);
+        UpdateLayout(); // içerideki değişiklik köke yansısın: yoksa kökün ölçüsü önbellekten eski hâliyle gelir
+        FitSize();
+        if (Offscreen || Math.Abs(Height - before) < 1 || !GetWindowRect(h, out var r)) return;
+        var work = OpenWindows.WorkAreaOf(r);
+        Top = Math.Clamp(Top - (Height - before) / 2, work.Top / scale, Math.Max(work.Top, work.Bottom - Height * scale) / scale);
+    }
+
     /// <summary>
     /// Üst alanın en çok boyu; kaydırma alanından köke kadar ölçü geçersiz kılınır (yalnız alan geçersiz kalırsa aynı boyutla
     /// yapılan <c>Root.Measure</c> eski ölçüyü döndürüyordu).
@@ -340,6 +353,8 @@ internal class DialogWindow : Window
     /// <summary>Üst alan (içerik) + alt alan (düğmeler eşit genişlikte; tek düğme sağ yarıda).</summary>
     protected void Layout(UIElement body, params Button[] buttons)
     {
+        Root.Children.Clear(); // sayfaları değişen pencerede (kurtarma) önceki sayfanın yerine
+        Root.RowDefinitions.Clear();
         Root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         Root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         _bodyScroll = new ScrollViewer

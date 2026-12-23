@@ -197,6 +197,8 @@ internal sealed partial class MountManager
             if (!contentChanged) _hfsChanged.Remove(key); // çıkarıldı: aynı yere takılan disk (başkası da olabilir) bildirimini alsın
             RefreshNameClashes();
         }
+        // Okunan içerik değişiyor; çekilen diskin kurtarmasını kendi tutamağının olayı bitirir (bozuk diskte kimlik okunamaması çekilme değildir)
+        if (contentChanged) EndRecoveryOf(key, RecoveryJob.EndReason.Changed);
         disk.Released.Cancel(); // süren kilit açma (PBKDF2) sıradaki kayda geçmeden dursun
         bool abandoned, lostChanges = false;
         int sleepOutcome = SleepNone, plainWrites = 0;

@@ -52,8 +52,19 @@ internal sealed class DisksView
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top };
         _rescan = new ActionButton(WinText.U("Action.Rescan"), ButtonKind.Quiet, "", iconOnly: true, iconSize: 17) { BusyText = WinText.U("Action.Rescanning") };
         _rescan.Invoked += async () => await app.RescanAsync();
+        // Disk görüntüsü (1.9.8): dosya mı paket klasörü mü (Windows'un penceresi ikisini birden seçtirmez) küçük menüden
+        var image = new ActionButton(WinText.U("Action.OpenImage"), ButtonKind.Quiet, "\uE8E5", iconOnly: true, iconSize: 17);
+        var imageMenu = new ContextMenu
+        {
+            PlacementTarget = image, Placement = PlacementMode.Bottom, FontFamily = Look.BodyFont, FontSize = 14,
+            Language = XmlLanguage.GetLanguage(CultureInfo.CurrentUICulture.IetfLanguageTag),
+        };
+        imageMenu.Items.Add(ImageItem(WinText.U("Image.MenuFile"), () => ImagePicker.OpenFilesAsync(app, _main)));
+        imageMenu.Items.Add(ImageItem(WinText.U("Image.MenuFolder"), () => ImagePicker.OpenFoldersAsync(app, _main)));
+        image.Invoked += () => imageMenu.IsOpen = true;
         var settings = new ActionButton(WinText.U("Action.Settings"), ButtonKind.Quiet, "", iconOnly: true, iconSize: 17);
         settings.Invoked += main.OpenSettings;
+        buttons.Children.Add(image);
         buttons.Children.Add(_rescan);
         buttons.Children.Add(settings);
         Grid.SetColumn(buttons, 1);
@@ -175,6 +186,14 @@ internal sealed class DisksView
         if (!_foot.IsLoaded) return;
         _foot.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         _main.EnsureMinimumWidth(_foot.DesiredSize.Width + _rootMargin.Left + _rootMargin.Right);
+    }
+
+    private static MenuItem ImageItem(string text, Func<Task> open)
+    {
+        var item = new MenuItem { Header = new TextBlock { Text = text } };
+        System.Windows.Automation.AutomationProperties.SetName(item, text);
+        item.Click += (_, _) => UiKit.Later(async () => await open());
+        return item;
     }
 
     private static string CurrentVersion =>

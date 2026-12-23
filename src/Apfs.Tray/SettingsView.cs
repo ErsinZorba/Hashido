@@ -127,6 +127,12 @@ internal sealed class SettingsView
         body.Children.Add(Card(_recycleBin));
         body.Children.Add(Note(WinText.U("Settings.RecycleBinNote")));
 
+        // Bozuk disk (1.9.8): kurtarma penceresinin her zaman bulunan girişi (disk listede hiç görünmüyor olabilir)
+        body.Children.Add(Section(WinText.U("Settings.DamagedHeading")));
+        var recover = new ActionButton(WinText.U("Action.RecoverFiles")) { HorizontalAlignment = HorizontalAlignment.Left };
+        recover.Invoked += async () => await main.Controller.RecoverAsync();
+        body.Children.Add(Card(UiKit.Text(WinText.U("Settings.DamagedText"), 14), recover));
+
         // Raporlar (onay "evet" ise işaretli; Tamam yalnız açılıştaki hâlinden farklıysa yazar: N11)
         body.Children.Add(Section(WinText.U("Settings.ReportsHeading")));
         _reports = Check(WinText.U("Settings.Reports"), UserSettings.ReportsConsent == true);

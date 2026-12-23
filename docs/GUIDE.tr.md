@@ -22,17 +22,21 @@ Diski takarsınız, birkaç saniye içinde Dosya Gezgini'nde sürücü harfi ola
 | Sade arayüz | Ana pencere ve tepside küçük bir panel: diskler, "Aç", "Kilidi aç", "Güvenle çıkar" |
 | Birden çok birim | Her kullanıcı birimi ayrı sürücü harfi alır; macOS'un iç birimleri (Önyükleme, Kurtarma…) gizlenir |
 | HFS+ diskler (salt okunur) | Mac'in önceki biçimi Mac OS Genişletilmiş: günlüklü ya da günlüksüz, harf duyarlı ya da duyarsız (1.9.7) |
+| Time Machine ve anlık görüntüler (salt okunur) | Her yedek, sürücüdeki "Time Machine" klasöründe kendi tarihiyle (1.9.8) |
+| Mac disk görüntüleri (salt okunur) | `.dmg`, `.sparseimage` ve `.sparsebundle` dosyaları, parolalıları da, sürücü olarak açılır (1.9.8) |
 | Şifreli birimler (deneysel) | Tepsi simgesi parolayı sorar (ipucuyla); parola yalnız "Bu bilgisayarda hatırla" seçilirse kaydedilir |
-| Sıkıştırılmış dosyalar | zlib, LZVN, LZFSE (macOS'un şeffaf sıkıştırması) |
+| Sıkıştırılmış dosyalar | zlib, LZVN, LZFSE, LZBITMAP (macOS'un şeffaf sıkıştırması) |
 | Türkçe ve Unicode adlar | ç, ğ, ı, İ, ö, ş, ü; Mac'in NFD biçimi; Windows'ta yasak karakterler (`: ? *` …) |
 | Büyük dosyalar | 4 GB üstü, çok parçalı ve seyrek dosyalar |
 | Bozuk diskler | Program çökmez; ne olduğunu anlaşılır bir dille bildirir; sağlam birimler açılmaya devam eder |
+| Dosya kurtarma | Bozuk diskten hâlâ okunabilen dosyaları başka bir diske kopyalar, rapor verir (1.9.8) |
 | 10 arayüz dili | Türkçe, English, Deutsch, Français, Español, Português (Brasil), Italiano, 日本語, 简体中文, 한국어 |
 
 ## Kurulum
-`Hashido-Setup-1.9.7.exe` dosyasını çalıştırın ve sihirbazı izleyin (İleri › Kur › Son). Windows 10/11 (64 bit) yeter;
+`Hashido-Setup-1.9.8.exe` dosyasını çalıştırın ve sihirbazı izleyin (İleri › Kur › Son). Windows 10/11 (64 bit) yeter;
 başka bir şey kurmanız gerekmez: .NET programla birlikte gelir, [WinFsp](https://winfsp.dev) sürücüsü yoksa sihirbaz onu da kurar.
 Kurulumdan sonra Başlat menüsünde **Hashido** bulunur ve tepsi simgesi her oturumda kendiliğinden açılır.
+Kurulum, `.dmg` ve `.sparseimage` dosyalarının "Birlikte aç" listesine de Hashido'yu ekler; bu dosyaları bugün açan program değişmez.
 
 - **İşlemci:** x64 (Intel/AMD). ARM tabanlı Windows 11'de (ARM64) program Windows'un yerleşik x64 öykünmesiyle çalışır;
   ayrı bir ARM64 paketi yoktur.
@@ -50,13 +54,14 @@ kaldıran hesap için silinir; indirilmiş güncellemeler (`C:\ProgramData\Hashi
 ## Kullanım
 - **Ana pencere** (Başlat menüsü veya tepsi menüsünden "Ana pencereyi aç"): takılı her Mac diski adıyla ve yanında **Güvenle
   çıkar** ile listelenir; altında her birim için bir satır: sürücü harfi, boş alanı gösteren ince çubuk ("465 GB içinde 153 GB boş";
-  %10'dan az boşsa kırmızı) ve tek düğme: **Aç** (Gezgin'de açar), şifreliyse **Kilidi aç**, açılamadıysa **Ayrıntı**. "Yeniden tara"
-  ve "Ayarlar" üstteki simge düğmeleridir. Pencereyi kapatmak programı kapatmaz; diskler bağlı kalır ve program tepside çalışmaya
+  %10'dan az boşsa kırmızı) ve tek düğme: **Aç** (Gezgin'de açar), şifreliyse **Kilidi aç**, açılamadıysa **Ayrıntı**. "Disk görüntüsü aç…",
+  "Yeniden tara" ve "Ayarlar" üstteki simge düğmeleridir. Pencereyi kapatmak programı kapatmaz; diskler bağlı kalır ve program tepside çalışmaya
   devam eder. HFS+ (Mac OS Genişletilmiş) biçimli bir Mac diski de aynı şekilde açılır (1.9.7); satırında "Salt okunur · HFS+"
   yazar ve **Yazmaya izin ver** düğmesi yoktur. Arka plandaki hizmet çalışmıyorsa pencere bunu söyler ve hizmet devre dışı değilse **Hizmeti başlat** düğmesini gösterir (Windows
   izin ister).
 - **Tepsi paneli**: saatin yanındaki Hashido simgesine (kırmızı mühür) sol tıklayın; aynı işlemler küçük bir panelde. Sağ tık
-  menüsünde "Ana pencereyi aç", disk başına "güvenle çıkar", "Yeniden tara", "Günlüğü aç" ve "Çıkış" bulunur.
+  menüsünde "Ana pencereyi aç", disk başına "güvenle çıkar", "Yeniden tara", "Disk görüntüsü aç…", "Dosyaları kurtar…",
+  "Günlüğü aç" ve "Çıkış" bulunur.
 - **Görünüm:** iki tasarım, Windows 11 (Windows'un kendi görünümü ve vurgu rengi; varsayılan) ve Hashido (kâğıt ve mürekkep);
   ikisi de açık ya da koyu. Ayarlar (çark simgesi) › Görünüm'den seçilir; tasarım değişince program yeniden açılır, açık/koyu hemen değişir.
   Tema "Windows'a uy" iken (varsayılan) program Windows'un uygulama modunu izler (Ayarlar › Kişiselleştirme › Renkler) ve modu
@@ -90,6 +95,63 @@ kaldıran hesap için silinir; indirilmiş güncellemeler (`C:\ProgramData\Hashi
 
 <p align="center"><img src="images/tr/designs.png" width="720" alt="Ana pencere Windows 11 tasarımında (üstte) ve Hashido tasarımında (altta), açık ve koyu"></p>
 <p align="center"><img src="images/tr/password.png" width="400" alt="Şifreli Arşiv birimi için ipuçlu parola penceresi"></p>
+
+## Time Machine ve anlık görüntüler
+APFS biçimli bir Time Machine diski takınca sürücüsünde `Time Machine` adlı bir klasör olur; içinde her yedek için, tarihini ve saatini taşıyan
+bir klasör vardır (ör. `2026-12-21 10.30`; 1.9.8). Bir tarihi açın, Mac'in o günkü hâlini görün ve gereken dosyaları kopyalayın. Birimin satırında kaç
+yedek olduğu yazar ("Salt okunur · 24 yedek"); sayıya tıklayınca klasör açılır.
+
+- Şifreli yedek diskinde önce, öbür şifreli birimlerdeki gibi, parola girilir (**Kilidi aç**).
+- Başka birimlerde de anlık görüntü olabilir; ör. macOS'un Mac'in kendi başlangıç diskinde tuttukları. Orada klasör (`Time Machine` ya da hiçbiri Time
+  Machine'e ait değilse `Snapshots`) sürücüde listelenmez; böylece sürücünün tamamını kopyalarken aynı dosyalar defalarca kopyalanmaz. Satırdaki sayı klasörü açar.
+- Yedek sürücüsünün tamamını kopyalamak her tarihi baştan sona kopyalar ve diskte kaplanan yerin katlarını isteyebilir. Bunun yerine gereken
+  klasörleri kopyalayın.
+- HFS+ biçimli eski Time Machine diskleri yedeklerini `Backups.backupdb` altında sıradan klasörler olarak tutar; onlar eskisi gibi açılır.
+
+## Disk görüntüleri (.dmg, .sparseimage, .sparsebundle)
+Hashido, Mac'in disk görüntüsü dosyalarını salt okunur sürücü olarak açar (1.9.8). Açmanın birkaç yolu var:
+- ana pencerenin üstündeki **Disk görüntüsü aç…** simgesi: `.dmg` ve `.sparseimage` için "Görüntü dosyası", `.sparsebundle` için "Paket klasörü"
+  (paket Windows'ta sıradan bir klasördür),
+- dosyayı ya da paket klasörünü ana pencereye sürüklemek,
+- tepsi menüsünde **Disk görüntüsü aç…**,
+- `.dmg` ve `.sparseimage` dosyaları için Gezgin'de **Birlikte aç › Hashido**.
+
+Görüntü, birimleriyle disklerin altında görünür ve bir sürücü harfi alır (boşsa M:); **Çıkar** onu kapatır. Görüntü parolayla korunuyorsa
+Hashido parolasını sorar; bu parola hiçbir zaman kaydedilmez. Görüntü dosyasının kendisi hiç değişmez.
+
+- Görüntü arka plandaki hizmette değil, sizin Windows hesabınızda açılır; sürücüsüne yalnız siz, yöneticiler ve Windows'un kendisi erişebilir. Hashido'dan
+  çıkınca kapanır.
+- Görüntü internetten indirildiyse içinden kopyaladığınız dosyalar da aynı işareti taşır; Windows onları çalıştırmadan önce uyarır.
+- Görüntü bir ağ sürücüsünde durabilir; ör. orada `.sparsebundle` olarak tutulan bir Time Machine yedeği. Açıkken Mac onu değiştirirse sürücüsü kapanır,
+  değişiklikler bitince yeni içeriğiyle yeniden açılır.
+- Görüntü bir Mac diskindeyse o diskte **Güvenle çıkar** önce görüntüyü kapatır.
+
+## Bozuk diskten dosya kurtarma
+Bir Mac diski açılmıyorsa ya da bazı dosyaları okunamıyorsa **Dosyaları kurtar…** hâlâ okunabilenleri başka bir diske kopyalar (1.9.8). Hashido bozuk
+diske hiçbir şey yazmaz. Düğme, hasarlı olduğu için açılamayan birimin **Ayrıntı**'sında, birimleri bulunamayan diskin altında, **Ayarlar › Bozuk disk**'te ve tepsi
+menüsünde bulunur.
+
+1. Bozuk diski ve **başka** bir diskteki bir klasörü seçin, sonra **Başlat**'a tıklayın. Hashido bozuk diskin kendisindeki bir klasörü kabul etmez:
+   oraya yazmak, geri almak istediğiniz dosyaların üzerine yazardı.
+2. Diskin bazı kayıtları okunamadıysa Hashido **diskin tamamını taramayı** önerir ve yaklaşık ne kadar süreceğini söyler. Tarama daha çok dosya
+   bulabilir.
+3. Dosyalar, adı `Hashido kurtarma` ve tarih olan yeni bir klasöre kopyalanır. Bitince sayıları görür, klasörü ve raporu (`Hashido kurtarma
+   raporu.txt`) açabilirsiniz.
+
+Rapor dosyaları ayrı ayrı sayar:
+- **Tamamı okunan:** dosyanın her yeri, diskin en yeni kayıtlarından okundu.
+- **Eksik:** bazı yerleri okunamadı; oralar sıfırla dolduruldu ve dosyanın adına "(eksik)" eklendi.
+- **Eski kayıtlardan:** dosyanın en yeni kaydı kaybolmuş, daha eski bir kaydı kullanıldı. Bu dosyalar "Eski kayıtlar" klasöründedir; güncel olmayabilir
+  ya da başka dosyaların parçalarını içerebilir.
+- Hiç okunamayan dosyalar kopyalanmaz; raporda yazar.
+
+"Tamamı okunan" içeriğin doğru olduğu anlamına gelmez: Mac diskleri dosya içeriğini doğrulayan bir işaret tutmaz. Önemli dosyalarınızı açıp bakın.
+
+- Kurtarma silinmiş dosyaları **geri getirmez** ve diskin bugünkü hâlini kopyalar, Time Machine'deki eski tarihleri değil.
+- Disk tıkırdıyor ya da sık sık kopuyorsa durun: her okuma diski daha çok yıpratabilir. Diski bir veri kurtarma uzmanına götürün.
+- Şifreli birimin kilidi açık değilse parolası burada da gerekir.
+- Dosyalar kurtarılırken okunabilen birimler geçici sürücü harfleri alır, bilgisayar kendiliğinden uyumaz ve güncellemeler bekler. Pencereyi
+  kapatıp işi arka planda sürdürebilirsiniz; bitince bildirim gelir.
 
 ## Dil
 Program Windows'un görüntü dilinde açılır (Türkçe, İngilizce, Almanca, Fransızca, İspanyolca, Brezilya Portekizcesi, İtalyanca,
@@ -127,13 +189,14 @@ diski yeniden salt okunur bağlar.
   yazılır. İçindeki kilitli şifreli birim kilitli ve dokunulmadan kalır; ona da yazmak için önce **Kilidi aç**, sonra **Yazmaya izin
   ver**. Yazma açıkken kilitli birimin kilidi açılamaz: önce **Salt okunura dön**.
 - Şunlar salt okunur kalır ve nedeni birimin altında yazar: macOS'un şifreleme işlemi bitmemiş ya da şifrelemesi sonradan değiştirilmiş
-  birimler, donanımla (T2/Apple Silicon) veya dosya başına anahtarla şifrelenmiş birimler, anlık görüntüsü olan (ör. Time Machine)
-  diskler, macOS sistem/yedek birimleri, Fusion Drive, kotası olan birimler (birden çok birimli bölümde ayrılmış boyutu olanlar da)
+  birimler, donanımla (T2/Apple Silicon) veya dosya başına anahtarla şifrelenmiş birimler, anlık görüntüsü olan (ör. Time Machine;
+  okunabilirler) diskler, macOS sistem/yedek birimleri, Fusion Drive, kotası olan birimler (birden çok birimli bölümde ayrılmış boyutu olanlar da)
   ve iç yapısında tutarsızlık görülen diskler. Böyle bir birim bulunduğu bölümün tamamını salt okunur bırakır.
 - Mac'te "Çoğalt" ile oluşturulmuş (klon) dosyalar ve macOS'un sıkıştırarak sakladığı dosyalar (çoğunlukla uygulama ve sistem
   dosyaları) 1.9.4'ten beri düzenlenebilir: ilk değişiklikte klon kendi kopyasını alır (öbür kopya olduğu gibi kalır), sıkıştırılmış
-  dosya o andan sonra sıkıştırmasız saklanır. Desteklenmeyen bir yöntemle sıkıştırılmış ya da açılmış hâli 4 GiB'tan büyük dosya
-  salt okunur kalır: üzerine kaydedilmek istendiğinde Windows "erişim engellendi" der (kopyasını düzenleyin).
+  dosya o andan sonra sıkıştırmasız saklanır. LZBITMAP ile ya da desteklenmeyen bir yöntemle sıkıştırılmış, açılmış hâli
+  4 GiB'tan büyük ya da içeriği yalnız bulutta olan dosya salt okunur kalır: üzerine kaydedilmek istendiğinde Windows "erişim engellendi" der
+  (kopyasını düzenleyin).
 - Gezgin'de silinen dosyalar Windows'un Geri Dönüşüm Kutusu'na gider (1.9.4); kutu onları diskte gizli bir klasörde tutar. Bunu
   **Ayarlar › Yazılabilir diskler**'den kapatabilirsiniz; o zaman silme kalıcıdır ve Windows "kalıcı olarak silinsin mi?" diye
   sorar (USB bellekteki gibi). Kutunun boyutundan büyük dosya, her sürücüde olduğu gibi kalıcı olarak silinir.
@@ -171,8 +234,10 @@ Disk yazmaya açıksa kaydedilmemiş son değişiklikler, yeni içeriği bozmama
   Bozuk bir yapı bulunduğunda program çökmez; ne olduğunu anlaşılır bir dille söyler.
 - HFS+ bir disk Mac'ten çıkarılmadan çekildiyse son değişiklikleri diskin günlüğünde bekliyor olabilir. Hashido bunları okurken
   yalnız bellekte uygular; diske hiçbir şey yazılmaz.
+- Disk görüntülerini sizin hesabınızda çalışan ayrı bir `apfs` süreci açar, her görüntü için bir tane; arka plandaki hizmet
+  görüntü dosyalarını hiç okumaz. Kurtarma diski yalnız okuma izniyle okur, kopyalama sizin hesabınızla yapılır.
 - Bileşenler: `apfs-service` (LocalSystem hizmeti: diskleri bulur ve bağlar), `apfs-tray` (ana pencere, tepsi simgesi ve paneli,
-  parola penceresi, bildirimler), `apfs` (komut satırı aracı).
+  parola penceresi, bildirimler), `apfs` (komut satırı aracı; tepsi programı için disk görüntülerini de açar).
 - WinFsp - Windows File System Proxy, Copyright (C) Bill Zissimopoulos — <https://github.com/winfsp/winfsp>. Kurulum sihirbazı
   WinFsp'in değiştirilmemiş resmi kurulum paketini içerir (GPLv3 + FLOSS istisnası; bkz. `THIRD_PARTY_NOTICES.md`).
 
@@ -186,8 +251,11 @@ apfs check <kaynak> --full [--gizle]   Yapısal tam denetim: her bloğun sahibi,
 apfs check <kaynak> --gate             Yazma kapısının bu disk için kararı ve nedenleri (salt okunur)
 apfs dump <kaynak> [yol]               Geliştirme: iç yapı dökümü (yol verilirse o dosyanın ham kayıtları)
 apfs mount <kaynak> [X:]               Elle bağlama (Ctrl+C ile ayır); iç birimler için --all
+apfs recover <kaynak> <klasör>         Bozuk diskin okunabilen dosyalarını başka bir diskteki klasöre kopyalar; --deep bölümün tamamını tarar
 ```
-`<kaynak>`: disk görüntüsü dosyası veya `\\.\PhysicalDriveN` (yönetici gerekir). Şifreli birimler için `--password-prompt`.
+`<kaynak>`: disk görüntüsü (`.dmg`, `.sparseimage`, `.sparsebundle` ya da ham görüntü) veya `\\.\PhysicalDriveN` (yönetici gerekir). Şifreli
+birimler ve görüntüler için `--password-prompt`. `--partition N` ve `--volume N` tek bir bölümü ya da birimi seçer (`info` her zaman bütün birimleri gösterir). `info` birimin
+anlık görüntülerini (Time Machine yedekleri) de listeler; `ls`, `extract` ve `mount` birini `--snapshot <ad ya da sıra>` ile açar.
 `check` ve `dump` yalnız APFS'te çalışır; öbür komutlar HFS+'ı da okur.
 Kurulumdan sonra araç PATH'e eklenmez; tam yoluyla çalıştırın: `& "C:\Program Files\Hashido\apfs.exe" info \\.\PhysicalDrive2`
 (1.3.0 ya da daha eski sürümden yükselttiyseniz: `C:\Program Files\APFS for Windows\apfs.exe`).
@@ -207,12 +275,15 @@ Kurulumdan sonra araç PATH'e eklenmez; tam yoluyla çalıştırın: `& "C:\Prog
 
 ## Sıkıştırılmış dosyalar
 macOS birçok dosyayı şeffaf biçimde sıkıştırarak saklar. Bu dosyalar Windows'ta da normal görünür ve açılır; boyutları açılmış
-halleriyle gösterilir. Desteklenmeyen bir yöntemle (ör. LZBITMAP) sıkıştırılmış bir dosya listede görünür, açılmak istendiğinde
-"İstek desteklenmiyor" hatası verir ve nedeni günlüğe yazılır.
+halleriyle gösterilir. Bilinmeyen bir yöntemle sıkıştırılmış dosya listede görünür, açılmak istendiğinde "İstek
+desteklenmiyor" hatası verir ve nedeni günlüğe yazılır. İçeriği diskte değil, yalnız bulutta olan dosyada da (ör. iCloud
+Drive) aynısı olur: önce Mac'te indirin.
 
 ## Desteklenmeyenler
-Kilitli şifreli birime yazma; şifreli birimin parolasını değiştirme, şifreleme/şifre çözme; onarım, biçimlendirme; anlık görüntüler (snapshot) ve Time Machine yapısı;
-Fusion Drive; mühürlü macOS sistem birimi; DMG/sparsebundle dosyaları; HFS+ disklere yazma, şifreli HFS+ birimleri, 1998 öncesinin eski HFS biçimi; Apple Silicon/T2 dahili disk donanım şifrelemesi.
+Kilitli şifreli birime yazma; şifreli birimin parolasını değiştirme, şifreleme/şifre çözme; onarım, biçimlendirme; silinmiş
+dosyaları geri getirme; Fusion Drive; mühürlü macOS sistem birimi; HFS+ disklere yazma, şifreli HFS+ birimleri, 1998 öncesinin eski HFS biçimi;
+Apple Silicon/T2 dahili disk donanım şifrelemesi. Disk görüntülerinde: onlara yazma, ASIF görüntüleri (macOS 26 ile geldi), daha yeni `.sparsebundle` biçimi, birden çok dosyaya
+bölünmüş (`.dmgpart`), sertifikayla açılan ve çok eski Mac OS X sürümlerinden kalma görüntüler.
 
 ## Kod imzalama
 Sürümler henüz kod imzalı değil; bu yüzden kurulumu çalıştırdığınızda Windows bir SmartScreen uyarısı ("Windows kişisel bilgisayarınızı korudu") gösterir.

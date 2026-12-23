@@ -707,10 +707,11 @@ public sealed class ApfsWritableFileSystem : FileSystemBase, IDisposable
                 xattr = WindowsPath.FindStream(_view, ino.Id, stream) ?? throw new ApfsException(ApfsErrorCode.NotFound, fileName);
             }
             bool isDirectory = ino.IsDirectory && xattr is null; // akış klasör değildir
+            if (xattr is null && ino.IsDataless && _view.GetFileSize(ino) == 0) ApfsFileSystem.RequireContentOnDisk(_view, ino, name, createOptions, grantedAccess);
             // Akış (1.9.4): ana dosyanın içerik kuralı (açılamayan sıkıştırma/tuhaf ad); veri akışında saklanan (macOS'un büyük) xattr da
             // bu sürümde yazılmaz
             bool readOnlyContent = !canonical || _vol.IsContentReadOnly(ino.Id) || (xattr is not null && !IsEmbeddedStream(ino.Id, xattr));
-            // macOS'un bu sürümün açamadığı türde sıkıştırdığı dosya (klon ve açılabilen sıkıştırılmış 1.9.4'ten beri yazılabilir) ve adı eşlemeden geri dönmeyen (tuhaf) dosya: içeriğe yazma erişimi AÇIKÇA
+            // İçeriği yalnız bulutta olan dosya, macOS'un bu sürümün açamadığı türde sıkıştırdığı dosya (klon ve açılabilen sıkıştırılmış 1.9.4'ten beri yazılabilir) ve adı eşlemeden geri dönmeyen (tuhaf) dosya: içeriğe yazma erişimi AÇIKÇA
             // istenmişse açılışta reddedilir (Windows'un READONLY
             // dosyasındaki gibi); yoksa açılış başarılı olur ve ilk yazma uygulamaya "Bad file descriptor" gibi anlaşılmaz bir hatayla
             // düşer. MAXIMUM_ALLOWED gibi yazma istemeyen açılış ise açılır, yalnız o tanıtıcıdan içerik değişikliği reddedilir

@@ -12,6 +12,9 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
+  <data name="Adc.Invalid" xml:space="preserve">
+    <value>ADC data is corrupt</value>
+  </data>
   <data name="BTree.InvalidFixedKvSize" xml:space="preserve">
     <value>B-tree fixed key/value size invalid (block {0})</value>
   </data>
@@ -56,6 +59,9 @@
   </data>
   <data name="Bin.RecordBoundsExceeded" xml:space="preserve">
     <value>record bounds exceeded ({0}+{1} &gt; {2})</value>
+  </data>
+  <data name="Bzip2.Invalid" xml:space="preserve">
+    <value>bzip2 data is corrupt: {0}</value>
   </data>
   <data name="Check.AllocCount" xml:space="preserve">
     <value>{0}: allocated block counter {1}, counted {2}</value>
@@ -894,6 +900,9 @@
   <data name="Decmpfs.InvalidHeader" xml:space="preserve">
     <value>compression header (decmpfs) invalid</value>
   </data>
+  <data name="Decmpfs.LzbitmapShort" xml:space="preserve">
+    <value>LZBITMAP data shorter than expected</value>
+  </data>
   <data name="Decmpfs.LzfseShort" xml:space="preserve">
     <value>LZFSE data shorter than expected</value>
   </data>
@@ -1218,6 +1227,42 @@
   <data name="Hfs.Wrapper" xml:space="preserve">
     <value>HFS wrapper points outside the partition ({0}, {1} bytes)</value>
   </data>
+  <data name="Image.BundleInvalid" xml:space="preserve">
+    <value>the sparse bundle is corrupt: {0}</value>
+  </data>
+  <data name="Image.BundleType" xml:space="preserve">
+    <value>this kind of image bundle is not known</value>
+  </data>
+  <data name="Image.Changed" xml:space="preserve">
+    <value>the disk image changed while it was open</value>
+  </data>
+  <data name="Image.ChunkType" xml:space="preserve">
+    <value>compression type {0} in the disk image is not known</value>
+  </data>
+  <data name="Image.Cipher" xml:space="preserve">
+    <value>disk image encryption (version {0}, algorithm {1}, {2} bits) is not supported</value>
+  </data>
+  <data name="Image.DmgInvalid" xml:space="preserve">
+    <value>the DMG structure is corrupt: {0}</value>
+  </data>
+  <data name="Image.EncryptionInvalid" xml:space="preserve">
+    <value>the encryption header of the disk image is corrupt: {0}</value>
+  </data>
+  <data name="Image.KeyWrap" xml:space="preserve">
+    <value>key protection of the disk image (method {0}, algorithm {1}, {2} bits) is not supported</value>
+  </data>
+  <data name="Image.NotDescribed" xml:space="preserve">
+    <value>the disk image does not say what is at offset {0}</value>
+  </data>
+  <data name="Image.PlistInvalid" xml:space="preserve">
+    <value>the property list of the disk image is corrupt: {0}</value>
+  </data>
+  <data name="Image.SparseIndex" xml:space="preserve">
+    <value>the sparse image continues in a way that is not known</value>
+  </data>
+  <data name="Image.SparseInvalid" xml:space="preserve">
+    <value>the sparse image structure is corrupt: {0}</value>
+  </data>
   <data name="Io.DeviceClosed" xml:space="preserve">
     <value>device closed</value>
   </data>
@@ -1241,6 +1286,21 @@
   </data>
   <data name="Io.WriteOutsidePartition" xml:space="preserve">
     <value>write outside partition bounds: {0}+{1}</value>
+  </data>
+  <data name="Lzbitmap.ChunkInvalid" xml:space="preserve">
+    <value>LZBITMAP chunk invalid</value>
+  </data>
+  <data name="Lzbitmap.InvalidHeader" xml:space="preserve">
+    <value>LZBITMAP signature not found</value>
+  </data>
+  <data name="Lzbitmap.InvalidMatchDistance" xml:space="preserve">
+    <value>LZBITMAP match distance invalid ({0})</value>
+  </data>
+  <data name="Lzbitmap.OutputExceedsExpected" xml:space="preserve">
+    <value>LZBITMAP output exceeds the expected size</value>
+  </data>
+  <data name="Lzbitmap.UnexpectedEnd" xml:space="preserve">
+    <value>LZBITMAP stream ended unexpectedly</value>
   </data>
   <data name="Lzfse.BitCountsInvalid" xml:space="preserve">
     <value>LZFSE bit counts invalid</value>
@@ -1527,8 +1587,23 @@
   <data name="Stats.Line" xml:space="preserve">
     <value>{0,-22} {1,9:N0} calls  {2,10:N1} ms total  {3,8:N1} µs/call{4}</value>
   </data>
+  <data name="Volume.SnapshotMismatch" xml:space="preserve">
+    <value>snapshot "{0}" does not match its volume</value>
+  </data>
+  <data name="Volume.SnapshotRecordShort" xml:space="preserve">
+    <value>snapshot record too short</value>
+  </data>
+  <data name="Volume.SnapshotsBeingDeleted" xml:space="preserve">
+    <value>{0} snapshots are being deleted or merged by macOS and are not shown</value>
+  </data>
+  <data name="Volume.SnapshotsUnreadable" xml:space="preserve">
+    <value>snapshot list could not be read: {0}</value>
+  </data>
+  <data name="Volume.TooManySnapshots" xml:space="preserve">
+    <value>more than {0} snapshots; the rest are not shown</value>
+  </data>
   <data name="VolWriter.CompressedReadOnly" xml:space="preserve">
-    <value>This file was compressed by macOS with a method this version cannot unpack (LZBITMAP, deduplication), is larger than 4 GiB unpacked, or its compression is damaged; copy the file and edit the copy</value>
+    <value>This file was compressed by macOS with a method this version does not rewrite (LZBITMAP, deduplication), is larger than 4 GiB unpacked, or its compression is damaged; copy the file and edit the copy</value>
   </data>
   <data name="VolWriter.DirectoryId" xml:space="preserve">
     <value>directory {0}</value>
@@ -1728,6 +1803,12 @@
   <data name="Write.WrongObjectType" xml:space="preserve">
     <value>block {0}: wrong object type</value>
   </data>
+  <data name="Xz.Invalid" xml:space="preserve">
+    <value>xz data is corrupt: {0}</value>
+  </data>
+  <data name="Xz.Unsupported" xml:space="preserve">
+    <value>xz feature not supported: {0}</value>
+  </data>
   <data name="Zlib.BlockCountMismatch" xml:space="preserve">
     <value>zlib block count does not match file size</value>
   </data>
@@ -1766,5 +1847,17 @@
   </data>
   <data name="VolWriter.XattrStreamReadOnly" xml:space="preserve">
     <value>extended attribute "{0}" is stored in a data stream and cannot be changed in this version</value>
+  </data>
+  <data name="Recovery.MissingRecord" xml:space="preserve">
+    <value>the record for this part of the file is lost (bytes {0}–{1})</value>
+  </data>
+  <data name="Recovery.TooManyFiles" xml:space="preserve">
+    <value>too many files to recover with this much memory (needs {0} MB, {1} MB available)</value>
+  </data>
+  <data name="Recovery.Unreadable" xml:space="preserve">
+    <value>the disk could not read this place (offset {0})</value>
+  </data>
+  <data name="Recovery.LeafLostLater" xml:space="preserve">
+    <value>a folder record block that was readable before can no longer be read ({0})</value>
   </data>
 </root>

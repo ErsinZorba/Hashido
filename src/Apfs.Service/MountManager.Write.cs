@@ -40,6 +40,8 @@ internal sealed partial class MountManager
                     return enable ? new UnlockResponse(false, WinText.U("Write.HfsReadOnly")) : new UnlockResponse(true, WinText.U("Write.AlreadyReadOnly"));
                 if (!disk.Containers.ContainsKey(container) && !disk.Writes.ContainsKey(container))
                     return new UnlockResponse(false, WinText.U("Write.NoSuchPartition"));
+                // Yazmak, okunmakta olan eski kayıtların üstüne yazardı (1.9.8)
+                if (enable && IsRecovering(diskKey)) return new UnlockResponse(false, WinText.U("Recovery.WriteBlocked"));
                 bool writable = disk.Writes.ContainsKey(container);
                 if (enable == writable)
                     return new UnlockResponse(true, enable ? WinText.U("Write.AlreadyWritable") : WinText.U("Write.AlreadyReadOnly"));

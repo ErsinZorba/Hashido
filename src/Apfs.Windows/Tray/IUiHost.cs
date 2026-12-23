@@ -44,6 +44,21 @@ public interface IUiHost
     Task InformAsync(object? owner, string? heading, string text, InformIcon icon);
 
     /// <summary>
+    /// Uyarı kutusu, yanında soruna özgü bir eylemle (1.9.8; "Ayrıntı"da "Dosyaları kurtar…"). Eyleme basıldıysa true; "Tamam", Esc, Enter ve kapatma false.
+    /// </summary>
+    async Task<bool> InformWithActionAsync(object? owner, string? heading, string text, string action)
+    {
+        await InformAsync(owner, heading, text, InformIcon.Warning);
+        return false;
+    }
+
+    /// <summary>
+    /// Kurtarma penceresini gösterir, açıksa öne getirir (1.9.8). Kalıcı DEĞİL: iş saatler sürebilir, öbür pencereler kullanılır. Pencere durumunu
+    /// akıştan çizer, kapanmadan önce ona sorar (<see cref="RecoveryFlow.MayCloseAsync"/>).
+    /// </summary>
+    void ShowRecovery(RecoveryFlow flow) { }
+
+    /// <summary>
     /// Şifreli birimin parola penceresi (her zaman sahipsiz: ekranın ortasında, en üstte). İptal (Esc, kapatma) → null.
     /// "Kilidi aç" → pencere HEMEN kapanır, cevap döner (kilit açma beklenirken pencere yok).
     /// </summary>

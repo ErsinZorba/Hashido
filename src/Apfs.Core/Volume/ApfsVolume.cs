@@ -12,9 +12,10 @@ public sealed class ApfsVolume : IFileVolume
     private readonly BTree.BTree _fsTree;
 
     // Önbellekler (disk salt okunur açıldığı için hiç bayatlamaz; sınırlar yalnızca bellek içindir).
-    private readonly LruCache<ulong, Inode> _inodes = new(65_536);
-    private int _dirCapacity = DirectoryIndex.CompactThreshold;
-    private LruCache<ulong, DirectoryIndex> _dirs = new(DirectoryIndex.CompactThreshold, d => d.Entries.Count + 1); // toplam girdi sayısı
+    // Anlık görüntüde (1.9.8) küçük: canlı birimle birlikte birkaçı açık durabilir.
+    private readonly LruCache<ulong, Inode> _inodes;
+    private int _dirCapacity;
+    private LruCache<ulong, DirectoryIndex> _dirs; // toplam girdi sayısı
     /// <summary>
     /// Klasör önbelleğine sığmayan (500.000 ya da daha çok girdili) son klasörün sıkı dizini: tek yuva, yenisi eskisinin
     /// yerine geçer. Önceden böyle bir klasörde her ad araması klasörün tamamını yeniden tarayıp dizinliyordu (Gezgin'de O(n²)).
@@ -23,12 +24,25 @@ public sealed class ApfsVolume : IFileVolume
     private volatile LargeDirectory? _largeDir;
     private sealed record LargeDirectory(ulong Id, DirectoryIndex Index);
     internal const int MaxLargeDirectoryEntries = 2_000_000;
-    private readonly LruCache<ulong, FileExtent[]> _extents = new(1_000_000, e => e.Length + 1);    // toplam extent sayısı
+    private readonly LruCache<ulong, FileExtent[]> _extents;    // toplam extent sayısı
+
+    /// <summary>Nesne haritasından okunacak en yeni işlem: canlı birimde kapsayıcının checkpoint'i, anlık görüntüde onunki.</summary>
+    private readonly ulong _xid;
+    /// <summary>Anlık görüntüde canlı birim (<see cref="OpenSnapshot"/>): nesne haritası ve şifreleyici onundur.</summary>
+    private readonly ApfsVolume? _live;
+    private readonly bool _ownsLive;
 
     private ApfsVolume(ApfsContainer container, ulong oid, ulong paddr, byte[] sb, Func<VolumeLockInfo, string?>? passwordProvider,
-        Apfs.Crypto.VolumeKey? key = null)
+        Apfs.Crypto.VolumeKey? key = null, ApfsVolume? live = null, ulong xid = 0, bool ownsLive = false, SalvageSource? salvage = null)
     {
         _container = container;
+        _live = live;
+        _ownsLive = ownsLive;
+        _xid = live is null ? container.Xid : xid;
+        _inodes = new(live is null ? 65_536 : 8_192);
+        _dirCapacity = live is null ? DirectoryIndex.CompactThreshold : 100_000;
+        _dirs = new(_dirCapacity, d => d.Entries.Count + 1);
+        _extents = new(live is null ? 1_000_000 : 100_000, e => e.Length + 1);
         RawSuperblock = sb;
         Oid = oid;
         Paddr = paddr;
@@ -47,12 +61,22 @@ public sealed class ApfsVolume : IFileVolume
         Name = Bin.Utf8Z(Bin.Slice(sb, 704, 256));
         Role = Bin.U16(sb, 964);
         LastModTimeNs = (long)Bin.U64(sb, 256);
-        Rolling = EncryptionRolling.Read(container.Reader, Bin.U64(sb, 976)); // apfs_er_state_oid
+        // apfs_er_state_oid; dönüşüm blokların bugünkü hâlini değiştirir: anlık görüntüde de canlı birimin durumu geçerli
+        Rolling = live is not null ? live.Rolling : EncryptionRolling.Read(container.Reader, Bin.U64(sb, 976), salvage is not null);
 
         if (IsSealed)
             throw new ApfsException(ApfsErrorCode.Unsupported, CoreText.T("Volume.SealedSystemVolume", Name));
         if ((RootTreeType & ApfsConstants.ObjectTypeFlagsMask) != ApfsConstants.ObjVirtual)
             throw new ApfsException(ApfsErrorCode.Unsupported, CoreText.T("Volume.PhysicalFsTree"));
+
+        if (live is not null)
+        {
+            Crypto = live.Crypto;
+            _omap = live._omap;
+            var (snapRoot, snapEncrypted) = ResolveVirtual(RootTreeOid);
+            _fsTree = new BTree.BTree(container.Reader, snapRoot, ApfsConstants.TypeFsTree, ResolveVirtual, snapEncrypted, Crypto);
+            return;
+        }
 
         if (IsEncrypted && key is not null)
         {
@@ -67,6 +91,14 @@ public sealed class ApfsVolume : IFileVolume
                 throw new ApfsException(ApfsErrorCode.Encrypted,
                     CoreText.T("Volume.LockedName", Name, (info.Hint is null ? "" : CoreText.T("Volume.PasswordHintSuffix", info.Hint))));
             Crypto = new Apfs.Crypto.VolumeCrypto(Apfs.Crypto.VolumeKeys.Unlock(container, Uuid, password), container.BlockSize);
+        }
+
+        if (salvage is not null)
+        {
+            (_omap, _fsTree) = (null!, null!); // kayıtlar ağaçtan değil, kurtarma motorunun topladığı yapraklardan
+            _sessionScan = salvage.Scan;
+            _reviewExtents = salvage.ReviewExtents;
+            return;
         }
 
         try
@@ -86,9 +118,14 @@ public sealed class ApfsVolume : IFileVolume
     /// Şifreli birimin şifreleyicisini (VEK'ten türetilmiş AES anahtarları) atar — 1.9.1; önceden GC'ye dek bellekte kalıyordu
     /// ("anahtar bellekte kalmasın" amacına ters). Birimi açan atar: salt okunur sürücü ayrılınca (<c>ApfsMount</c>), yazma oturumu
     /// biterken oturumun görüntüsü (<c>VolumeWriter.ReleaseKey</c>), tam denetim ve komut satırı işi bitince. Atıldıktan sonra şifreli
-    /// düğüm ve veri okunamaz. Şifresiz birimde etkisiz; birden çok çağrı zararsız.
+    /// düğüm ve veri okunamaz. Şifresiz birimde etkisiz; birden çok çağrı zararsız. Anlık görüntünün şifreleyicisi canlı birimindir: onu atmak
+    /// yalnız <see cref="OpenSnapshot"/> öyle istendiyse canlı birimi de atar.
     /// </summary>
-    public void Dispose() => Crypto?.Dispose();
+    public void Dispose()
+    {
+        if (_live is null) Crypto?.Dispose();
+        else if (_ownsLive) _live.Dispose();
+    }
 
     /// <summary>Süren şifreleme dönüşümü (macOS birimi şifrelerken yarıda kaldıysa); yoksa null.</summary>
     public EncryptionRolling? Rolling { get; }
@@ -192,10 +229,62 @@ public sealed class ApfsVolume : IFileVolume
         return new ApfsVolume(container, oid, loc.Paddr, sb, null, key);
     }
 
+    // ---- Kurtarma (1.9.8; okuma yolu bunları kullanmaz) ----
+
+    /// <summary>Kayıtların ağaç dışındaki kaynağı: tarama işlevi ve okunan parça listesine eksikleri ekleyen işlev (akış kimliği, sıralı liste).</summary>
+    internal sealed record SalvageSource(Func<Func<ReadOnlySpan<byte>, int>, IEnumerable<BTree.BTreeEntry>> Scan, Action<ulong, List<FileExtent>> ReviewExtents);
+
+    private readonly Action<ulong, List<FileExtent>>? _reviewExtents;
+
+    /// <summary>Kurtarma motorunun bulduğu süper bloktan birim: nesne haritası ve ağaç açılmaz, kayıtlar <paramref name="source"/>'tan.</summary>
+    internal static ApfsVolume OpenSalvaged(ApfsContainer container, ulong oid, ulong paddr, byte[] sb, Apfs.Crypto.VolumeKey? key, SalvageSource source) =>
+        new(container, oid, paddr, sb, null, key, salvage: source);
+
     private (ulong Paddr, bool Encrypted) ResolveVirtual(ulong oid)
     {
-        var v = _omap.Resolve(oid, _container.Xid);
+        var v = _omap.Resolve(oid, _xid);
         return (v.Paddr, v.IsEncrypted);
+    }
+
+    // ---- Anlık görüntüler (1.9.8) ----
+
+    private readonly Lock _snapshotLock = new();
+    private IReadOnlyList<ApfsSnapshot>? _snapshots;
+    private readonly List<string> _snapshotWarnings = [];
+
+    /// <summary>
+    /// Birimin okunabilir anlık görüntüleri, eskiden yeniye (ilk çağrıda bir kez okunur). Liste okunamazsa boş, nedeni
+    /// <see cref="SnapshotWarnings"/>'te; anlık görüntünün kendisinde boş.
+    /// </summary>
+    public IReadOnlyList<ApfsSnapshot> Snapshots
+    {
+        get
+        {
+            lock (_snapshotLock)
+                return _snapshots ??= _live is not null ? [] : ApfsSnapshot.ReadAll(_container.Reader, SnapMetaTreeOid, _snapshotWarnings);
+        }
+    }
+
+    /// <summary>Anlık görüntü listesinin uyarıları (günlük için).</summary>
+    public IReadOnlyList<string> SnapshotWarnings
+    {
+        get { _ = Snapshots; return _snapshotWarnings; }
+    }
+
+    /// <summary>
+    /// Anlık görüntüyü ayrı bir birim olarak açar: aynı kapsayıcı, bu birimin nesne haritası ve şifreleyicisi, o anın süper bloğu ve
+    /// işlem numarası. Şifreleyici bu birimindir: bu birim atılınca şifreli anlık görüntü de okunamaz.
+    /// </summary>
+    /// <param name="ownsThis">true: anlık görüntü atılınca bu birim de atılır (yalnız anlık görüntüyle çalışan çağıran için).</param>
+    public ApfsVolume OpenSnapshot(ApfsSnapshot snapshot, bool ownsThis = false)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        if (_live is not null) throw new ApfsException(ApfsErrorCode.InvalidArgument, CoreText.T("Volume.SnapshotMismatch", snapshot.Name));
+        // Fiziksel nesne: kimliği kendi adresidir
+        var sb = _container.Reader.ReadObject(snapshot.SuperblockPaddr, ApfsConstants.TypeFs, snapshot.SuperblockPaddr);
+        if (Bin.U32(sb, 32) != ApfsConstants.ApfsMagic || Bin.Uuid(sb, 240) != Uuid || Bin.U64(sb, 16) > snapshot.Xid || snapshot.Xid > _container.Xid)
+            throw ApfsException.Corrupt(CoreText.T("Volume.SnapshotMismatch", snapshot.Name));
+        return new ApfsVolume(_container, Oid, snapshot.SuperblockPaddr, sb, null, live: this, xid: snapshot.Xid, ownsLive: ownsThis);
     }
 
     // ---- Kayıt erişimi ----
@@ -381,6 +470,7 @@ public sealed class ApfsVolume : IFileVolume
             list.Add(new FileExtent(logical, len, Bin.U64(e.Value, 8), Bin.U64(e.Value, 16)));
         }
         list.Sort((a, b) => a.LogicalOffset.CompareTo(b.LogicalOffset));
+        _reviewExtents?.Invoke(privateId, list);
         return list;
     }
 
@@ -460,11 +550,13 @@ public sealed class ApfsVolume : IFileVolume
 
     public DirEntry? FindEntry(ulong dirId, string name) => GetDirectory(dirId).Find(name);
 
-    /// <summary>Dosyanın veri okuyucusu; sıkıştırılmış dosyalarda içerik okundukça açılır.</summary>
+    /// <summary>Dosyanın veri okuyucusu; sıkıştırılmış dosyalarda içerik okundukça açılır. İçeriği yalnız bulutta olan dosya açılmaz.</summary>
     public IDataReader OpenFile(Inode inode)
     {
         if (inode.IsDirectory)
             throw new ApfsException(ApfsErrorCode.InvalidArgument, CoreText.T("Volume.DirectoryAsFile"));
+        if (inode.IsDataless)
+            throw ApfsException.ContentNotOnDisk();
         if (inode.IsCompressed)
             return Compression.Decmpfs.Open(this, inode);
         var extents = inode.HasDataStream ? GetExtents(inode.PrivateId) : [];

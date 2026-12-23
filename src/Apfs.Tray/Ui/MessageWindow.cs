@@ -87,6 +87,18 @@ internal sealed class MessageWindow : DialogWindow
         return d.ShowAndWaitAsync(ok);
     }
 
+    /// <summary>Uyarı ve soruna özgü tek eylem (1.9.8): eylem solda ikincil, "Tamam" birincil ve varsayılan.</summary>
+    /// <returns>Eyleme basıldıysa true.</returns>
+    public static async Task<bool> InformWithActionAsync(Window? owner, string? heading, string text, string action)
+    {
+        var d = new MessageWindow(owner, heading, text, IconOf(WarningGlyph, Role.Alert));
+        var act = Button(action, ButtonKind.Secondary, () => { d._proceed = true; d.Close(); });
+        var ok = Button(WinText.U("Action.OK"), ButtonKind.Accent, d.Close);
+        d.Layout(d._body, act, ok);
+        await d.ShowAndWaitAsync(ok);
+        return d._proceed;
+    }
+
     /// <summary>Hakkında: mühür, "Hashido &lt;sürüm&gt;", açıklama, depo bağlantısı, WinFsp dipnotu ve bağlantısı.</summary>
     public static Task AboutAsync(Window? owner, string version)
     {

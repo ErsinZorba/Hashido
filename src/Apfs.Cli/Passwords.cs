@@ -3,28 +3,41 @@ using Apfs.Volume;
 namespace Apfs.Cli;
 
 /// <summary>
-/// Şifreli birimler için parola sağlayıcısı. Parola komut satırı argümanı olarak ALINMAZ (işlem listesinde görünürdü):
-/// --password-prompt konsoldan yankısız okur, --password-stdin standart girdinin ilk satırını kullanır.
+/// Parolalı disk görüntüleri ve şifreli birimler için parola sağlayıcısı. Parola komut satırı argümanı olarak ALINMAZ (işlem listesinde
+/// görünürdü): --password-prompt konsoldan yankısız okur, --password-stdin standart girdinin satırlarını kullanır. Görüntü parolalıysa ilk
+/// satır onun, sonraki satır içindeki şifreli birimlerindir; değilse ilk satır birimlerindir.
 /// </summary>
 internal static class Passwords
 {
+    // Konsolun kod sayfasına (ör. 857) bırakılırsa Türkçe harfler bozulur: girdiyi açıkça UTF-8 oku (BOM varsa atlanır). Tek okuyucu:
+    // ikincisi, birincinin önden okuduğu satırları göremezdi.
+    private static readonly Lazy<StreamReader> Input = new(() =>
+        new StreamReader(Console.OpenStandardInput(), new System.Text.UTF8Encoding(false), detectEncodingFromByteOrderMarks: true));
+
+    /// <summary>Şifreli birimlerin parolası.</summary>
     public static Func<VolumeLockInfo, string?>? FromOptions(CliOptions o)
     {
         if (o.Has("--password-stdin"))
         {
-            // Konsolun kod sayfasına (ör. 857) bırakılırsa Türkçe harfler bozulur: girdiyi açıkça UTF-8 oku (BOM varsa atlanır).
-            using var reader = new StreamReader(Console.OpenStandardInput(), new System.Text.UTF8Encoding(false), detectEncodingFromByteOrderMarks: true);
-            string? line = reader.ReadLine()?.TrimEnd('\r');
+            string? line = ReadLine();
             return _ => line;
         }
         if (o.Has("--password-prompt"))
-            return Prompt;
+            return info => Prompt(WinText.T("Cli.VolumeEncrypted", info.Name, (info.Hint is null ? "" : WinText.T("Cli.PasswordHint", info.Hint))));
         return null;
     }
 
-    private static string? Prompt(VolumeLockInfo info)
+    /// <summary>Görüntünün kendi parolası; yalnız görüntü parolalıysa çağrılır (girdiden o zaman satır alınır).</summary>
+    public static Func<string?>? ForImage(CliOptions o) =>
+        o.Has("--password-stdin") ? ReadLine
+        : o.Has("--password-prompt") ? () => Prompt(WinText.T("Cli.ImageEncrypted"))
+        : null;
+
+    private static string? ReadLine() => Input.Value.ReadLine()?.TrimEnd('\r');
+
+    private static string? Prompt(string about)
     {
-        Console.Error.WriteLine(WinText.T("Cli.VolumeEncrypted", info.Name, (info.Hint is null ? "" : WinText.T("Cli.PasswordHint", info.Hint))));
+        Console.Error.WriteLine(about);
         Console.Error.Write(WinText.T("Cli.PasswordPrompt"));
         var chars = new List<char>();
         while (true)

@@ -4,7 +4,7 @@
 ; yükseltmesi YALNIZ hizmetin sessiz güncellemesinde (kip 2) ve başka bir WinFsp birimi bağlı değilken (1.9.6 ölçümü).
 
 #ifndef AppVersion
-  #define AppVersion "1.9.7"
+  #define AppVersion "1.9.8"
 #endif
 ; Görünen ad: src/Apfs.Windows/Branding.cs ProductName ile aynı olmalı (BrandingTests). Metinler adı {#AppName} ile alır.
 #define AppName "Hashido"
@@ -23,6 +23,8 @@
 ; simgeyi tepsi kullanıcının HKCU'suna yazar (Classes\AppUserModelId); Başlat kısayolu ve tepsi pencereleri kimlik TAŞIMAZ (taşırsa eski
 ; sürümde görev çubuğuna sabitlenmiş Hashido'nun yanında ikinci düğme açılıyordu). Kaldırma, kaldıranın kaydını siler ([Registry]).
 #define ToastAppId "Hashido.Tray"
+; Disk görüntülerinin dosya türü kimliği (1.9.8): .dmg ve .sparseimage "Birlikte aç" listesinde.
+#define DiskImageProgId "Hashido.DiskImage"
 ; Bildirime tıklayınca açılan adres (1.9.4; WindowsToast.LaunchScheme): bildirim MERKEZİNDEN tıklama da ana pencereyi açar (paketsiz
 ; uygulamada COM etkinleştiricisi yokken tek yol). Komut adresin içeriğini almaz, yalnız --show.
 #define ToastScheme "hashido-tray"
@@ -57,6 +59,8 @@ ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17763
 ; Tepsiyi ve hizmeti PrepareToInstall kendisi durdurur.
 CloseApplications=no
+; "Birlikte aç" kaydı (1.9.8) Gezgin'e hemen yansısın.
+ChangesAssociations=yes
 ; Aynı anda tek kurulum (1.8.0: tepsinin başlattığı güncelleme, başka oturumdaki güncelleme ya da elle kurulum üst üste
 ; binmesin). Global\ öbür oturumları da kapsar. Kaldırıcı bu kilide bakmaz (Inno); güncellemeyi yalnız tepsi başlatır.
 SetupMutex=HashidoSetup,Global\HashidoSetup
@@ -123,15 +127,24 @@ ptbr.ServiceFailed=Não foi possível iniciar o serviço em segundo plano (códi
 it.ServiceFailed=Impossibile avviare il servizio in background (codice %1). Riavvia il computer ed esegui di nuovo questa installazione. Dettagli: C:\ProgramData\{#DataDirName}\log.txt
 ja.ServiceFailed=バックグラウンド サービスを開始できませんでした (コード %1)。コンピューターを再起動してから、このセットアップをもう一度実行してください。詳細: C:\ProgramData\{#DataDirName}\log.txt
 ko.ServiceFailed=백그라운드 서비스를 시작하지 못했습니다(코드 %1). 컴퓨터를 다시 시작한 후 이 설치 프로그램을 다시 실행하세요. 자세한 내용: C:\ProgramData\{#DataDirName}\log.txt
-en.ServiceDescription=Mounts attached Mac (APFS) disks as drives in Windows (read-only by default; optional writing).
-tr.ServiceDescription=Takılan Mac (APFS) disklerini Windows'ta sürücü olarak bağlar (önce salt okunur; isteğe bağlı yazma).
-de.ServiceDescription=Bindet angeschlossene Mac-Datenträger (APFS) als Laufwerke in Windows ein (standardmäßig schreibgeschützt; Schreiben optional).
-fr.ServiceDescription=Monte les disques Mac (APFS) connectés comme lecteurs dans Windows (en lecture seule par défaut ; écriture facultative).
-es.ServiceDescription=Monta los discos de Mac (APFS) conectados como unidades en Windows (de solo lectura por defecto; escritura opcional).
-ptbr.ServiceDescription=Monta os discos do Mac (APFS) conectados como unidades no Windows (somente leitura por padrão; gravação opcional).
-it.ServiceDescription=Monta i dischi Mac (APFS) collegati come unità in Windows (in sola lettura per impostazione predefinita; scrittura facoltativa).
-ja.ServiceDescription=接続された Mac (APFS) ディスクを Windows のドライブとしてマウントします (既定では読み取り専用、書き込みは任意)。
-ko.ServiceDescription=연결된 Mac(APFS) 디스크를 Windows 드라이브로 마운트합니다(기본값은 읽기 전용, 쓰기는 선택 사항).
+en.ServiceDescription=Mounts attached Mac (APFS and HFS+) disks as drives in Windows (read-only by default; optional writing).
+tr.ServiceDescription=Takılan Mac (APFS ve HFS+) disklerini Windows'ta sürücü olarak bağlar (önce salt okunur; isteğe bağlı yazma).
+de.ServiceDescription=Bindet angeschlossene Mac-Datenträger (APFS und HFS+) als Laufwerke in Windows ein (standardmäßig schreibgeschützt; Schreiben optional).
+fr.ServiceDescription=Monte les disques Mac (APFS et HFS+) connectés comme lecteurs dans Windows (en lecture seule par défaut ; écriture facultative).
+es.ServiceDescription=Monta los discos de Mac (APFS y HFS+) conectados como unidades en Windows (de solo lectura por defecto; escritura opcional).
+ptbr.ServiceDescription=Monta os discos do Mac (APFS e HFS+) conectados como unidades no Windows (somente leitura por padrão; gravação opcional).
+it.ServiceDescription=Monta i dischi Mac (APFS e HFS+) collegati come unità in Windows (in sola lettura per impostazione predefinita; scrittura facoltativa).
+ja.ServiceDescription=接続された Mac (APFS、HFS+) ディスクを Windows のドライブとしてマウントします (既定では読み取り専用、書き込みは任意)。
+ko.ServiceDescription=연결된 Mac(APFS, HFS+) 디스크를 Windows 드라이브로 마운트합니다(기본값은 읽기 전용, 쓰기는 선택 사항).
+en.DiskImageType=Mac disk image
+tr.DiskImageType=Mac disk görüntüsü
+de.DiskImageType=Mac-Disk-Image
+fr.DiskImageType=Image disque Mac
+es.DiskImageType=Imagen de disco de Mac
+ptbr.DiskImageType=Imagem de disco do Mac
+it.DiskImageType=Immagine disco Mac
+ja.DiskImageType=Mac ディスク イメージ
+ko.DiskImageType=Mac 디스크 이미지
 
 [Files]
 Source: "{#SrcDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -231,6 +244,14 @@ Root: HKLM; Subkey: "SOFTWARE\Classes\{#ToastScheme}"; ValueType: string; ValueN
 Root: HKLM; Subkey: "SOFTWARE\Classes\{#ToastScheme}\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\apfs-tray.exe"",0"
 Root: HKLM; Subkey: "SOFTWARE\Classes\{#ToastScheme}\shell\open\command"; ValueType: string; ValueName: ""; \
   ValueData: """{app}\apfs-tray.exe"" --show"
+; Disk görüntüleri (1.9.8): yalnız "Birlikte aç" listesine kayıt; dosya türünün var olan varsayılan programı (ör. 7-Zip) DEĞİŞMEZ. Başka program
+; seçilmemişse Windows çift tıklamada bunu kullanır. .sparsebundle Windows'ta klasördür, kayıt almaz. Kaldırma yalnız kendi değerlerini siler.
+Root: HKLM; Subkey: "SOFTWARE\Classes\{#DiskImageProgId}"; ValueType: string; ValueName: ""; ValueData: "{cm:DiskImageType}"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "SOFTWARE\Classes\{#DiskImageProgId}\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\apfs-tray.exe"",0"
+Root: HKLM; Subkey: "SOFTWARE\Classes\{#DiskImageProgId}\shell\open\command"; ValueType: string; ValueName: ""; \
+  ValueData: """{app}\apfs-tray.exe"" --open-image ""%1"""
+Root: HKLM; Subkey: "SOFTWARE\Classes\.dmg\OpenWithProgids"; ValueType: string; ValueName: "{#DiskImageProgId}"; ValueData: ""; Flags: uninsdeletevalue uninsdeletekeyifempty
+Root: HKLM; Subkey: "SOFTWARE\Classes\.sparseimage\OpenWithProgids"; ValueType: string; ValueName: "{#DiskImageProgId}"; ValueData: ""; Flags: uninsdeletevalue uninsdeletekeyifempty
 ; Bildirimlerin adı/simgesi (tepsi yazar; kaldırmada kaldıranınki silinir, kurulum oluşturmaz)
 Root: HKCU; Subkey: "Software\Classes\AppUserModelId\{#ToastAppId}"; Flags: uninsdeletekey dontcreatekey
 

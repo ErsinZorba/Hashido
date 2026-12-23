@@ -12,6 +12,9 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
+  <data name="Adc.Invalid" xml:space="preserve">
+    <value>ADC verisi bozuk</value>
+  </data>
   <data name="BTree.InvalidFixedKvSize" xml:space="preserve">
     <value>B-ağacı sabit anahtar/değer boyutu geçersiz (blok {0})</value>
   </data>
@@ -56,6 +59,9 @@
   </data>
   <data name="Bin.RecordBoundsExceeded" xml:space="preserve">
     <value>kayıt sınırı aşıldı ({0}+{1} &gt; {2})</value>
+  </data>
+  <data name="Bzip2.Invalid" xml:space="preserve">
+    <value>bzip2 verisi bozuk: {0}</value>
   </data>
   <data name="Check.AllocCount" xml:space="preserve">
     <value>{0}: ayrılan blok sayacı {1}, sayılan {2}</value>
@@ -894,6 +900,9 @@
   <data name="Decmpfs.InvalidHeader" xml:space="preserve">
     <value>sıkıştırma başlığı (decmpfs) geçersiz</value>
   </data>
+  <data name="Decmpfs.LzbitmapShort" xml:space="preserve">
+    <value>LZBITMAP verisi beklenenden kısa</value>
+  </data>
   <data name="Decmpfs.LzfseShort" xml:space="preserve">
     <value>LZFSE verisi beklenenden kısa</value>
   </data>
@@ -1218,6 +1227,42 @@
   <data name="Hfs.Wrapper" xml:space="preserve">
     <value>HFS sarmalayıcısı bölümün dışını gösteriyor ({0}, {1} bayt)</value>
   </data>
+  <data name="Image.BundleInvalid" xml:space="preserve">
+    <value>paket görüntüsü (sparsebundle) bozuk: {0}</value>
+  </data>
+  <data name="Image.BundleType" xml:space="preserve">
+    <value>bu tür görüntü paketi tanınmıyor</value>
+  </data>
+  <data name="Image.Changed" xml:space="preserve">
+    <value>disk görüntüsü açıkken değişti</value>
+  </data>
+  <data name="Image.ChunkType" xml:space="preserve">
+    <value>disk görüntüsündeki {0} sıkıştırma türü bilinmiyor</value>
+  </data>
+  <data name="Image.Cipher" xml:space="preserve">
+    <value>disk görüntüsünün şifrelemesi (sürüm {0}, algoritma {1}, {2} bit) desteklenmiyor</value>
+  </data>
+  <data name="Image.DmgInvalid" xml:space="preserve">
+    <value>DMG yapısı bozuk: {0}</value>
+  </data>
+  <data name="Image.EncryptionInvalid" xml:space="preserve">
+    <value>disk görüntüsünün şifreleme başlığı bozuk: {0}</value>
+  </data>
+  <data name="Image.KeyWrap" xml:space="preserve">
+    <value>disk görüntüsünün anahtar koruması (yöntem {0}, algoritma {1}, {2} bit) desteklenmiyor</value>
+  </data>
+  <data name="Image.NotDescribed" xml:space="preserve">
+    <value>disk görüntüsü {0} konumunda ne olduğunu söylemiyor</value>
+  </data>
+  <data name="Image.PlistInvalid" xml:space="preserve">
+    <value>disk görüntüsünün özellik listesi bozuk: {0}</value>
+  </data>
+  <data name="Image.SparseIndex" xml:space="preserve">
+    <value>büyüyen görüntü (sparseimage) bilinmeyen bir biçimde devam ediyor</value>
+  </data>
+  <data name="Image.SparseInvalid" xml:space="preserve">
+    <value>büyüyen görüntünün (sparseimage) yapısı bozuk: {0}</value>
+  </data>
   <data name="Io.DeviceClosed" xml:space="preserve">
     <value>aygıt kapatıldı</value>
   </data>
@@ -1241,6 +1286,21 @@
   </data>
   <data name="Io.WriteOutsidePartition" xml:space="preserve">
     <value>bölüm sınırı dışında yazma: {0}+{1}</value>
+  </data>
+  <data name="Lzbitmap.ChunkInvalid" xml:space="preserve">
+    <value>LZBITMAP parçası geçersiz</value>
+  </data>
+  <data name="Lzbitmap.InvalidHeader" xml:space="preserve">
+    <value>LZBITMAP imzası bulunamadı</value>
+  </data>
+  <data name="Lzbitmap.InvalidMatchDistance" xml:space="preserve">
+    <value>LZBITMAP eşleşme mesafesi geçersiz ({0})</value>
+  </data>
+  <data name="Lzbitmap.OutputExceedsExpected" xml:space="preserve">
+    <value>LZBITMAP çıktısı beklenen boyutu aşıyor</value>
+  </data>
+  <data name="Lzbitmap.UnexpectedEnd" xml:space="preserve">
+    <value>LZBITMAP akışı beklenmeden bitti</value>
   </data>
   <data name="Lzfse.BitCountsInvalid" xml:space="preserve">
     <value>LZFSE bit sayaçları geçersiz</value>
@@ -1527,8 +1587,23 @@
   <data name="Stats.Line" xml:space="preserve">
     <value>{0,-22} {1,9:N0} çağrı  {2,10:N1} ms toplam  {3,8:N1} µs/çağrı{4}</value>
   </data>
+  <data name="Volume.SnapshotMismatch" xml:space="preserve">
+    <value>"{0}" anlık görüntüsü birimiyle uyuşmuyor</value>
+  </data>
+  <data name="Volume.SnapshotRecordShort" xml:space="preserve">
+    <value>anlık görüntü kaydı çok kısa</value>
+  </data>
+  <data name="Volume.SnapshotsBeingDeleted" xml:space="preserve">
+    <value>{0} anlık görüntü macOS tarafından siliniyor ya da birleştiriliyor, gösterilmiyor</value>
+  </data>
+  <data name="Volume.SnapshotsUnreadable" xml:space="preserve">
+    <value>anlık görüntü listesi okunamadı: {0}</value>
+  </data>
+  <data name="Volume.TooManySnapshots" xml:space="preserve">
+    <value>{0} anlık görüntüden fazlası var; kalanı gösterilmiyor</value>
+  </data>
   <data name="VolWriter.CompressedReadOnly" xml:space="preserve">
-    <value>Bu dosyayı macOS bu sürümün açamadığı bir yöntemle (LZBITMAP, tekilleştirme) sıkıştırmış, açılmış boyu 4 GiB'tan büyük ya da sıkıştırması bozuk; dosyayı kopyalayıp kopyasını düzenleyin</value>
+    <value>Bu dosyayı macOS bu sürümün değiştiremediği bir yöntemle (LZBITMAP, tekilleştirme) sıkıştırmış, açılmış boyu 4 GiB'tan büyük ya da sıkıştırması bozuk; dosyayı kopyalayıp kopyasını düzenleyin</value>
   </data>
   <data name="VolWriter.DirectoryId" xml:space="preserve">
     <value>klasör {0}</value>
@@ -1728,6 +1803,12 @@
   <data name="Write.WrongObjectType" xml:space="preserve">
     <value>blok {0}: nesne türü yanlış</value>
   </data>
+  <data name="Xz.Invalid" xml:space="preserve">
+    <value>xz verisi bozuk: {0}</value>
+  </data>
+  <data name="Xz.Unsupported" xml:space="preserve">
+    <value>desteklenmeyen xz özelliği: {0}</value>
+  </data>
   <data name="Zlib.BlockCountMismatch" xml:space="preserve">
     <value>zlib blok sayısı dosya boyutuyla uyuşmuyor</value>
   </data>
@@ -1766,5 +1847,17 @@
   </data>
   <data name="VolWriter.XattrStreamReadOnly" xml:space="preserve">
     <value>"{0}" genişletilmiş özniteliği bir veri akışında saklanıyor; bu sürümde değiştirilemez</value>
+  </data>
+  <data name="Recovery.MissingRecord" xml:space="preserve">
+    <value>dosyanın bu bölümünün kaydı kayıp (bayt {0}–{1})</value>
+  </data>
+  <data name="Recovery.TooManyFiles" xml:space="preserve">
+    <value>bu kadar bellekle kurtarılamayacak kadar çok dosya var ({0} MB gerekiyor, {1} MB kullanılabilir)</value>
+  </data>
+  <data name="Recovery.Unreadable" xml:space="preserve">
+    <value>disk bu yeri okuyamadı (ofset {0})</value>
+  </data>
+  <data name="Recovery.LeafLostLater" xml:space="preserve">
+    <value>daha önce okunan bir klasör kaydı bloğu artık okunamıyor ({0})</value>
   </data>
 </root>

@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security.AccessControl;
+using Apfs.Recovery;
 using Apfs.Util;
 using Apfs.Volume;
 using Fsp;
@@ -28,6 +29,7 @@ public sealed class ApfsFileSystem : FileSystemBase
     internal const int StatusAccessDenied = unchecked((int)0xC0000022);
     internal const int StatusUnexpectedIoError = unchecked((int)0xC00000E9);
     internal const int StatusNotADirectory = unchecked((int)0xC0000103);
+    internal const int StatusDataError = unchecked((int)0xC000003E); // ERROR_CRC
 
     private const uint FileAttributeReadOnly = 0x1;
     private const uint FileAttributeHidden = 0x2;
@@ -39,6 +41,8 @@ public sealed class ApfsFileSystem : FileSystemBase
     private const string SecurityDescriptorSddl = "O:BAG:BAD:P(A;;0x1200A9;;;WD)";
 
     private readonly IFileVolume _volume;
+    private readonly SnapshotFolder.View _live;
+    private readonly SnapshotFolder? _snapshots; // 1.9.8: anlık görüntü yoksa null, sürücü önceki sürümlerdeki gibi
     private readonly long _totalBytes;
     private readonly long _freeBytes;
     private readonly byte[] _securityDescriptor;
@@ -54,15 +58,38 @@ public sealed class ApfsFileSystem : FileSystemBase
 
     private int _namesLogged; // ek alan adlar günlüğe bir kez
 
-    public ApfsFileSystem(IFileVolume volume, long totalBytes, long freeBytes)
+    private readonly byte[]? _zone; // görüntünün internet işareti (MountOptions.ZoneIdentifier)
+    private readonly bool _mayChange;
+
+    /// <summary>
+    /// Bozuk diskten kurtarma sürücüsü (1.9.8); sıradan sürücüde null. Farkları: okunamayan yer "veri hatası"dır, yalnız disk gidince "aygıt bağlı değil";
+    /// ölü bölge atlanır (<see cref="TolerantDevice.Bulk"/>); kaydı okunamayan dosya listede kalır ki kopyalayan onu saysın; önbellek kapalıdır.
+    /// </summary>
+    private readonly RecoveredVolume? _recovered;
+
+    /// <summary>Kurtarma sürücüsü: disk gitti ya da kurtarma durduruldu, okumalar artık hep hata verir.</summary>
+    public event Action? DeviceGone;
+
+    public ApfsFileSystem(IFileVolume volume, long totalBytes, long freeBytes, MountOptions? options = null)
     {
+        _zone = options?.ZoneIdentifier;
+        _recovered = volume as RecoveredVolume;
+        _mayChange = options?.MayChange == true || _recovered is not null;
         _volume = volume;
+        _live = new SnapshotFolder.View(volume, 0);
+        _snapshots = SnapshotFolder.Create(volume);
         _totalBytes = totalBytes;
         _freeBytes = Math.Max(0, freeBytes);
-        var sd = new RawSecurityDescriptor(SecurityDescriptorSddl);
+        var sd = new RawSecurityDescriptor(options?.SecuritySddl ?? SecurityDescriptorSddl);
         _securityDescriptor = new byte[sd.BinaryLength];
         sd.GetBinaryForm(_securityDescriptor, 0);
     }
+
+    /// <summary>Gösterilen anlık görüntü sayısı (1.9.8).</summary>
+    public int SnapshotCount => _snapshots?.Entries.Count ?? 0;
+
+    /// <summary>Anlık görüntülerin kökteki klasörünün adı; anlık görüntü yoksa null. Yedek diski dışında listede görünmez, yoluyla açılır.</summary>
+    public string? SnapshotFolderName => _snapshots?.Name;
 
     /// <summary>Çağrı istatistikleri (varsayılan kapalı).</summary>
     public CallStats Stats { get; } = new();
@@ -131,6 +158,8 @@ public sealed class ApfsFileSystem : FileSystemBase
         host.DirInfoTimeout = 60_000;
         host.VolumeInfoTimeout = 60_000;
         host.SecurityTimeout = 60_000;
+        // İçeriği açıkken değişebilen görüntü ve kurtarma: önbellek "disk hiç değişmez" varsayımına dayanıyor, yazılabilir sürücüdeki gibi kapalı
+        if (_mayChange) host.FileInfoTimeout = host.DirInfoTimeout = host.VolumeInfoTimeout = 1000;
         host.CaseSensitiveSearch = !_volume.IsCaseInsensitive;
         host.CasePreservedNames = true;
         host.UnicodeOnDisk = true;
@@ -212,12 +241,13 @@ public sealed class ApfsFileSystem : FileSystemBase
                 return StatusDeviceNotConnected;
             }
             var node = Resolve(fileName, out var normalized);
+            if (node is { Size: 0, Stream: null }) RequireContentOnDisk(node.View.Volume, node.Inode, node.Name, createOptions, grantedAccess);
             fileNode = node;
             fileDesc = new OpenHandle(node.IsDirectory);
             if (!node.IsDirectory)
             {
                 Interlocked.Increment(ref _openFiles);
-                _activity.Opened(fileDesc, node.Inode.Id, always: (createOptions & HandleActivity.FileSequentialOnly) != 0);
+                _activity.Opened(fileDesc, node.IndexNumber, always: (createOptions & HandleActivity.FileSequentialOnly) != 0);
                 // Dosya açılışı da etkinlik (yalnız Güvenle çıkar'ın ikinci bakışı için; IsBusy değişmez): önbellekten okunan dosyanın okuması
                 // buraya hiç gelmez, açılışı gelir
                 Interlocked.Exchange(ref _lastOpenTicks, Environment.TickCount64);
@@ -232,6 +262,26 @@ public sealed class ApfsFileSystem : FileSystemBase
             Stats.Stop("Open", t);
         }
     }
+
+    private const uint FileReadData = 0x1;
+
+    /// <summary>Açan okuma hakkını kendisi mi istedi (MAXIMUM_ALLOWED sayılmaz); istek okunamazsa verilen hakka bakılır.</summary>
+    private static bool WantsData(uint createOptions, uint grantedAccess) =>
+        ((RequestedAccess.TryGet(createOptions, grantedAccess, out uint desired) ? RequestedAccess.MapGeneric(desired) : grantedAccess) & FileReadData) != 0;
+
+    /// <summary>
+    /// Boyu 0 görünen dosyanın açılışı (iki sürücü de): içeriği yalnız buluttaysa Windows hiç okuma istemez, kopyası sessizce boş çıkardı →
+    /// okuma için açılışı reddedilir (boyu olanın okuması zaten hata verir); özellikleri ve listesi etkilenmez.
+    /// </summary>
+    internal static void RequireContentOnDisk(IFileVolume volume, Inode inode, string name, uint createOptions, uint grantedAccess)
+    {
+        if (!inode.IsDataless || !inode.IsRegularFile || !WantsData(createOptions, grantedAccess)) return;
+        try { volume.OpenFile(inode); }
+        catch (ApfsException e) { throw Named(name, e); }
+    }
+
+    /// <summary>Hataya hangi dosyanın okunamadığını ekler (bildirim ve günlük için).</summary>
+    private static ApfsException Named(string name, ApfsException e) => new(e.Code, $"\"{WindowsNames.ToWindows(name)}\": {e.Detail}", e);
 
     public override void Close(object fileNode, object fileDesc)
     {
@@ -284,8 +334,9 @@ public sealed class ApfsFileSystem : FileSystemBase
         {
             var node = (Node)fileNode;
             var list = new List<(string Name, ulong Size)>();
-            if (!node.Inode.IsDirectory) list.Add(("", node.Stream is null ? node.Size : MakeNode(node.Inode, node.Name).Size));
-            list.AddRange(WindowsPath.Streams(_volume, node.Inode.Id, WindowsStreams.IsShownReadOnly));
+            if (!node.Inode.IsDirectory) list.Add(("", node.Stream is null ? node.Size : MakeNode(node.View, node.Inode, node.Name).Size));
+            if (!node.IsVirtual) list.AddRange(WindowsPath.Streams(node.View.Volume, node.Inode.Id, WindowsStreams.IsShownReadOnly).Where(x => !HasZone(node.Inode) || !IsZone(x.Name)));
+            if (HasZone(node.Inode)) list.Add((ZoneStream, (ulong)_zone!.Length));
             en = list.GetEnumerator();
             context = en;
         }
@@ -306,15 +357,14 @@ public sealed class ApfsFileSystem : FileSystemBase
         var node = (Node)fileNode;
         bytesTransferred = 0;
         Interlocked.Exchange(ref _lastReadTicks, Environment.TickCount64);
-        _activity.Io(node.Inode.Id);
+        _activity.Io(node.IndexNumber);
         try
         {
             return ReadCore(node, buffer, offset, length, out bytesTransferred);
         }
         catch (ApfsException e) when (e.Code is not ApfsErrorCode.NotFound)
         {
-            // Kullanıcıya hangi dosyanın okunamadığını söyle (bildirim ve günlük için)
-            throw new ApfsException(e.Code, $"\"{WindowsNames.ToWindows(node.Name)}\": {e.Detail}", e);
+            throw Named(node.Name, e);
         }
         finally { Stats.Stop("Read", t, bytesTransferred); }
     }
@@ -331,9 +381,14 @@ public sealed class ApfsFileSystem : FileSystemBase
             n = (int)Math.Min((ulong)span.Length, (ulong)inline.Length - offset);
             inline.AsSpan((int)offset, n).CopyTo(span);
         }
+        else if (_recovered is not null)
+        {
+            using var bulk = TolerantDevice.Bulk();
+            n = node.GetReader().Read(offset, span);
+        }
         else
         {
-            n = node.GetReader(_volume).Read(offset, span);
+            n = node.GetReader().Read(offset, span);
         }
         bytesTransferred = (uint)n;
         return StatusSuccess;
@@ -372,7 +427,20 @@ public sealed class ApfsFileSystem : FileSystemBase
     public override int GetDirInfoByName(object parentNode, object fileDesc, string fileName, out string normalizedName, out FileInfo fileInfo)
     {
         var parent = (Node)parentNode;
-        var dir = _volume.GetDirectory(parent.Inode.Id);
+        if (_snapshots is { } snapshots && (parent.IsSnapshotList || parent.IsLiveRoot) && VirtualChild(snapshots, parent, fileName) is { } folder)
+        {
+            normalizedName = SameLengthOrNull(folder.Name, fileName);
+            fileInfo = folder.Info;
+            return StatusSuccess;
+        }
+        if (parent.IsSnapshotList)
+        {
+            normalizedName = null!;
+            fileInfo = default;
+            return StatusObjectNameNotFound;
+        }
+        var volume = parent.View.Volume;
+        var dir = volume.GetDirectory(parent.DirectoryId);
         var entry = WindowsNameMap.Find(dir, fileName, out _);
         if (entry is null)
         {
@@ -380,7 +448,7 @@ public sealed class ApfsFileSystem : FileSystemBase
             fileInfo = default;
             return StatusObjectNameNotFound;
         }
-        var child = MakeNode(_volume.GetInode(entry.FileId), entry.Name);
+        var child = MakeNode(parent.View, volume.GetInode(entry.FileId), entry.Name);
         normalizedName = SameLengthOrNull(WindowsPath.Shown(dir, entry, fileName), fileName);
         fileInfo = child.Info;
         return StatusSuccess;
@@ -441,6 +509,7 @@ public sealed class ApfsFileSystem : FileSystemBase
     /// <summary>Okuyucudan gelen hataları NTSTATUS'a çevirir; süreç asla çökmez.</summary>
     public override int ExceptionHandler(Exception ex)
     {
+        if (_recovered is not null) return RecoveryStatus(ex);
         Stats.Stop(ex is ApfsException a ? CoreText.T("Fs.StatsErrorCode", a.Code) : CoreText.T("Fs.StatsErrorType", ex.GetType().Name), Stats.Start());
         if (ex is ApfsException ae)
         {
@@ -449,6 +518,15 @@ public sealed class ApfsFileSystem : FileSystemBase
         }
         Error?.Invoke(CoreText.T("Fs.UnexpectedError", ex.Message));
         return StatusUnexpectedIoError;
+    }
+
+    /// <summary>Kurtarma sürücüsünde okunamayan yer olağandır: bildirilmez, kopyalayan sayar.</summary>
+    private int RecoveryStatus(Exception ex)
+    {
+        if (ex is ApfsException e) return e.Code is ApfsErrorCode.IoError ? StatusDataError : ToNtStatus(e.Code);
+        if (ex is not (RecoveryStoppedException or OperationCanceledException or ObjectDisposedException)) Error?.Invoke(CoreText.T("Fs.UnexpectedError", ex.Message));
+        else DeviceGone?.Invoke();
+        return ex is RecoveryStoppedException or OperationCanceledException or ObjectDisposedException ? StatusDeviceNotConnected : StatusUnexpectedIoError;
     }
 
     internal static int ToNtStatus(ApfsErrorCode code) => code switch
@@ -470,27 +548,81 @@ public sealed class ApfsFileSystem : FileSystemBase
     private Node Resolve(string fileName, out string normalizedPath)
     {
         string main = WindowsPath.SplitStream(fileName, out string? stream);
-        var inode = WindowsPath.Resolve(_volume, WindowsPath.Split(main), out var shown, out string name, out _);
-        normalizedPath = "\\" + string.Join('\\', shown);
-        if (stream is null) return MakeNode(inode, name);
+        var parts = WindowsPath.Split(main);
+        var view = _live;
+        string prefix = "\\";
+        if (_snapshots is { } snapshots && parts.Length > 0 && snapshots.IsName(parts[0]))
+        {
+            var folder = parts.Length > 1 ? snapshots.Find(parts[1]) ?? throw new ApfsException(ApfsErrorCode.NotFound, fileName) : null;
+            normalizedPath = folder is null ? $"\\{snapshots.Name}" : $"\\{snapshots.Name}\\{folder.Name}";
+            if (parts.Length <= 2)
+            {
+                if (stream is not null) throw new ApfsException(ApfsErrorCode.NotFound, fileName);
+                return folder is null ? ListNode(snapshots) : DateNode(folder, OpenSnapshot(snapshots, folder));
+            }
+            view = OpenSnapshot(snapshots, folder!);
+            prefix = normalizedPath + "\\";
+            parts = parts[2..];
+        }
+        var volume = view.Volume;
+        var inode = WindowsPath.Resolve(volume, parts, out var shown, out string name, out _, view.Start);
+        normalizedPath = prefix + string.Join('\\', shown);
+        if (stream is null) return MakeNode(view, inode, name);
         // Ek veri akışı (1.9.4): Mac'in gösterilen xattr'ı (sembolik bağın akışı yok)
         if (inode.IsSymlink) throw new ApfsException(ApfsErrorCode.NotFound, fileName);
-        string xattr = WindowsPath.FindStream(_volume, inode.Id, stream, WindowsStreams.IsShownReadOnly) ?? throw new ApfsException(ApfsErrorCode.NotFound, fileName);
+        if (HasZone(inode) && IsZone(stream))
+        {
+            normalizedPath += ":" + ZoneStream;
+            return new Node(view, inode, name, _zone, (ulong)_zone!.Length, ZoneStream);
+        }
+        if (_recovered is not null && inode.IsRegularFile && stream.Equals(RecoveredVolume.NotesStream, StringComparison.OrdinalIgnoreCase))
+        {
+            var notes = _recovered.NotesOf(inode).ToBytes();
+            normalizedPath += ":" + RecoveredVolume.NotesStream;
+            return new Node(view, inode, name, notes, (ulong)notes.Length, RecoveredVolume.NotesStream);
+        }
+        string xattr = WindowsPath.FindStream(volume, inode.Id, stream, WindowsStreams.IsShownReadOnly) ?? throw new ApfsException(ApfsErrorCode.NotFound, fileName);
         normalizedPath += ":" + xattr;
         // Bozuk kayıt (depolama bayrağı yok ya da kısa değer) listede yok: bulunamadı
-        var found = WindowsPath.Streams(_volume, inode.Id, WindowsStreams.IsShownReadOnly).Where(x => x.Name == xattr).ToList();
+        var found = WindowsPath.Streams(volume, inode.Id, WindowsStreams.IsShownReadOnly).Where(x => x.Name == xattr).ToList();
         if (found.Count == 0) throw new ApfsException(ApfsErrorCode.NotFound, fileName);
         ulong size = found[0].Size;
-        return new Node(inode, name, null, size, xattr);
+        return new Node(view, inode, name, null, size, xattr);
     }
 
-    private Node MakeNode(Inode inode, string name)
+    private const string ZoneStream = "Zone.Identifier";
+
+    private static bool IsZone(string stream) => stream.Equals(ZoneStream, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Dosya görüntünün internet işaretini taşır mı. Dosyanın kendi işareti varsa onun yerine geçer: görüntüyü hazırlayan "güvenli" yazmış olabilir.</summary>
+    private bool HasZone(Inode inode) => _zone is not null && inode.IsRegularFile;
+
+    /// <summary>Tarihin anlık görüntüsü; açılamazsa hata hangi tarih olduğunu söyler (öbürleri etkilenmez).</summary>
+    private static SnapshotFolder.View OpenSnapshot(SnapshotFolder snapshots, SnapshotFolder.Entry e)
     {
+        try { return snapshots.Open(e); }
+        catch (ApfsException x) { throw Named(e.Name, x); }
+    }
+
+    /// <summary>Anlık görüntülerin sanal klasörü.</summary>
+    private Node ListNode(SnapshotFolder s) => new(_live, s.Inode, s.Name, null, 0) { IsSnapshotList = true };
+
+    /// <summary>Tarih klasörü; <paramref name="view"/> yalnız içi okunacaksa (açılışta) verilir, listede anlık görüntü açılmaz.</summary>
+    private static Node DateNode(SnapshotFolder.Entry e, SnapshotFolder.View? view) =>
+        new(view!, SnapshotFolder.InodeOf(e), e.Name, null, 0) { IsDate = true };
+
+    /// <summary>Canlı kökte sanal klasör, sanal klasörde tarih klasörü; ad başkaysa null.</summary>
+    private Node? VirtualChild(SnapshotFolder s, Node parent, string name) =>
+        !parent.IsSnapshotList ? s.IsName(name) ? ListNode(s) : null : s.Find(name) is { } e ? DateNode(e, null) : null;
+
+    private static Node MakeNode(SnapshotFolder.View view, Inode inode, string name)
+    {
+        var volume = view.Volume;
         byte[]? inline = null;
         if (inode.IsSymlink)
-            inline = System.Text.Encoding.UTF8.GetBytes(_volume.ReadSymlinkTarget(inode.Id) ?? "");
-        ulong size = inline is not null ? (ulong)inline.Length : inode.IsDirectory ? 0 : _volume.GetFileSize(inode);
-        return new Node(inode, name, inline, size);
+            inline = System.Text.Encoding.UTF8.GetBytes(volume.ReadSymlinkTarget(inode.Id) ?? (volume is RecoveredVolume ? throw new ApfsException(ApfsErrorCode.Corrupt) : ""));
+        ulong size = inline is not null ? (ulong)inline.Length : inode.IsDirectory ? 0 : volume.GetFileSize(inode);
+        return new Node(view, inode, name, inline, size) { Stored = volume is RecoveredVolume r && inode.IsRegularFile ? r.GetStoredSize(inode, holes: true) : size };
     }
 
     /// <summary>"." ve ".." her zaman önce, diğerleri ordinal sırayla. Marker karşılaştırması da bu sırayı kullanır.</summary>
@@ -553,8 +685,23 @@ public sealed class ApfsFileSystem : FileSystemBase
         public int Released;
     }
 
-    private sealed class Node(Inode inode, string name, byte[]? inline, ulong size, string? stream = null)
+    private sealed class Node(SnapshotFolder.View view, Inode inode, string name, byte[]? inline, ulong size, string? stream = null)
     {
+        /// <summary>Düğümün okunduğu birim (canlı ya da bir anlık görüntü). Düğüm yaşadıkça birim de yaşar.</summary>
+        public SnapshotFolder.View View { get; } = view;
+
+        /// <summary>Anlık görüntülerin sanal klasörü / onun içindeki tarih klasörü (diskte yok; zamanları anlık görüntününki).</summary>
+        public bool IsSnapshotList { get; init; }
+        public bool IsDate { get; init; }
+        public bool IsVirtual => IsSnapshotList || IsDate;
+        public bool IsLiveRoot => !IsVirtual && View.Ordinal == 0 && Inode.Id == Inode.RootDirId;
+
+        /// <summary>İçeriği okunacak klasörün kimliği (tarih klasöründe anlık görüntünün gösterdiği klasör).</summary>
+        public ulong DirectoryId => IsDate ? View.Start!.Id : Inode.Id;
+
+        /// <summary>Windows'a bildirilen dosya kimliği: iki anlık görüntüdeki aynı dosya ayrı dosyadır.</summary>
+        public ulong IndexNumber => IsVirtual ? Inode.Id : SnapshotFolder.IndexNumber(Inode.Id, View.Ordinal);
+
         /// <summary>Ek veri akışı düğümüyse xattr adı (1.9.4), ana akışta null.</summary>
         public string? Stream { get; } = stream;
 
@@ -569,6 +716,8 @@ public sealed class ApfsFileSystem : FileSystemBase
         public bool IsDirectory => Inode.IsDirectory && Stream is null; // akış klasör değildir
         /// <summary>Görünen boyut (sıkıştırılmış dosyalarda açılmış boyut).</summary>
         public ulong Size { get; } = size;
+        /// <summary>Kapladığı yer; kurtarma sürücüsünde gerçek delikler ve bilinen eksikler sayılmaz (kopyalayan gereken yeri bundan hesaplar).</summary>
+        public ulong Stored { get; init; } = size;
 
         public uint Attributes
         {
@@ -587,37 +736,57 @@ public sealed class ApfsFileSystem : FileSystemBase
                 var fi = default(FileInfo);
                 fi.FileAttributes = Attributes;
                 fi.FileSize = Size;
-                fi.AllocationSize = (Size + 4095) / 4096 * 4096;
+                fi.AllocationSize = (Stored + 4095) / 4096 * 4096;
                 fi.CreationTime = (ulong)ToFileTime(Inode.CreateTimeNs);
                 fi.LastAccessTime = (ulong)ToFileTime(Inode.AccessTimeNs);
                 fi.LastWriteTime = (ulong)ToFileTime(Inode.ModTimeNs);
                 fi.ChangeTime = (ulong)ToFileTime(Inode.ChangeTimeNs);
-                fi.IndexNumber = Inode.Id;
+                fi.IndexNumber = IndexNumber;
                 fi.HardLinks = IsDirectory ? 0 : (uint)Math.Max(1, Inode.ChildrenOrLinks);
                 return fi;
             }
         }
 
-        public IDataReader GetReader(IFileVolume v) =>
-            _reader ??= Stream is null ? v.OpenFile(Inode) : v.OpenXattrStream(Inode.Id, Stream) ?? throw new ApfsException(ApfsErrorCode.NotFound, Stream);
+        public IDataReader GetReader() =>
+            _reader ??= Stream is null ? View.Volume.OpenFile(Inode) : View.Volume.OpenXattrStream(Inode.Id, Stream) ?? throw new ApfsException(ApfsErrorCode.NotFound, Stream);
 
         public IEnumerable<(string Name, FileInfo Info)> GetChildren(ApfsFileSystem fs)
         {
-            if (Inode.Id != Inode.RootDirId)
+            if (IsSnapshotList)
             {
                 yield return (".", Info);
-                var parent = fs._volume.TryGetInode(Inode.ParentId);
-                yield return ("..", parent is null ? Info : fs.MakeNode(parent, "..").Info);
+                yield return ("..", MakeNode(View, View.Volume.Root, "..").Info);
+                foreach (var e in fs._snapshots!.Entries) yield return (e.Name, DateNode(e, null).Info);
+                yield break;
             }
-            var dir = fs._volume.GetDirectory(Inode.Id);
+            var volume = View.Volume;
+            if (IsDate)
+            {
+                yield return (".", Info);
+                yield return ("..", fs.ListNode(fs._snapshots!).Info);
+            }
+            else if (!IsLiveRoot)
+            {
+                yield return (".", Info);
+                // Anlık görüntüde tarih klasörünün gösterdiği klasörün altındaysa üst klasör tarih klasörüdür
+                bool underDate = View.Start is { } start && Inode.ParentId == start.Id;
+                var parent = underDate ? null : volume.TryGetInode(Inode.ParentId);
+                yield return ("..", underDate ? DateNode(fs._snapshots!.Entries[View.Ordinal - 1], View).Info
+                    : parent is null ? Info : MakeNode(View, parent, "..").Info);
+            }
+            else if (fs._snapshots is { IsListed: true } s) yield return (s.Name, fs.ListNode(s).Info);
+            var dir = volume.GetDirectory(DirectoryId);
             bool odd = false;
             foreach (var e in dir.Entries)
             {
-                Node child;
+                Node? child = null;
                 try
                 {
-                    child = fs.MakeNode(fs._volume.GetInode(e.FileId), e.Name);
+                    child = MakeNode(View, volume.GetInode(e.FileId), e.Name);
+                    // Kopyalanacak içeriği olmayan aygıt, soket: kurtarılmış boş dosya sanılmasın
+                    if (fs._recovered is not null && child.Inode is { IsDirectory: false, IsRegularFile: false, IsSymlink: false }) continue;
                 }
+                catch (ApfsException) when (fs._recovered is not null) { } // aşağıda
                 catch (ApfsException ex) when (ex.Code is not ApfsErrorCode.IoError)
                 {
                     // Bozuk bir girdi tüm klasörü gizlemesin: atla ve bildir.
@@ -625,7 +794,8 @@ public sealed class ApfsFileSystem : FileSystemBase
                     continue;
                 }
                 odd |= WindowsNameMap.IsMapped(dir, e);
-                yield return (WindowsNameMap.Display(dir, e), child.Info);
+                // Kurtarmada kaydı okunamayan dosya listede durur: açılışı hata verir, kopyalayan "okunamadı" sayar
+                yield return (WindowsNameMap.Display(dir, e), child?.Info ?? new FileInfo { FileAttributes = FileAttributeNormal });
             }
             if (odd && WindowsPath.SuffixedNotice(dir, ref fs._namesLogged) is { } notice) fs.Log?.Invoke(notice);
         }

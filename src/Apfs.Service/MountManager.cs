@@ -127,6 +127,7 @@ internal sealed partial class MountManager : IDisposable
         // tarama en çok StopScanWait beklenir; önceden beklenmiyordu, bu arada bağlanan disk hiç bırakılmadan kalıyordu.
         lock (_gate) _disposed = true;
         _devStopSignal.Set();
+        EndRecoveryOf(null, RecoveryJob.EndReason.ServiceStopped, wait: true);
         bool scanHeld = _scanLock.TryEnter(StopScanWait);
         try
         {

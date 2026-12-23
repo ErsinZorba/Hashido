@@ -17,12 +17,13 @@ internal static partial class MountCommand
         string source = o.Require(0, WinText.T("Cli.ArgSource"));
         string? mountPoint = o.Positional.Count > 1 ? ParseMountPoint(o.Positional[1]) : null;
 
-        using var opened = SourceOpener.OpenVolumes(source, o.Partition);
-        var volumes = SelectVolumes(opened, o.Has("--volume-set") ? o.Volume : null, o.Has("--all"), Console.Error.WriteLine, Passwords.FromOptions(o));
+        using var opened = SourceOpener.OpenVolumes(source, o.Partition, Passwords.ForImage(o));
+        var volumes = SelectVolumes(opened, o.Has("--volume-set") || o.Snapshot is not null ? o.Volume : null, o.Has("--all"), Console.Error.WriteLine, Passwords.FromOptions(o));
         if (volumes.Count == 0)
             throw new ApfsException(ApfsErrorCode.NotFound, WinText.T("Cli.NoMountableVolume"));
         if (mountPoint is not null && volumes.Count > 1)
             throw new CliUsageException(WinText.T("Cli.MultipleVolumesNeedIndex"));
+        if (o.Snapshot is not null) volumes = [SnapshotOption.Apply(volumes[0], o)];
 
         var mounts = new List<ApfsMount>();
         try

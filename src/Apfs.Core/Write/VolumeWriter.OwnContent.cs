@@ -13,8 +13,8 @@ namespace Apfs.Write;
 /// eski akışın sayısı bir düşer (1'e inerse öbür dosya sıradan dosyadır). Veri bloğu yazılmaz. linux-apfs-rw'nin biçimi (ayrı akış,
 /// paylaşılan fiziksel blok) zaten sıradan yazımdır: kopyala-yaz paylaşılan bloğun sayısını düşürür.</item>
 /// <item>Sıkıştırılmış: içerik okuyucunun çözücüsüyle açılır ve düz akışa yazılır; decmpfs xattr'ı ve kaynak çatalı (akışıyla)
-/// silinir, UF_COMPRESSED ve iç bayraklar (kaynak çatalı, açılmış boy) temizlenir. Dosya yeniden SIKIŞTIRILMAZ. Desteklenmeyen tür
-/// (LZBITMAP, tekilleştirme) ve bozuk sıkıştırma salt okunur kalır. İçerik DENETİM evresinde bir kez baştan sona çözülür: bozuk
+/// silinir, UF_COMPRESSED ve iç bayraklar (kaynak çatalı, açılmış boy) temizlenir. Dosya yeniden SIKIŞTIRILMAZ. LZBITMAP (okunur ama
+/// çevrilmez), tekilleştirme ve bozuk sıkıştırma salt okunur kalır. İçerik DENETİM evresinde bir kez baştan sona çözülür: bozuk
 /// blok değişiklik evresine gelmeden sıradan hata olur (oturum düşmez).</item>
 /// <item>Dönüşüm kendi başına iki evreli ve yer denetimli bir işlemdir; ardından gelen yazım yer bulamazsa dosya düz hâliyle kalır
 /// (içeriği aynı). Değiştirme zamanı dönüşümle değişmez. <paramref name="keep"/>: eski içeriğin korunacak baytları (dosyanın üzerine
@@ -33,7 +33,7 @@ public sealed partial class VolumeWriter
     /// </summary>
     internal const ulong MaxUnpackBytes = 4UL << 30;
 
-    /// <summary>Dosya macOS'un sıkıştırdığı ve bu sürümün açabildiği türde ve boyda mı (değilse içeriği salt okunur kalır).</summary>
+    /// <summary>Dosya macOS'un sıkıştırdığı ve bu sürümün düz akışa çevirdiği türde ve boyda mı (değilse içeriği salt okunur kalır).</summary>
     private bool CanUnpack(ulong id)
     {
         try
@@ -41,7 +41,7 @@ public sealed partial class VolumeWriter
             var attr = _view!.ReadXattr(id, Decmpfs.AttrName, maxSize: 64 * 1024);
             if (attr is null) return false;
             var h = Decmpfs.ParseHeader(attr);
-            return Decmpfs.IsSupported(h.Type) && h.UncompressedSize <= MaxUnpackBytes;
+            return Decmpfs.CanRewrite(h.Type) && h.UncompressedSize <= MaxUnpackBytes;
         }
         catch (ApfsException) { return false; }
     }
@@ -52,11 +52,20 @@ public sealed partial class VolumeWriter
     /// </summary>
     private InodeRecord OwnContent(ulong id, InodeRecord ino, ulong keep)
     {
+        RequireContentOnDisk(ino);
         if ((ino.BsdFlags & Inode.BsdFlagCompressed) != 0) Unpack(id, ino, keep);
         else if (IsCloned(ino)) SplitClone(id, ino, keep);
         else if (MayShareStreamId(id, ino)) TakeFreshStreamId(id);
         else return ino;
         return GetInode(id)!;
+    }
+
+    /// <summary>
+    /// İçeriği yalnız bulutta olan dosyanın içeriği değiştirilmez: bayrak kalırdı ve Mac buluttaki hâlini indirip değişikliği ezebilirdi.
+    /// </summary>
+    private static void RequireContentOnDisk(InodeRecord ino)
+    {
+        if ((ino.BsdFlags & Inode.BsdFlagDataless) != 0) throw ApfsException.ContentNotOnDisk();
     }
 
     // ---------------------------------------------------------------------------------------------------------------

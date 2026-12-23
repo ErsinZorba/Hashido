@@ -14,6 +14,8 @@ namespace Apfs.Tray;
 //     PID'siz (eski sürüm başlattıysa) tek örnek kilidini en çok 10 sn bekler (RestartHandoff).
 //   --updated: setup güncelleme kipinin sonunda açtı (1.8.0): "güncellendi" balonu (kurulu sürüm indirilene ulaştıysa).
 //   --updated=service: hizmet sessiz güncellemeden sonra açtı (1.9.5); düğmeye basanın oturumunda --show da.
+//   --open-image <yol>: disk görüntüsünü açar (Gezgin'in "Birlikte aç"ı, 1.9.8); yinelenebilir. Program çalışıyorsa yol açık örneğe verilir.
+//     --reopen ile: yeniden başlayan tepsi eskisinin açık görüntülerini Gezgin penceresi açmadan geri açar.
 //   --forget-passwords: kaldırıcı (parolaPlan 2.4): bu kullanıcının "Bu bilgisayarda hatırla" kayıtlarını siler ve çıkar. Tek
 //     örnek kilidinden ve arayüzden ÖNCE işlenir: açık bir tepsi örneği varken de bekleme olmadan çalışır.
 //   --shot <png> --view <ad> [--fake <senaryo>] [--lang <dil>] [--switch-theme]: görüntü düzeneği (wpfPlan 2.1); YALNIZ --pipe
@@ -65,6 +67,8 @@ internal static class Program
             first = Apfs.Windows.Tray.RestartHandoff.Acquire(mutex, Apfs.Windows.Tray.RestartHandoff.OldPid(args), Apfs.Windows.Tray.RestartHandoff.OldExitLimit);
         if (!first)
         {
+            if (Apfs.Windows.Tray.ImageInbox.Paths(args) is { Count: > 0 } images)
+                Apfs.Windows.Tray.ImageInbox.SendAsync(images, TimeSpan.FromSeconds(15)).GetAwaiter().GetResult();
             if (show) showEvent.Set();
             return;
         }
@@ -82,7 +86,7 @@ internal static class Program
 
         // --updated=service (1.9.5): hizmetin sessiz kurulumundan sonra hizmet açtı
         Run(new LaunchOptions(showEvent, show, localReports, args.Any(a => a is "--updated" or "--updated=service"), null,
-            args.Contains("--updated=service")));
+            args.Contains("--updated=service"), Apfs.Windows.Tray.ImageInbox.Paths(args), args.Contains("--reopen")));
         mutex.ReleaseMutex(); // yeniden başlatılan örnek beklemesin (A10)
     }
 

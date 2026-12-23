@@ -17,8 +17,14 @@ internal sealed partial class MountManager
     public UnlockResponse Eject(string diskKey, bool force = false)
     {
         TrackedDisk? disk;
-        lock (_gate) disk = _disks.GetValueOrDefault(diskKey);
+        bool recovering;
+        lock (_gate) (disk, recovering) = (_disks.GetValueOrDefault(diskKey), IsRecovering(diskKey));
         if (disk is null) return new UnlockResponse(false, WinText.U("Disk.Gone"));
+        if (recovering)
+        {
+            if (!force) return new UnlockResponse(false, WinText.U("Recovery.EjectBusy", disk.Description), Busy: true);
+            EndRecoveryOf(diskKey, RecoveryJob.EndReason.DiskGone, wait: true); // kendi tutamağı çıkarmayı reddettirirdi
+        }
         List<string> busy = force ? [] : BusyAfterSecondLook(disk);
         List<Action<bool>> refuseOpens = [];
         if (busy.Count == 0)

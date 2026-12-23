@@ -29,7 +29,7 @@ public enum ListActionKind { StartService, OpenLog }
 /// <param name="Context">Erişilebilirlik adının bağlamı (<c>A11y.ForItem</c>).</param>
 public sealed record ListActionModel(ListActionKind Kind, string Text, string BusyText, bool Busy, string Context);
 
-/// <summary>Listenin bütünü. Boş ekranda <see cref="Heading"/>/<see cref="Body"/> dolu, <see cref="Disks"/> boş.</summary>
+/// <summary>Listenin bütünü. Boş ekranda <see cref="Heading"/>/<see cref="Body"/> dolu, <see cref="Disks"/> boş ya da (1.9.8) yalnız açık disk görüntüleri.</summary>
 /// <param name="Dashed">Boş ekranın büyük işareti kesik çizgili (hizmet kapalı); öbürlerinde soluk düz işaret.</param>
 /// <param name="Action">Boş ekranın eylemi (hizmeti başlat / günlüğü aç); yoksa null.</param>
 public sealed record ListModel(ListScreen Screen, string Heading, string Body, bool Dashed, IReadOnlyList<DiskModel> Disks,
@@ -39,9 +39,10 @@ public sealed record ListModel(ListScreen Screen, string Heading, string Body, b
 /// <param name="Placeholder">Görünen birimi yoksa tek satır ("Disk denetleniyor…" / "Birim yok"); varsa null.</param>
 /// <param name="MultiPartition">Birden çok APFS bölümü: her bölümün ret nedeni ve yazma düğmesi o bölümün SON biriminin altında;
 /// tek bölümde neden birimlerin altında, düğme altta sağda.</param>
+/// <param name="RecoverText">Hiçbir birimi açılamayan diskte "Dosyaları kurtar…" (1.9.8); yoksa null.</param>
 /// <param name="Checking">Birimleri listeden düşmüş, yazma durumu değişen bölüm var: altta TEK meşgul "Denetleniyor…".</param>
 public sealed record DiskModel(DiskStatus Disk, string Title, string EjectText, string EjectBusyText, bool Ejecting, string? Placeholder,
-    bool MultiPartition, IReadOnlyList<PartitionModel> Partitions, bool Checking, string CheckingText);
+    bool MultiPartition, IReadOnlyList<PartitionModel> Partitions, bool Checking, string CheckingText, string? RecoverText = null);
 
 /// <summary>Bir APFS bölümü (birimleri hizmetin sırasıyla).</summary>
 /// <param name="RefusedText">Yazma kapısı bölümü reddettiyse "Yazmaya açılamadı: …"; yoksa null.</param>
@@ -56,8 +57,9 @@ public sealed record PartitionModel(int Container, IReadOnlyList<VolumeModel> Vo
 /// <summary>Birim satırı: işaret, ad + harf, durum, tek düğme.</summary>
 /// <param name="Drive">Bağlı birimin harfi (doluluk çubuğu da buna göre); değilse null.</param>
 /// <param name="Dotted">Üstünde ayırıcı çizgi (diskin ilk satırı hariç).</param>
+/// <param name="SnapshotText">"24 yedek" / "3 anlık görüntü" (1.9.8): durumun yanında, klasörünü açan bağlantı; yoksa null.</param>
 public sealed record VolumeModel(VolumeStatus Volume, VolumeGlyph Glyph, string? Drive, string StatusText, TextRole StatusRole,
-    VolumeAction Action, string ActionText, bool ActionEnabled, bool Dotted);
+    VolumeAction Action, string ActionText, bool ActionEnabled, bool Dotted, string? SnapshotText = null);
 
 /// <summary>Bölümün yazma düğmesi.</summary>
 /// <param name="Enable">Basınca yazmaya açar (true) ya da salt okunura döner (false).</param>
@@ -76,7 +78,7 @@ public sealed record WriteToggleModel(int Container, bool Enable, string Text, s
 public static class DiskViewModel
 {
     public static ListModel From(AppController app) =>
-        Build(app.Status, app.ServiceDown, app.Ejecting, app.Switching, app.WinFspMissing, app.ServiceStart, app.Chaining);
+        Build(app.Status, app.ServiceDown, app.Ejecting, app.Switching, app.WinFspMissing, app.ServiceStart, app.Chaining, app.Images);
 
     /// <param name="ejecting">Çıkarılmakta olan diskler.</param>
     /// <param name="switching">Yazma durumu değişen bölümler ("disk#bölüm").</param>
@@ -84,17 +86,20 @@ public static class DiskViewModel
     /// <param name="start">Hizmet kapalıyken başlatma düğmesi (1.9.6); WinFsp eksik ekranı değişmez.</param>
     /// <param name="chaining">Kilidi açılıp yazmaya açılmakta olan bölümler ("disk#bölüm", 1.9.6): düğmeleri pasif.</param>
     public static ListModel Build(StatusResponse? status, bool serviceDown, IReadOnlySet<string> ejecting, IReadOnlySet<string> switching,
-        bool winFspMissing = false, ServiceStart start = ServiceStart.None, IReadOnlySet<string>? chaining = null)
+        bool winFspMissing = false, ServiceStart start = ServiceStart.None, IReadOnlySet<string>? chaining = null,
+        IReadOnlyList<ImageStatus>? images = null)
     {
+        // Görüntüler hizmetten bağımsız: hizmet kapalıyken iletinin altında, takılı disk yokken "disk yok" ekranının yerine
+        var opened = (images ?? []).Select(i => Image(i, ejecting)).ToList();
         if (serviceDown && winFspMissing)
             return new(ListScreen.WinFspMissing, WinText.U("List.WinFspMissingHeading"),
-                WinText.U("List.WinFspMissingBody", Branding.ProductName), true, []);
+                WinText.U("List.WinFspMissingBody", Branding.ProductName), true, opened);
         if (serviceDown)
-            return new(ListScreen.ServiceDown, WinText.U("List.ServiceDownHeading"), WinText.U("List.ServiceDownBody"), true, [], StartAction(start));
-        if (status is null) return new(ListScreen.Connecting, WinText.U("List.Connecting"), "", false, []);
-        if (status.Disks.Count == 0)
+            return new(ListScreen.ServiceDown, WinText.U("List.ServiceDownHeading"), WinText.U("List.ServiceDownBody"), true, opened, StartAction(start));
+        if (status is null) return new(ListScreen.Connecting, WinText.U("List.Connecting"), "", false, opened);
+        if (status.Disks.Count + opened.Count == 0)
             return new(ListScreen.NoDisk, WinText.U("List.NoDiskHeading"), WinText.U("List.NoDiskBody"), false, []);
-        return new(ListScreen.Disks, "", "", false, status.Disks.Select(d => Disk(d, ejecting, switching, chaining)).ToList());
+        return new(ListScreen.Disks, "", "", false, [.. status.Disks.Select(d => Disk(d, ejecting, switching, chaining)), .. opened]);
     }
 
     /// <summary>Hizmet kapalı ekranının düğmesi: başlatılabilir → "Hizmeti başlat" (başlarken meşgul); başlatılamadı → "Günlüğü aç".</summary>
@@ -110,13 +115,27 @@ public static class DiskViewModel
         };
     }
 
+    /// <summary>Disk görüntüsü (1.9.8): disk gibi, ama "Çıkar" der ve yazma düğmesi yok; açılırken ve içeriği değişirken birimlerin yerinde tek satır.</summary>
+    private static DiskModel Image(ImageStatus image, IReadOnlySet<string> ejecting)
+    {
+        var m = Disk(image.Disk, ejecting, new HashSet<string>(), null);
+        return m with
+        {
+            EjectText = WinText.U("Action.Eject"),
+            Partitions = [.. m.Partitions.Select(p => p with { Toggle = null, Names = null, ShowNames = false })],
+            Placeholder = image.Opening ? WinText.U("Image.Opening") : image.Refreshing ? WinText.U("Image.Refreshing") : m.Placeholder,
+            RecoverText = null,
+        };
+    }
+
     private static DiskModel Disk(DiskStatus d, IReadOnlySet<string> ejecting, IReadOnlySet<string> switching, IReadOnlySet<string>? chaining)
     {
         bool ejectingDisk = ejecting.Contains(d.Id);
         bool switchingDisk = AppController.SwitchingDisk(switching, d.Id);
         var visible = d.Volumes.Where(v => v.State != VolumeStatus.Hidden).ToList();
         // Yazma durumu değişirken bölümün birimleri kısa süre listede olmaz (denetlenip yeniden bağlanır)
-        string? placeholder = visible.Count == 0 ? (switchingDisk ? WinText.U("Card.Checking") : WinText.U("Card.NoVolumes")) : null;
+        // Hiç birimi yoksa bölümün kendisi açılamamıştır (1.9.8; önceden "yalnızca macOS iç birimleri" diyordu)
+        string? placeholder = visible.Count > 0 ? null : switchingDisk ? WinText.U("Card.Checking") : d.Volumes.Count == 0 ? WinText.U("Card.Failed") : WinText.U("Card.NoVolumes");
         // Yazma bölüm başınadır: birimler bölüm sırasıyla gruplanır (bölüm içinde hizmetin sırası)
         var groups = visible.GroupBy(v => v.Container).OrderBy(g => g.Key).ToList();
         bool multi = groups.Count > 1;
@@ -139,7 +158,7 @@ public static class DiskViewModel
         // Denetlenen bölümün birimleri o sırada listede olmaz: düğmesi meşgul olarak dursun (aynı anda birden çoğu için de tek gösterge)
         bool checking = AppController.SwitchingContainersOf(switching, d.Id).Any(c => groups.All(g => g.Key != c));
         return new DiskModel(d, d.Description, WinText.U("Action.SafelyEject"), WinText.U("Action.Ejecting"), ejectingDisk, placeholder,
-            multi, partitions, checking, WinText.U("Action.Checking"));
+            multi, partitions, checking, WinText.U("Action.Checking"), d.Volumes.Count == 0 && !switchingDisk ? WinText.U("Action.RecoverFiles") : null);
     }
 
     private static VolumeModel Volume(VolumeStatus v, bool ejectingDisk, bool switchingDisk, bool dotted) => v.State switch
@@ -147,7 +166,7 @@ public static class DiskViewModel
         // "Aç" o disk çıkarılırken ya da (herhangi bir bölümünün) yazma durumu değişirken pasif; öbür düğmeler tıklanabilir
         VolumeStatus.Mounted => new(v, v.Writable ? VolumeGlyph.Writable : VolumeGlyph.Open, v.MountPoint,
             Capitalize(v.Writable ? WinText.U("Card.Writable") : WinText.U("Card.ReadOnly")) + (v.Format == VolumeStatus.HfsPlus ? " · HFS+" : ""), v.Writable ? TextRole.Writable : TextRole.Soft,
-            VolumeAction.Open, WinText.U("Action.Open"), !ejectingDisk && !switchingDisk, dotted),
+            VolumeAction.Open, WinText.U("Action.Open"), !ejectingDisk && !switchingDisk, dotted, SnapshotText(v)),
         VolumeStatus.NeedsPassword => new(v, VolumeGlyph.Locked, null, WinText.U("Card.NeedsPassword"), TextRole.Soft,
             VolumeAction.Unlock, WinText.U("Action.Unlock"), true, dotted),
         // 1.9.4: Mac'in çipiyle şifrelenmiş birim: kilit işareti, sorun rengi değil; parola sorulmaz, Ayrıntı nedeni anlatır
@@ -155,6 +174,15 @@ public static class DiskViewModel
             VolumeAction.Details, WinText.U("Action.Details"), true, dotted),
         _ => new(v, VolumeGlyph.Problem, null, WinText.U("Card.Failed"), TextRole.Alert, VolumeAction.Details, WinText.U("Action.Details"), true, dotted),
     };
+
+    /// <summary>Birimin anlık görüntü sayısı: Time Machine klasöründeyse yedek, değilse anlık görüntü; klasörsüz ya da eski hizmette null.</summary>
+    private static string? SnapshotText(VolumeStatus v)
+    {
+        if (v.Snapshots <= 0 || v.SnapshotFolder is not { Length: > 0 } folder) return null;
+        bool backups = folder.StartsWith(VolumeStatus.TimeMachineFolder, StringComparison.Ordinal);
+        if (v.Snapshots == 1) return backups ? WinText.U("Card.OneBackup") : WinText.U("Card.OneSnapshot");
+        return backups ? WinText.U("Card.Backups", v.Snapshots) : WinText.U("Card.Snapshots", v.Snapshots);
+    }
 
     /// <summary>Bölümün "Yazmaya izin ver" / "Salt okunura dön" düğmesi; bağlı (açılabilmiş) birimi yoksa ya da bölüm APFS değilse null.</summary>
     private static WriteToggleModel? Toggle(DiskStatus d, IGrouping<int, VolumeStatus> g, bool ejectingDisk, IReadOnlySet<string> switching,

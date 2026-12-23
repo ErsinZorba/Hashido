@@ -8,6 +8,22 @@ internal readonly record struct HfsRecordPosition(uint Node, ushort Record);
 /// <summary>Yaprak kaydı: anahtar (uzunluk alanı atılmış) ve değer.</summary>
 internal readonly record struct HfsRecord(ReadOnlyMemory<byte> Key, ReadOnlyMemory<byte> Value, HfsRecordPosition Position);
 
+/// <summary>Bir ağacın kayıtlarına erişim: diskteki ağaç (<see cref="HfsBTree"/>) ya da kurtarmanın topladığı yapraklar.</summary>
+internal interface IHfsTree
+{
+    /// <summary>Anahtar karşılaştırma türü (yalnız HFSX kataloğunda anlamlı): 0xBC ikili = harf duyarlı.</summary>
+    byte KeyCompareType { get; }
+
+    /// <summary>
+    /// <paramref name="compare"/>'in 0 verdiği ardışık kayıtlar, ağaç sırasıyla. compare: anahtar aralıktan önceyse negatif, sonraysa
+    /// pozitif.
+    /// </summary>
+    IEnumerable<HfsRecord> Scan(Func<ReadOnlySpan<byte>, int> compare);
+
+    /// <summary>Daha önce taramada görülmüş kaydı yerinden okur.</summary>
+    HfsRecord At(HfsRecordPosition position);
+}
+
 /// <summary>
 /// HFS+ B-ağacı (Apple TN1150 "B-Trees"): katalog, taşan parçalar ve öznitelikler aynı yapıda. Yalnız okur.
 /// <para>
@@ -17,12 +33,12 @@ internal readonly record struct HfsRecord(ReadOnlyMemory<byte> Key, ReadOnlyMemo
 /// </para>
 /// Bozuk veri: düğüm boyu, tür, seviye (her inişte tam bir azalır), kayıt ofsetleri ve zincir (aynı yaprağa dönüş) denetlenir.
 /// </summary>
-internal sealed class HfsBTree
+internal sealed class HfsBTree : IHfsTree
 {
-    private const sbyte KindLeaf = -1, KindIndex = 0, KindHeader = 1;
-    private const int DescriptorSize = 14, MaxDepth = 16;
+    internal const sbyte KindLeaf = -1, KindIndex = 0, KindHeader = 1;
+    internal const int DescriptorSize = 14, MaxDepth = 16;
     private const int CacheBytes = 16 << 20;
-    private const uint AttrBigKeys = 2, AttrVariableIndexKeys = 4;
+    internal const uint AttrBigKeys = 2, AttrVariableIndexKeys = 4;
 
     private readonly HfsFork _file;
     private readonly string _name;
@@ -34,7 +50,42 @@ internal sealed class HfsBTree
     private readonly bool _variableIndexKeys;
     private readonly LruCache<uint, Node> _nodes;
 
-    private sealed record Node(byte[] Data, sbyte Kind, int Height, int Count, uint Next);
+    internal sealed record Node(byte[] Data, sbyte Kind, int Height, int Count, uint Next, uint Previous);
+
+    /// <summary>Düğümün tanımlayıcısı ve kayıt ofsetleri; tutarsızsa null ve <paramref name="problem"/>.</summary>
+    internal static Node? Parse(byte[] data, out string problem)
+    {
+        int count = Be.U16(data, 10);
+        // Kayıt ofsetleri düğümün sonunda, tersten: ilk kayıt tanımlayıcının hemen ardında, sonrakiler artan, sonuncusu boş yerin başı
+        int table = data.Length - 2 * (count + 1);
+        problem = "records";
+        if (count == 0 || table < DescriptorSize) return null;
+        problem = "offsets";
+        int previous = DescriptorSize - 1;
+        for (int i = 0; i <= count; i++)
+        {
+            int at = Be.U16(data, data.Length - 2 * (i + 1));
+            if (at <= previous || at > table || (at & 1) != 0) return null;
+            previous = at;
+        }
+        return new Node(data, (sbyte)data[8], data[9], count, Be.U32(data, 0), Be.U32(data, 4));
+    }
+
+    /// <summary>Kaydın anahtarı ve değeri (dizin düğümünde çocuğun numarası); kayıt düğüme sığmıyorsa null ve <paramref name="problem"/>.</summary>
+    /// <param name="indexKeyLength">Dizin düğümünde anahtara ayrılan en az yer (değişken boylu anahtarda 0).</param>
+    internal static (ReadOnlyMemory<byte> Key, ReadOnlyMemory<byte> Value)? Record(Node node, int index, int indexKeyLength, out string problem)
+    {
+        var data = node.Data;
+        int start = Be.U16(data, data.Length - 2 * (index + 1)), end = Be.U16(data, data.Length - 2 * (index + 2));
+        problem = "record";
+        if (end - start < 2) return null;
+        int keyLength = Be.U16(data, start);
+        int valueAt = start + 2 + (node.Kind == KindIndex ? Math.Max(keyLength, indexKeyLength) : keyLength);
+        valueAt += valueAt & 1; // kayıtlar çift ofsette başlar
+        problem = "key";
+        if (start + 2 + keyLength > end || valueAt > end) return null;
+        return (data.AsMemory(start + 2, keyLength), data.AsMemory(valueAt, end - valueAt));
+    }
 
     /// <param name="name">Ağacın adı (hata metninde): catalog, extents, attributes.</param>
     public HfsBTree(HfsFork file, string name)
@@ -58,7 +109,6 @@ internal sealed class HfsBTree
         _nodes = new LruCache<uint, Node>(CacheBytes / _nodeSize);
     }
 
-    /// <summary>Anahtar karşılaştırma türü (yalnız HFSX kataloğunda anlamlı): 0xBC ikili = harf duyarlı.</summary>
     public byte KeyCompareType { get; }
 
     private ApfsException Bad(string what) => ApfsException.Corrupt(CoreText.T("Hfs.BTree", _name, what));
@@ -70,18 +120,7 @@ internal sealed class HfsBTree
             if (number == 0 || number >= _nodeCount) throw Bad($"node {number}");
             var data = new byte[_nodeSize];
             _file.ReadExactly((ulong)number * (uint)_nodeSize, data);
-            int count = Be.U16(data, 10);
-            // Kayıt ofsetleri düğümün sonunda, tersten: ilk kayıt tanımlayıcının hemen ardında, sonrakiler artan, sonuncusu boş yerin başı
-            int table = _nodeSize - 2 * (count + 1);
-            if (count == 0 || table < DescriptorSize) throw Bad($"node {number} records");
-            int previous = DescriptorSize - 1;
-            for (int i = 0; i <= count; i++)
-            {
-                int at = Be.U16(data, _nodeSize - 2 * (i + 1));
-                if (at <= previous || at > table || (at & 1) != 0) throw Bad($"node {number} offsets");
-                previous = at;
-            }
-            node = new Node(data, (sbyte)data[8], data[9], count, Be.U32(data, 0));
+            node = Parse(data, out string problem) ?? throw Bad($"node {number} {problem}");
             _nodes.Add(number, node);
         }
         if (node.Height != expectedHeight || node.Kind != (expectedHeight == 1 ? KindLeaf : KindIndex)) throw Bad($"node {number} level");
@@ -89,21 +128,9 @@ internal sealed class HfsBTree
     }
 
     /// <summary>Kaydın anahtarı ve değeri; dizin düğümünde değer çocuğun numarasıdır.</summary>
-    private (ReadOnlyMemory<byte> Key, ReadOnlyMemory<byte> Value) Record(Node node, int index)
-    {
-        int start = Be.U16(node.Data, _nodeSize - 2 * (index + 1)), end = Be.U16(node.Data, _nodeSize - 2 * (index + 2));
-        if (end - start < 2) throw Bad("record");
-        int keyLength = Be.U16(node.Data, start);
-        int valueAt = start + 2 + (node.Kind == KindIndex && !_variableIndexKeys ? Math.Max(keyLength, _maxKeyLength) : keyLength);
-        valueAt += valueAt & 1; // kayıtlar çift ofsette başlar
-        if (start + 2 + keyLength > end || valueAt > end) throw Bad("key");
-        return (node.Data.AsMemory(start + 2, keyLength), node.Data.AsMemory(valueAt, end - valueAt));
-    }
+    private (ReadOnlyMemory<byte> Key, ReadOnlyMemory<byte> Value) Record(Node node, int index) =>
+        Record(node, index, _variableIndexKeys ? 0 : _maxKeyLength, out string problem) ?? throw Bad(problem);
 
-    /// <summary>
-    /// <paramref name="compare"/>'in 0 verdiği ardışık kayıtlar, ağaç sırasıyla. compare: anahtar aralıktan önceyse negatif, sonraysa
-    /// pozitif.
-    /// </summary>
     public IEnumerable<HfsRecord> Scan(Func<ReadOnlySpan<byte>, int> compare)
     {
         if (_depth == 0) yield break; // boş ağaç
@@ -140,7 +167,6 @@ internal sealed class HfsBTree
         }
     }
 
-    /// <summary>Daha önce taramada görülmüş kaydı yerinden okur.</summary>
     public HfsRecord At(HfsRecordPosition position)
     {
         var leaf = Load(position.Node, 1);

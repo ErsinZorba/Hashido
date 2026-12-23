@@ -22,6 +22,11 @@ internal sealed class WpfUiHost(Action<string, NoticeLevel>? notify = null) : IU
     public Task InformAsync(object? owner, string? heading, string text, InformIcon icon) =>
         MessageWindow.InformAsync(owner as Window, heading, text, icon);
 
+    public Task<bool> InformWithActionAsync(object? owner, string? heading, string text, string action) =>
+        MessageWindow.InformWithActionAsync(owner as Window, heading, text, action);
+
+    public void ShowRecovery(RecoveryFlow flow) => RecoveryWindow.Show(flow);
+
     public Task<PasswordAnswer?> AskPasswordAsync(PasswordRequest request) => PasswordWindow.AskAsync(request);
 
     public async Task<T> RunWithHelloOwnerAsync<T>(string message, Func<IntPtr, Task<T>> verify)

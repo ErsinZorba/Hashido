@@ -33,14 +33,26 @@
   <data name="Action.Checking" xml:space="preserve">
     <value>Denetleniyor…</value>
   </data>
+  <data name="Action.ChooseFolder" xml:space="preserve">
+    <value>Klasör seç…</value>
+  </data>
   <data name="Action.Close" xml:space="preserve">
     <value>Kapat</value>
   </data>
   <data name="Action.ContinueAnyway" xml:space="preserve">
     <value>Yine de devam et</value>
   </data>
+  <data name="Action.ContinueInBackground" xml:space="preserve">
+    <value>Arka planda sürdür</value>
+  </data>
+  <data name="Action.CopyFiles" xml:space="preserve">
+    <value>Kopyala</value>
+  </data>
   <data name="Action.Details" xml:space="preserve">
     <value>Ayrıntı</value>
+  </data>
+  <data name="Action.Eject" xml:space="preserve">
+    <value>Çıkar</value>
   </data>
   <data name="Action.EjectAnyway" xml:space="preserve">
     <value>Yine de çıkar</value>
@@ -66,11 +78,23 @@
   <data name="Action.Open" xml:space="preserve">
     <value>Aç</value>
   </data>
+  <data name="Action.OpenFolder" xml:space="preserve">
+    <value>Klasörü aç</value>
+  </data>
+  <data name="Action.OpenImage" xml:space="preserve">
+    <value>Disk görüntüsü aç…</value>
+  </data>
   <data name="Action.OpenLog" xml:space="preserve">
     <value>Günlüğü aç</value>
   </data>
   <data name="Action.OpenMain" xml:space="preserve">
     <value>Ana pencereyi aç</value>
+  </data>
+  <data name="Action.OpenReport" xml:space="preserve">
+    <value>Raporu aç</value>
+  </data>
+  <data name="Action.RecoverFiles" xml:space="preserve">
+    <value>Dosyaları kurtar…</value>
   </data>
   <data name="Action.Rescan" xml:space="preserve">
     <value>Yeniden tara</value>
@@ -84,6 +108,9 @@
   <data name="Action.Saving" xml:space="preserve">
     <value>Kaydediliyor…</value>
   </data>
+  <data name="Action.ScanWholeDisk" xml:space="preserve">
+    <value>Diskin tamamını tara</value>
+  </data>
   <data name="Action.Settings" xml:space="preserve">
     <value>Ayarlar</value>
   </data>
@@ -93,14 +120,23 @@
   <data name="Action.StarOnGitHub" xml:space="preserve">
     <value>GitHub'da yıldız ver</value>
   </data>
+  <data name="Action.StartRecovery" xml:space="preserve">
+    <value>Başlat</value>
+  </data>
   <data name="Action.StartService" xml:space="preserve">
     <value>Hizmeti başlat</value>
   </data>
   <data name="Action.StartingService" xml:space="preserve">
     <value>Başlatılıyor…</value>
   </data>
+  <data name="Action.StopRecovery" xml:space="preserve">
+    <value>Durdur</value>
+  </data>
   <data name="Action.Unlock" xml:space="preserve">
     <value>Kilidi aç</value>
+  </data>
+  <data name="Card.Backups" xml:space="preserve">
+    <value>{0} yedek</value>
   </data>
   <data name="Card.Checking" xml:space="preserve">
     <value>Disk denetleniyor…</value>
@@ -120,8 +156,17 @@
   <data name="Card.NoVolumes" xml:space="preserve">
     <value>Bu diskte gösterilecek birim yok (yalnızca macOS iç birimleri).</value>
   </data>
+  <data name="Card.OneBackup" xml:space="preserve">
+    <value>1 yedek</value>
+  </data>
+  <data name="Card.OneSnapshot" xml:space="preserve">
+    <value>1 anlık görüntü</value>
+  </data>
   <data name="Card.ReadOnly" xml:space="preserve">
     <value>salt okunur</value>
+  </data>
+  <data name="Card.Snapshots" xml:space="preserve">
+    <value>{0} anlık görüntü</value>
   </data>
   <data name="Card.Space" xml:space="preserve">
     <value>{0} içinde {1} boş</value>
@@ -182,6 +227,12 @@
   <data name="Drive.Shadowed" xml:space="preserve">
     <value>Windows oturumunuzda {0} başka bir sürücüye (eşlenmiş ağ sürücüsü ya da subst) bağlı; Dosya Gezgini "{1}" yerine o sürücüyü açardı. O eşlemeyi kaldırınca "{1}" {0} olarak görünür.</value>
   </data>
+  <data name="Duration.HoursMinutes" xml:space="preserve">
+    <value>{0} sa {1} dk</value>
+  </data>
+  <data name="Duration.Minutes" xml:space="preserve">
+    <value>{0} dk</value>
+  </data>
   <data name="Eject.Busy" xml:space="preserve">
     <value>{0} üzerindeki bir dosya şu anda açık veya kopyalanıyor ({1}). Şimdi çıkarırsanız kopyalama yarıda kalır; Mac diskinize zarar gelmez.</value>
   </data>
@@ -211,6 +262,42 @@
   </data>
   <data name="Hello.Unlock" xml:space="preserve">
     <value>Kayıtlı parolayla açılacak: {0}</value>
+  </data>
+  <data name="Image.AllFiles" xml:space="preserve">
+    <value>Tüm dosyalar</value>
+  </data>
+  <data name="Image.Busy" xml:space="preserve">
+    <value>"{0}" içindeki bir dosya açık veya kopyalanıyor ({1}). Şimdi çıkarırsanız kopyalama yarıda kalır; görüntü dosyası değişmez.</value>
+  </data>
+  <data name="Image.FileType" xml:space="preserve">
+    <value>Mac disk görüntüleri</value>
+  </data>
+  <data name="Image.HostGone" xml:space="preserve">
+    <value>"{0}" beklenmedik biçimde kapandı; sürücüsü kaldırıldı. Yeniden açabilirsiniz.</value>
+  </data>
+  <data name="Image.MenuFile" xml:space="preserve">
+    <value>Görüntü dosyası (.dmg, .sparseimage)…</value>
+  </data>
+  <data name="Image.MenuFolder" xml:space="preserve">
+    <value>Paket klasörü (.sparsebundle)…</value>
+  </data>
+  <data name="Image.NoVolume" xml:space="preserve">
+    <value>Bu dosyada Mac birimi (APFS ya da HFS+) yok.</value>
+  </data>
+  <data name="Image.OpenFailed" xml:space="preserve">
+    <value>"{0}" açılamadı</value>
+  </data>
+  <data name="Image.Opening" xml:space="preserve">
+    <value>Açılıyor…</value>
+  </data>
+  <data name="Image.Refreshing" xml:space="preserve">
+    <value>Bu görüntü şu anda değiştiriliyor; değişiklik bitince yeniden açılır.</value>
+  </data>
+  <data name="Image.Reopened" xml:space="preserve">
+    <value>"{0}" içeriği değişti; yeni içeriğiyle yeniden açıldı.</value>
+  </data>
+  <data name="Image.Unreachable" xml:space="preserve">
+    <value>"{0}" okunamıyor: bulunduğu diskin ya da ağın bağlantısı koptu.</value>
   </data>
   <data name="Language.Windows" xml:space="preserve">
     <value>Windows dili</value>
@@ -320,6 +407,114 @@
   <data name="Password.Title" xml:space="preserve">
     <value>{0}: şifreli birim</value>
   </data>
+  <data name="Recovery.AlreadyRunning" xml:space="preserve">
+    <value>Başka bir kurtarma sürüyor. Bitmesini bekleyin.</value>
+  </data>
+  <data name="Recovery.ChooseDisk" xml:space="preserve">
+    <value>Bozuk disk</value>
+  </data>
+  <data name="Recovery.ChooseTarget" xml:space="preserve">
+    <value>Nereye kopyalansın</value>
+  </data>
+  <data name="Recovery.CloseText" xml:space="preserve">
+    <value>Bu pencere kapanınca da sürebilir; bitince bildirim gelir. Tepsi menüsündeki "{0}" bu pencereyi yeniden açar.</value>
+  </data>
+  <data name="Recovery.Copying" xml:space="preserve">
+    <value>Kopyalanıyor: {0:N0} / {1:N0} dosya, {2} / {3}</value>
+  </data>
+  <data name="Recovery.Counting" xml:space="preserve">
+    <value>Dosyalar sayılıyor…</value>
+  </data>
+  <data name="Recovery.DoneHeading" xml:space="preserve">
+    <value>Kurtarma bitti</value>
+  </data>
+  <data name="Recovery.DoneNotice" xml:space="preserve">
+    <value>Kurtarma bitti. Tamamı okunan: {0:N0}, eksik: {1:N0}, eski kayıtlardan: {2:N0}.</value>
+  </data>
+  <data name="Recovery.EjectBusy" xml:space="preserve">
+    <value>{0} diskinden dosya kurtarılıyor. Şimdi çıkarırsanız kurtarma yarıda kalır.</value>
+  </data>
+  <data name="Recovery.EndedChanged" xml:space="preserve">
+    <value>Diskin içeriğini başka bir program değiştirdi.</value>
+  </data>
+  <data name="Recovery.EndedDiskGone" xml:space="preserve">
+    <value>Disk çıkarıldı ya da bağlantısı koptu.</value>
+  </data>
+  <data name="Recovery.EndedService" xml:space="preserve">
+    <value>Hashido hizmeti kurtarmayı sonlandırdı. Yeniden başlatabilirsiniz.</value>
+  </data>
+  <data name="Recovery.EndedSleep" xml:space="preserve">
+    <value>Bilgisayar uykuya geçti.</value>
+  </data>
+  <data name="Recovery.ExitText" xml:space="preserve">
+    <value>Hashido şimdi kapanırsa kurtarma yarıda kalır. O ana dek kopyalanan dosyalar yerinde durur.</value>
+  </data>
+  <data name="Recovery.Intro" xml:space="preserve">
+    <value>Hashido okuyabildiği dosyaları başka bir diske kopyalar, bozuk diske hiçbir şey yazmaz. Silinmiş dosyaları geri getirmez. Disk tıkırdıyor ya da sık sık kopuyorsa durun ve bir uzmana götürün.</value>
+  </data>
+  <data name="Recovery.NoDisks" xml:space="preserve">
+    <value>Takılı bir Mac diski ya da çıkarılabilir disk yok. Diski takın; birkaç saniye içinde burada görünür.</value>
+  </data>
+  <data name="Recovery.NoTarget" xml:space="preserve">
+    <value>Başka bir diskte klasör seçin.</value>
+  </data>
+  <data name="Recovery.NothingFound" xml:space="preserve">
+    <value>Bu diskte dosyaları okunabilen bir Mac birimi bulunamadı.</value>
+  </data>
+  <data name="Recovery.ReadOnlyFirst" xml:space="preserve">
+    <value>Bu disk yazmaya açık. Önce "Salt okunura dön"ü seçin, sonra yeniden deneyin.</value>
+  </data>
+  <data name="Recovery.Reading" xml:space="preserve">
+    <value>Klasörler okunuyor…</value>
+  </data>
+  <data name="Recovery.Remaining" xml:space="preserve">
+    <value>Yaklaşık {0} kaldı</value>
+  </data>
+  <data name="Recovery.Retrying" xml:space="preserve">
+    <value>Atlanan yerler yeniden deneniyor…</value>
+  </data>
+  <data name="Recovery.RunningHeading" xml:space="preserve">
+    <value>Kurtarma sürüyor</value>
+  </data>
+  <data name="Recovery.ScanOffer" xml:space="preserve">
+    <value>Diskin bazı kayıtları okunamadı. Diskin tamamı taranırsa daha çok dosya bulunabilir.</value>
+  </data>
+  <data name="Recovery.ScanTime" xml:space="preserve">
+    <value>Bu yaklaşık {0} sürer, disk arızalıysa daha uzun.</value>
+  </data>
+  <data name="Recovery.Scanning" xml:space="preserve">
+    <value>Diskin tamamı taranıyor: {0} / {1}</value>
+  </data>
+  <data name="Recovery.Searching" xml:space="preserve">
+    <value>Mac birimi aranıyor…</value>
+  </data>
+  <data name="Recovery.StoppedHeading" xml:space="preserve">
+    <value>Kurtarma yarıda kaldı</value>
+  </data>
+  <data name="Recovery.Title" xml:space="preserve">
+    <value>Bozuk diskten dosya kurtar</value>
+  </data>
+  <data name="Recovery.Unrecognized" xml:space="preserve">
+    <value>Mac bölümü bulunamadı</value>
+  </data>
+  <data name="Recovery.UpdateBlocked" xml:space="preserve">
+    <value>Dosya kurtarılırken güncelleme yüklenemez. Kurtarma bitince yeniden deneyin.</value>
+  </data>
+  <data name="Recovery.VolumeAllOld" xml:space="preserve">
+    <value>en yeni kaydı okunamadı; dosyaların hepsi eski kayıtlardan</value>
+  </data>
+  <data name="Recovery.VolumeLost" xml:space="preserve">
+    <value>Kaydı bulunamayan bir birim</value>
+  </data>
+  <data name="Recovery.VolumeNoPassword" xml:space="preserve">
+    <value>atlandı, parola verilmedi</value>
+  </data>
+  <data name="Recovery.Volumes" xml:space="preserve">
+    <value>Kopyalanacak birimler</value>
+  </data>
+  <data name="Recovery.WriteBlocked" xml:space="preserve">
+    <value>Bu diskten dosya kurtarılıyor. Kurtarma bitince yazmaya açabilirsiniz.</value>
+  </data>
   <data name="Release.Changed" xml:space="preserve">
     <value>içeriği başka bir program tarafından değiştirildi (ör. yeniden biçimlendirildi); sürücüsü kaldırıldı</value>
   </data>
@@ -364,6 +559,12 @@
   </data>
   <data name="Settings.CheckNow" xml:space="preserve">
     <value>Şimdi denetle</value>
+  </data>
+  <data name="Settings.DamagedHeading" xml:space="preserve">
+    <value>Bozuk disk</value>
+  </data>
+  <data name="Settings.DamagedText" xml:space="preserve">
+    <value>Bir Mac diski açılmıyorsa ya da bazı dosyaları okunamıyorsa Hashido okunabilen dosyaları başka bir diske kopyalayabilir.</value>
   </data>
   <data name="Settings.Design" xml:space="preserve">
     <value>Tasarım</value>
@@ -464,6 +665,9 @@
   <data name="Tray.MenuEject" xml:space="preserve">
     <value>{0}{1}: güvenle çıkar</value>
   </data>
+  <data name="Tray.MenuEjectImage" xml:space="preserve">
+    <value>{0}{1}: çıkar</value>
+  </data>
   <data name="Tray.MenuNoDisk" xml:space="preserve">
     <value>Takılı Mac diski yok</value>
   </data>
@@ -502,6 +706,9 @@
   </data>
   <data name="Update.ConfirmHeading" xml:space="preserve">
     <value>{0} {1} kurulsun mu?</value>
+  </data>
+  <data name="Update.ConfirmImages" xml:space="preserve">
+    <value>Açık disk görüntüleri de kapatılır.</value>
   </data>
   <data name="Update.ConfirmText" xml:space="preserve">
     <value>Takılı Mac diskleri önce güvenle çıkarılır. Windows kurulum için izin isteyecek.</value>
@@ -599,5 +806,86 @@ Yazma özelliği DENEYSELDİR. Önemli dosyalarınızın bir yedeği olsun.
   </data>
   <data name="Write.RemountedReadOnly" xml:space="preserve">
     <value>Disk salt okunur olarak yeniden bağlandı.</value>
+  </data>
+  <data name="Recovery.Folder" xml:space="preserve">
+    <value>Hashido kurtarma {0}</value>
+  </data>
+  <data name="Recovery.ReportFile" xml:space="preserve">
+    <value>Hashido kurtarma raporu.txt</value>
+  </data>
+  <data name="Recovery.IncompleteMark" xml:space="preserve">
+    <value> (eksik)</value>
+  </data>
+  <data name="Recovery.UnnamedVolume" xml:space="preserve">
+    <value>Adsız birim</value>
+  </data>
+  <data name="Recovery.NothingRead" xml:space="preserve">
+    <value>hiçbir bölümü okunamadı</value>
+  </data>
+  <data name="Recovery.MissingPart" xml:space="preserve">
+    <value>{0}: {2} içinde {1} eksik</value>
+  </data>
+  <data name="Recovery.ReportTitle" xml:space="preserve">
+    <value>Hashido kurtarma raporu, {0}</value>
+  </data>
+  <data name="Recovery.ReportStopped" xml:space="preserve">
+    <value>Kurtarma bitmeden durduruldu; aşağıdaki dosyalar o ana dek kopyalandı.</value>
+  </data>
+  <data name="Recovery.ReportStoppedBy" xml:space="preserve">
+    <value>Kurtarma bitmeden durdu: {0}</value>
+  </data>
+  <data name="Recovery.ReportComplete" xml:space="preserve">
+    <value>Tamamı okunan: {0:N0}</value>
+  </data>
+  <data name="Recovery.ReportIncomplete" xml:space="preserve">
+    <value>Eksik: {0:N0} (eksik yerler sıfırla dolduruldu)</value>
+  </data>
+  <data name="Recovery.ReportOld" xml:space="preserve">
+    <value>Eski kayıtlardan: {0:N0} (bunların eksik olanı: {1:N0})</value>
+  </data>
+  <data name="Recovery.ReportUnread" xml:space="preserve">
+    <value>Hiç okunamayan, kopyalanmayan: {0:N0}</value>
+  </data>
+  <data name="Recovery.ReportNotWritten" xml:space="preserve">
+    <value>Hedefe yazılamayan: {0:N0}</value>
+  </data>
+  <data name="Recovery.ReportWarning" xml:space="preserve">
+    <value>"Tamamı okunan" içeriğin doğru olduğu anlamına gelmez: Mac diskleri dosya içeriğini doğrulayan bir işaret tutmaz. Önemli dosyalarınızı açıp bakın. Eski kayıtlardan gelen dosyalar güncel olmayabilir ya da başka dosyaların parçalarını içerebilir.</value>
+  </data>
+  <data name="Recovery.ListIncomplete" xml:space="preserve">
+    <value>Eksik dosyalar:</value>
+  </data>
+  <data name="Recovery.ListUnread" xml:space="preserve">
+    <value>Okunamayan dosyalar:</value>
+  </data>
+  <data name="Recovery.ListNotWritten" xml:space="preserve">
+    <value>Hedefe yazılamayan dosyalar:</value>
+  </data>
+  <data name="Recovery.ListFolders" xml:space="preserve">
+    <value>Listesinde eksik dosya olabilecek klasörler:</value>
+  </data>
+  <data name="Recovery.ListOld" xml:space="preserve">
+    <value>Eski kayıtlardan gelen dosyalar:</value>
+  </data>
+  <data name="Recovery.ListComplete" xml:space="preserve">
+    <value>Tamamı okunan dosyalar:</value>
+  </data>
+  <data name="Recovery.TargetOnSource" xml:space="preserve">
+    <value>Hedef, kurtarılan diskin üstünde. Başka bir diskte klasör seçin: oraya yazmak geri istediğiniz dosyaların üstüne yazar.</value>
+  </data>
+  <data name="Recovery.TargetUnknown" xml:space="preserve">
+    <value>Windows bu klasörün hangi diskte olduğunu söyleyemiyor; kurtarılan diskin kendisi olabilir. Başka bir diskte klasör seçin.</value>
+  </data>
+  <data name="Recovery.TargetFull" xml:space="preserve">
+    <value>Hedefte yeterli yer yok: {0} gerekiyor, {1} boş.</value>
+  </data>
+  <data name="Recovery.TargetFat32" xml:space="preserve">
+    <value>Hedef FAT32 biçiminde; 4 GB'tan büyük dosyaları tutamaz. NTFS ya da exFAT biçimli bir diskte klasör seçin.</value>
+  </data>
+  <data name="Recovery.ReportRecordsLost" xml:space="preserve">
+    <value>Diskin bazı kayıtları kayıp: buradaki listelerin hiçbirinde görünmeyen dosyalar olabilir.</value>
+  </data>
+  <data name="Recovery.ListSameFolder" xml:space="preserve">
+    <value>Kopyalanmış bir klasörün başka yerdeki aynısı olan klasörler (bir kez kopyalandı):</value>
   </data>
 </root>

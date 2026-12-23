@@ -24,6 +24,7 @@ internal sealed partial class MountManager
         TimeSpan Remaining() => TimeSpan.FromMilliseconds(Math.Max(0, (long)budget.TotalMilliseconds - (Environment.TickCount64 - start)));
         var held = new List<(ContainerWrite Write, List<ApfsWritableFileSystem> Fs, bool Save)>();
         List<PowerGateDevice> gates;
+        EndRecoveryOf(null, RecoveryJob.EndReason.Sleep); // beklemez; yalnız okur, uyanışta diskin aynı disk olduğu bilinmez
         lock (_gate)
         {
             _powerEpoch++;

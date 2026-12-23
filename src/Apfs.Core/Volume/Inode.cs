@@ -15,12 +15,14 @@ public sealed class Inode
 
     public const uint BsdFlagHidden = 0x8000;
     public const uint BsdFlagCompressed = 0x20;
+    /// <summary>SF_DATALESS: içerik diskte değil, yalnız bulutta (xnu bsd/sys/stat.h).</summary>
+    public const uint BsdFlagDataless = 0x40000000;
 
     public const ulong InternalHasRsrcFork = 0x4000;
     public const ulong InternalIsSparse = 0x200;
     public const ulong InternalHasUncompressedSize = 0x40000;
 
-    public ulong Id { get; private init; }
+    public ulong Id { get; private set; }
     public ulong ParentId { get; private init; }
     /// <summary>Dosya verisinin extent'lerinin bağlı olduğu kimlik (private_id).</summary>
     public ulong PrivateId { get; private init; }
@@ -49,6 +51,7 @@ public sealed class Inode
     public bool IsSymlink => (Mode & ModeTypeMask) == ModeSymlink;
     public bool IsCompressed => (BsdFlags & BsdFlagCompressed) != 0;
     public bool IsHidden => (BsdFlags & BsdFlagHidden) != 0;
+    public bool IsDataless => (BsdFlags & BsdFlagDataless) != 0;
 
     /// <summary>
     /// Windows'tan konmuş DOS nitelikleri (<see cref="WindowsStreams.StoredMask"/> bitleri; 1.9.4): okuyucu inode'la aynı inişte
@@ -77,6 +80,27 @@ public sealed class Inode
         AllocatedSize = allocated,
         HasDataStream = dataSize != 0,
     };
+
+    /// <summary>Diskte olmayan klasör (1.9.8; salt okunur sürücünün anlık görüntü klasörleri): bütün zamanları <paramref name="timeNs"/>.</summary>
+    public static Inode VirtualDirectory(ulong id, ulong parentId, long timeNs) => new()
+    {
+        Id = id,
+        ParentId = parentId,
+        PrivateId = id,
+        Mode = ModeDir,
+        CreateTimeNs = timeNs,
+        ModTimeNs = timeNs,
+        ChangeTimeNs = timeNs,
+        AccessTimeNs = timeNs,
+    };
+
+    /// <summary>Aynı kayıt başka kimlikle (kurtarmanın "Eski kayıtlar" klasöründeki görünüm).</summary>
+    internal Inode WithId(ulong id)
+    {
+        var copy = (Inode)MemberwiseClone();
+        copy.Id = id;
+        return copy;
+    }
 
     internal static Inode Parse(ulong id, byte[] v)
     {

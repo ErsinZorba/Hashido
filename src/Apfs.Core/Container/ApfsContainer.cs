@@ -98,6 +98,12 @@ public sealed class ApfsContainer : IDisposable
     }
 
     /// <summary>
+    /// Kurtarma için: verilen süper bloğun kapsayıcısı, hiçbir denetim yapılmadan. <see cref="Omap"/> YOKTUR (null): birimlerin yerini
+    /// kurtarma motoru kendisi bulur; bu nesne yalnız okuyucuyu, süper bloğu ve anahtar deposunun yerini taşır.
+    /// </summary>
+    internal static ApfsContainer ForSalvage(ObjectReader reader, NxSuperblock sb) => new(reader.Device, reader, sb, null!, ownsDevice: false, []);
+
+    /// <summary>
     /// Adaylardan yalnız bu kapsayıcınınkiler kalır (1.9.1): blok 0 geçerliyse onun <c>nx_uuid</c>'i, değilse en çok adayın
     /// paylaştığı UUID (eşitlikte en yüksek xid'li). Halkada başka UUID'li süper blok kalabilir (yeniden biçimlendirilmiş disk, kopyalanmış
     /// alan); xid'i daha yüksekse önceden seçilip başka bir kapsayıcının checkpoint'i açılıyordu. Bizimkinden yenisi atlandıysa uyarı

@@ -33,14 +33,26 @@
   <data name="Action.Checking" xml:space="preserve">
     <value>Verifica…</value>
   </data>
+  <data name="Action.ChooseFolder" xml:space="preserve">
+    <value>Scegli cartella…</value>
+  </data>
   <data name="Action.Close" xml:space="preserve">
     <value>Chiudi</value>
   </data>
   <data name="Action.ContinueAnyway" xml:space="preserve">
     <value>Continua comunque</value>
   </data>
+  <data name="Action.ContinueInBackground" xml:space="preserve">
+    <value>Continua in background</value>
+  </data>
+  <data name="Action.CopyFiles" xml:space="preserve">
+    <value>Copia</value>
+  </data>
   <data name="Action.Details" xml:space="preserve">
     <value>Dettagli</value>
+  </data>
+  <data name="Action.Eject" xml:space="preserve">
+    <value>Espelli</value>
   </data>
   <data name="Action.EjectAnyway" xml:space="preserve">
     <value>Espelli comunque</value>
@@ -66,11 +78,23 @@
   <data name="Action.Open" xml:space="preserve">
     <value>Apri</value>
   </data>
+  <data name="Action.OpenFolder" xml:space="preserve">
+    <value>Apri cartella</value>
+  </data>
+  <data name="Action.OpenImage" xml:space="preserve">
+    <value>Apri immagine disco…</value>
+  </data>
   <data name="Action.OpenLog" xml:space="preserve">
     <value>Apri registro</value>
   </data>
   <data name="Action.OpenMain" xml:space="preserve">
     <value>Apri finestra principale</value>
+  </data>
+  <data name="Action.OpenReport" xml:space="preserve">
+    <value>Apri rapporto</value>
+  </data>
+  <data name="Action.RecoverFiles" xml:space="preserve">
+    <value>Recupera file…</value>
   </data>
   <data name="Action.Rescan" xml:space="preserve">
     <value>Cerca di nuovo</value>
@@ -84,6 +108,9 @@
   <data name="Action.Saving" xml:space="preserve">
     <value>Salvataggio…</value>
   </data>
+  <data name="Action.ScanWholeDisk" xml:space="preserve">
+    <value>Analizza tutto il disco</value>
+  </data>
   <data name="Action.Settings" xml:space="preserve">
     <value>Impostazioni</value>
   </data>
@@ -93,14 +120,23 @@
   <data name="Action.StarOnGitHub" xml:space="preserve">
     <value>Lascia una stella su GitHub</value>
   </data>
+  <data name="Action.StartRecovery" xml:space="preserve">
+    <value>Avvia</value>
+  </data>
   <data name="Action.StartService" xml:space="preserve">
     <value>Avvia il servizio</value>
   </data>
   <data name="Action.StartingService" xml:space="preserve">
     <value>Avvio in corso…</value>
   </data>
+  <data name="Action.StopRecovery" xml:space="preserve">
+    <value>Interrompi</value>
+  </data>
   <data name="Action.Unlock" xml:space="preserve">
     <value>Sblocca</value>
+  </data>
+  <data name="Card.Backups" xml:space="preserve">
+    <value>{0} backup</value>
   </data>
   <data name="Card.Checking" xml:space="preserve">
     <value>Verifica del disco in corso…</value>
@@ -120,8 +156,17 @@
   <data name="Card.NoVolumes" xml:space="preserve">
     <value>Questo disco non ha volumi da mostrare (solo volumi interni di macOS).</value>
   </data>
+  <data name="Card.OneBackup" xml:space="preserve">
+    <value>1 backup</value>
+  </data>
+  <data name="Card.OneSnapshot" xml:space="preserve">
+    <value>1 istantanea</value>
+  </data>
   <data name="Card.ReadOnly" xml:space="preserve">
     <value>sola lettura</value>
+  </data>
+  <data name="Card.Snapshots" xml:space="preserve">
+    <value>{0} istantanee</value>
   </data>
   <data name="Card.Space" xml:space="preserve">
     <value>{1} disponibili su {0}</value>
@@ -182,6 +227,12 @@
   <data name="Drive.Shadowed" xml:space="preserve">
     <value>Nella tua sessione di Windows, {0} punta a un'altra unità (un'unità di rete connessa o un'unità subst), quindi Esplora file aprirebbe quell'unità invece di "{1}". Disconnetti quella unità e "{1}" comparirà come {0}.</value>
   </data>
+  <data name="Duration.HoursMinutes" xml:space="preserve">
+    <value>{0} h {1} min</value>
+  </data>
+  <data name="Duration.Minutes" xml:space="preserve">
+    <value>{0} min</value>
+  </data>
   <data name="Eject.Busy" xml:space="preserve">
     <value>Un file su {0} è aperto o in fase di copia in questo momento ({1}). Se espelli ora, la copia verrà interrotta; il disco del Mac non subirà danni.</value>
   </data>
@@ -211,6 +262,42 @@
   </data>
   <data name="Hello.Unlock" xml:space="preserve">
     <value>Sblocca con la password salvata: {0}</value>
+  </data>
+  <data name="Image.AllFiles" xml:space="preserve">
+    <value>Tutti i file</value>
+  </data>
+  <data name="Image.Busy" xml:space="preserve">
+    <value>Un file in "{0}" è aperto o in fase di copia ({1}). Se espelli ora, la copia si interrompe a metà; il file immagine non cambia.</value>
+  </data>
+  <data name="Image.FileType" xml:space="preserve">
+    <value>Immagini disco Mac</value>
+  </data>
+  <data name="Image.HostGone" xml:space="preserve">
+    <value>"{0}" si è chiusa in modo imprevisto; la sua unità è stata rimossa. Puoi aprirla di nuovo.</value>
+  </data>
+  <data name="Image.MenuFile" xml:space="preserve">
+    <value>File immagine (.dmg, .sparseimage)…</value>
+  </data>
+  <data name="Image.MenuFolder" xml:space="preserve">
+    <value>Cartella pacchetto (.sparsebundle)…</value>
+  </data>
+  <data name="Image.NoVolume" xml:space="preserve">
+    <value>Questo file non contiene alcun volume Mac (APFS o HFS+).</value>
+  </data>
+  <data name="Image.OpenFailed" xml:space="preserve">
+    <value>Impossibile aprire "{0}"</value>
+  </data>
+  <data name="Image.Opening" xml:space="preserve">
+    <value>Apertura…</value>
+  </data>
+  <data name="Image.Refreshing" xml:space="preserve">
+    <value>Questa immagine è in fase di modifica; si riaprirà quando le modifiche saranno terminate.</value>
+  </data>
+  <data name="Image.Reopened" xml:space="preserve">
+    <value>Il contenuto di "{0}" è cambiato; è stata riaperta con il nuovo contenuto.</value>
+  </data>
+  <data name="Image.Unreachable" xml:space="preserve">
+    <value>Impossibile leggere "{0}": la connessione al disco o alla rete in cui si trova è stata persa.</value>
   </data>
   <data name="Language.Windows" xml:space="preserve">
     <value>Lingua di Windows</value>
@@ -320,6 +407,114 @@
   <data name="Password.Title" xml:space="preserve">
     <value>{0}: volume crittografato</value>
   </data>
+  <data name="Recovery.AlreadyRunning" xml:space="preserve">
+    <value>È già in corso un altro recupero. Attendi che finisca.</value>
+  </data>
+  <data name="Recovery.ChooseDisk" xml:space="preserve">
+    <value>Disco danneggiato</value>
+  </data>
+  <data name="Recovery.ChooseTarget" xml:space="preserve">
+    <value>Copia in</value>
+  </data>
+  <data name="Recovery.CloseText" xml:space="preserve">
+    <value>Può continuare anche dopo la chiusura di questa finestra; alla fine ricevi una notifica. "{0}" nel menu dell'area di notifica riapre questa finestra.</value>
+  </data>
+  <data name="Recovery.Copying" xml:space="preserve">
+    <value>Copia: {0:N0} / {1:N0} file, {2} / {3}</value>
+  </data>
+  <data name="Recovery.Counting" xml:space="preserve">
+    <value>Conteggio dei file…</value>
+  </data>
+  <data name="Recovery.DoneHeading" xml:space="preserve">
+    <value>Recupero completato</value>
+  </data>
+  <data name="Recovery.DoneNotice" xml:space="preserve">
+    <value>Recupero completato. Letti per intero: {0:N0}, incompleti: {1:N0}, da vecchie registrazioni: {2:N0}.</value>
+  </data>
+  <data name="Recovery.EjectBusy" xml:space="preserve">
+    <value>È in corso il recupero di file da {0}. Se espelli ora, il recupero si interrompe a metà.</value>
+  </data>
+  <data name="Recovery.EndedChanged" xml:space="preserve">
+    <value>Un altro programma ha modificato il contenuto del disco.</value>
+  </data>
+  <data name="Recovery.EndedDiskGone" xml:space="preserve">
+    <value>Il disco è stato rimosso o la connessione è stata persa.</value>
+  </data>
+  <data name="Recovery.EndedService" xml:space="preserve">
+    <value>Il servizio Hashido ha terminato il recupero. Puoi avviarlo di nuovo.</value>
+  </data>
+  <data name="Recovery.EndedSleep" xml:space="preserve">
+    <value>Il computer è entrato in sospensione.</value>
+  </data>
+  <data name="Recovery.ExitText" xml:space="preserve">
+    <value>Se Hashido si chiude ora, il recupero si interrompe a metà. I file già copiati restano al loro posto.</value>
+  </data>
+  <data name="Recovery.Intro" xml:space="preserve">
+    <value>Hashido copia i file che riesce a leggere su un altro disco e non scrive mai su quello danneggiato. Non recupera i file eliminati. Se il disco fa rumori secchi o si scollega di continuo, fermati e portalo da uno specialista.</value>
+  </data>
+  <data name="Recovery.NoDisks" xml:space="preserve">
+    <value>Nessun disco Mac o disco rimovibile è collegato. Collega il disco: comparirà qui entro pochi secondi.</value>
+  </data>
+  <data name="Recovery.NoTarget" xml:space="preserve">
+    <value>Scegli una cartella su un altro disco.</value>
+  </data>
+  <data name="Recovery.NothingFound" xml:space="preserve">
+    <value>Su questo disco non è stato trovato alcun volume Mac con file leggibili.</value>
+  </data>
+  <data name="Recovery.ReadOnlyFirst" xml:space="preserve">
+    <value>La scrittura è consentita su questo disco. Scegli prima "Torna a sola lettura", poi riprova.</value>
+  </data>
+  <data name="Recovery.Reading" xml:space="preserve">
+    <value>Lettura delle cartelle…</value>
+  </data>
+  <data name="Recovery.Remaining" xml:space="preserve">
+    <value>Circa {0} rimanenti</value>
+  </data>
+  <data name="Recovery.Retrying" xml:space="preserve">
+    <value>Nuovo tentativo sulle zone saltate…</value>
+  </data>
+  <data name="Recovery.RunningHeading" xml:space="preserve">
+    <value>Il recupero è ancora in corso</value>
+  </data>
+  <data name="Recovery.ScanOffer" xml:space="preserve">
+    <value>Alcune registrazioni del disco non sono leggibili. Analizzando tutto il disco si potrebbero trovare altri file.</value>
+  </data>
+  <data name="Recovery.ScanTime" xml:space="preserve">
+    <value>Richiede circa {0}, di più se il disco è guasto.</value>
+  </data>
+  <data name="Recovery.Scanning" xml:space="preserve">
+    <value>Analisi di tutto il disco: {0} / {1}</value>
+  </data>
+  <data name="Recovery.Searching" xml:space="preserve">
+    <value>Ricerca di un volume Mac…</value>
+  </data>
+  <data name="Recovery.StoppedHeading" xml:space="preserve">
+    <value>Recupero interrotto prima della fine</value>
+  </data>
+  <data name="Recovery.Title" xml:space="preserve">
+    <value>Recupera file da un disco danneggiato</value>
+  </data>
+  <data name="Recovery.Unrecognized" xml:space="preserve">
+    <value>nessuna partizione Mac trovata</value>
+  </data>
+  <data name="Recovery.UpdateBlocked" xml:space="preserve">
+    <value>L'aggiornamento non può essere installato durante il recupero dei file. Riprova al termine del recupero.</value>
+  </data>
+  <data name="Recovery.VolumeAllOld" xml:space="preserve">
+    <value>la registrazione più recente non è leggibile; tutti i file vengono da vecchie registrazioni</value>
+  </data>
+  <data name="Recovery.VolumeLost" xml:space="preserve">
+    <value>Un volume la cui registrazione non è stata trovata</value>
+  </data>
+  <data name="Recovery.VolumeNoPassword" xml:space="preserve">
+    <value>saltato, password non fornita</value>
+  </data>
+  <data name="Recovery.Volumes" xml:space="preserve">
+    <value>Volumi da copiare</value>
+  </data>
+  <data name="Recovery.WriteBlocked" xml:space="preserve">
+    <value>È in corso il recupero di file da questo disco. Potrai consentire la scrittura al termine del recupero.</value>
+  </data>
   <data name="Release.Changed" xml:space="preserve">
     <value>è stato modificato da un altro programma (ad es. riformattato); l'unità è stata rimossa</value>
   </data>
@@ -364,6 +559,12 @@
   </data>
   <data name="Settings.CheckNow" xml:space="preserve">
     <value>Controlla ora</value>
+  </data>
+  <data name="Settings.DamagedHeading" xml:space="preserve">
+    <value>Disco danneggiato</value>
+  </data>
+  <data name="Settings.DamagedText" xml:space="preserve">
+    <value>Se un disco Mac non si apre o alcuni file non sono leggibili, Hashido può copiare i file leggibili su un altro disco.</value>
   </data>
   <data name="Settings.Design" xml:space="preserve">
     <value>Stile</value>
@@ -464,6 +665,9 @@
   <data name="Tray.MenuEject" xml:space="preserve">
     <value>{0}{1}: espelli in sicurezza</value>
   </data>
+  <data name="Tray.MenuEjectImage" xml:space="preserve">
+    <value>{0}{1}: espelli</value>
+  </data>
   <data name="Tray.MenuNoDisk" xml:space="preserve">
     <value>Nessun disco Mac collegato</value>
   </data>
@@ -502,6 +706,9 @@
   </data>
   <data name="Update.ConfirmHeading" xml:space="preserve">
     <value>Installare {0} {1}?</value>
+  </data>
+  <data name="Update.ConfirmImages" xml:space="preserve">
+    <value>Vengono chiuse anche le immagini disco aperte.</value>
   </data>
   <data name="Update.ConfirmText" xml:space="preserve">
     <value>I dischi Mac collegati vengono prima espulsi in sicurezza. Windows chiederà l'autorizzazione per l'installazione.</value>
@@ -599,5 +806,86 @@ La scrittura è SPERIMENTALE. Assicurati di avere un backup dei tuoi file import
   </data>
   <data name="Write.RemountedReadOnly" xml:space="preserve">
     <value>Il disco è stato montato di nuovo in sola lettura.</value>
+  </data>
+  <data name="Recovery.Folder" xml:space="preserve">
+    <value>Recupero Hashido {0}</value>
+  </data>
+  <data name="Recovery.ReportFile" xml:space="preserve">
+    <value>Rapporto di recupero Hashido.txt</value>
+  </data>
+  <data name="Recovery.IncompleteMark" xml:space="preserve">
+    <value> (incompleto)</value>
+  </data>
+  <data name="Recovery.UnnamedVolume" xml:space="preserve">
+    <value>Volume senza nome</value>
+  </data>
+  <data name="Recovery.NothingRead" xml:space="preserve">
+    <value>non è stato possibile leggere nulla</value>
+  </data>
+  <data name="Recovery.MissingPart" xml:space="preserve">
+    <value>{0}: mancano {1} su {2}</value>
+  </data>
+  <data name="Recovery.ReportTitle" xml:space="preserve">
+    <value>Rapporto di recupero Hashido, {0}</value>
+  </data>
+  <data name="Recovery.ReportStopped" xml:space="preserve">
+    <value>Il recupero è stato interrotto prima della fine; i file seguenti sono stati copiati fino a quel momento.</value>
+  </data>
+  <data name="Recovery.ReportStoppedBy" xml:space="preserve">
+    <value>Il recupero si è fermato prima della fine: {0}</value>
+  </data>
+  <data name="Recovery.ReportComplete" xml:space="preserve">
+    <value>Letti per intero: {0:N0}</value>
+  </data>
+  <data name="Recovery.ReportIncomplete" xml:space="preserve">
+    <value>Incompleti: {0:N0} (le parti mancanti sono riempite con zeri)</value>
+  </data>
+  <data name="Recovery.ReportOld" xml:space="preserve">
+    <value>Da vecchie registrazioni: {0:N0} (di cui incompleti: {1:N0})</value>
+  </data>
+  <data name="Recovery.ReportUnread" xml:space="preserve">
+    <value>Del tutto illeggibili, non copiati: {0:N0}</value>
+  </data>
+  <data name="Recovery.ReportNotWritten" xml:space="preserve">
+    <value>Impossibili da scrivere nella destinazione: {0:N0}</value>
+  </data>
+  <data name="Recovery.ReportWarning" xml:space="preserve">
+    <value>“Letto per intero” non significa che il contenuto sia corretto: i dischi Mac non conservano alcun segno che verifichi il contenuto dei file. Apri e controlla i file importanti. I file da vecchie registrazioni possono non essere aggiornati o contenere parti di altri file.</value>
+  </data>
+  <data name="Recovery.ListIncomplete" xml:space="preserve">
+    <value>File incompleti:</value>
+  </data>
+  <data name="Recovery.ListUnread" xml:space="preserve">
+    <value>File illeggibili:</value>
+  </data>
+  <data name="Recovery.ListNotWritten" xml:space="preserve">
+    <value>File impossibili da scrivere nella destinazione:</value>
+  </data>
+  <data name="Recovery.ListFolders" xml:space="preserve">
+    <value>Cartelle nel cui elenco possono mancare dei file:</value>
+  </data>
+  <data name="Recovery.ListOld" xml:space="preserve">
+    <value>File da vecchie registrazioni:</value>
+  </data>
+  <data name="Recovery.ListComplete" xml:space="preserve">
+    <value>File letti per intero:</value>
+  </data>
+  <data name="Recovery.TargetOnSource" xml:space="preserve">
+    <value>La destinazione è sul disco da recuperare. Scegli una cartella su un altro disco: scrivere lì sovrascriverebbe i file che vuoi recuperare.</value>
+  </data>
+  <data name="Recovery.TargetUnknown" xml:space="preserve">
+    <value>Windows non sa dire su quale disco si trova questa cartella; potrebbe essere il disco da recuperare. Scegli una cartella su un altro disco.</value>
+  </data>
+  <data name="Recovery.TargetFull" xml:space="preserve">
+    <value>Nella destinazione non c’è abbastanza spazio: servono {0}, liberi {1}.</value>
+  </data>
+  <data name="Recovery.TargetFat32" xml:space="preserve">
+    <value>La destinazione è in formato FAT32, che non accetta file più grandi di 4 GB. Scegli una cartella su un disco NTFS o exFAT.</value>
+  </data>
+  <data name="Recovery.ReportRecordsLost" xml:space="preserve">
+    <value>Alcune registrazioni del disco sono perse: possono esserci file che non compaiono in nessuno di questi elenchi.</value>
+  </data>
+  <data name="Recovery.ListSameFolder" xml:space="preserve">
+    <value>Cartelle che sono un’altra posizione di una cartella già copiata (copiata una sola volta):</value>
   </data>
 </root>

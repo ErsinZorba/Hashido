@@ -11,7 +11,7 @@ namespace Apfs.Windows.Tray;
 /// zamanlayıcılar arayüz bağlamına (<see cref="SynchronizationContext"/>) tıklar; dış dünya <see cref="TrayServices"/>'tan.
 /// Durum yalnız arayüz iş parçacığında değişir (await'ler arayüz bağlamına döner).
 /// </summary>
-public sealed class AppController : IDisposable
+public sealed partial class AppController : IDisposable
 {
     private readonly IUiHost _ui;
     private readonly TrayServices _services;
@@ -33,12 +33,14 @@ public sealed class AppController : IDisposable
     public AppController(IUiHost ui, SynchronizationContext sync, TrayServices? services = null, TimeProvider? time = null)
     {
         _ui = ui;
+        _sync = sync;
         _services = services ?? TrayServices.Default;
         _time = time ?? TimeProvider.System;
         _timer = new UiTimer(sync, TimeSpan.FromSeconds(2), _time);
         _spaceTimer = new UiTimer(sync, TimeSpan.FromSeconds(10), _time);
         // async void (WinForms Tick'indeki gibi): beklenmeyen istisna yutulmaz, arayüz bağlamında süreci düşürür (A9)
         _timer.Tick += async () => await PollAsync();
+        _timer.Tick += PollImages;
         _spaceTimer.Tick += RefreshSpace;
     }
 
@@ -164,10 +166,12 @@ public sealed class AppController : IDisposable
     /// Kullanıcı tepsiyle uğraşıyor (1.9.5, P3.2): ana pencere görünür, bir kutu ya da parola penceresi açık. Hizmet bu sırada sessiz kurulum
     /// yapmaz (setup tepsiyi kapatırdı).
     /// </summary>
-    public bool UiActive => _openDialogs > 0 || _unlocking.Count > 0 || _chaining.Count > 0 || WindowVisible?.Invoke() == true;
+    public bool UiActive => _openDialogs > 0 || _unlocking.Count > 0 || _chaining.Count > 0 || _recovery is { WindowOpen: true } || WindowVisible?.Invoke() == true;
 
-    /// <summary>Açık kalıcı pencere yok; çıkarma, yazma durumu değişimi, kilit açma (yazmaya açmak için olan dahil), yeniden tarama sürmüyor.</summary>
-    public bool Idle => _openDialogs == 0 && _ejecting.Count == 0 && _switching.Count == 0 && _unlocking.Count == 0 && _chaining.Count == 0 && !Rescanning;
+    /// <summary>Açık kalıcı pencere yok; çıkarma, yazma durumu değişimi, kilit açma (yazmaya açmak için olan dahil), yeniden tarama sürmüyor; açılmakta ya da
+    /// kullanımda olan disk görüntüsü, süren kurtarma ya da açık kurtarma penceresi yok (1.9.8).</summary>
+    public bool Idle => _openDialogs == 0 && _ejecting.Count == 0 && _switching.Count == 0 && _unlocking.Count == 0 && _chaining.Count == 0 && !Rescanning
+        && _images.All(i => i.Phase != ImagePhase.Opening && !i.Busy) && _recovery is not ({ Active: true } or { WindowOpen: true });
 
     public IEnumerable<VolumeStatus> MountedVolumes =>
         Status?.Disks.SelectMany(d => d.Volumes).Where(v => v.State == VolumeStatus.Mounted) ?? [];
@@ -278,11 +282,11 @@ public sealed class AppController : IDisposable
     private void RaiseIfChanged()
     {
         string sig = JsonSerializer.Serialize(new { ServiceDown, WinFspMissing, Rescanning, Disks = ServiceDown ? null : Status?.Disks,
-            Start = ServiceStart, Ejecting = _ejecting.Order(), Switching = _switching.Order(), Chaining = _chaining.Order() });
+            Start = ServiceStart, Ejecting = _ejecting.Order(), Switching = _switching.Order(), Chaining = _chaining.Order(), Images });
         if (sig == _signature) return;
         _signature = sig;
         // Artık bağlı olmayan harflerin alanını unut (aynı harfe başka birim bağlanırsa eski değer görünmesin)
-        var mounted = MountedVolumes.Select(v => v.MountPoint).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var mounted = ShownVolumes.Select(v => v.MountPoint).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var gone in _space.Keys.Where(k => !mounted.Contains(k)).ToList()) _space.Remove(gone);
         Changed?.Invoke();
         RefreshSpace(); // yeni bağlanan birimin alanı 10 sn beklemeden gelsin
@@ -318,8 +322,8 @@ public sealed class AppController : IDisposable
 
     private void RefreshSpace()
     {
-        if (_spaceWatchers.Count == 0 || ServiceDown) return;
-        foreach (var v in MountedVolumes)
+        if (_spaceWatchers.Count == 0) return;
+        foreach (var v in ShownVolumes)
             if (v.MountPoint is { Length: > 0 } mp) _ = QuerySpaceAsync(mp);
     }
 
@@ -344,7 +348,7 @@ public sealed class AppController : IDisposable
     private void StoreSpace(string mountPoint, DriveSpace? value)
     {
         // Sorgu sürerken birim ayrıldıysa yazma
-        if (value is not null && !MountedVolumes.Any(m => string.Equals(m.MountPoint, mountPoint, StringComparison.OrdinalIgnoreCase))) return;
+        if (value is not null && !ShownVolumes.Any(m => string.Equals(m.MountPoint, mountPoint, StringComparison.OrdinalIgnoreCase))) return;
         if (Space(mountPoint) == value) return;
         if (value is { } s) _space[mountPoint] = s;
         else _space.Remove(mountPoint);
@@ -459,6 +463,12 @@ public sealed class AppController : IDisposable
     /// <param name="owner">Düğmenin penceresi (yalnız "önce Salt okunura dön" kutusunun sahibi; parola penceresi her zaman sahipsiz).</param>
     public async Task UnlockAsync(DiskStatus d, VolumeStatus v, object? owner = null)
     {
+        if (ImageOf(d.Id) is { } image)
+        {
+            if (await UnlockImageAsync(image, v) && image.Volumes.FirstOrDefault(x => x.Container == v.Container && x.Index == v.Index) is { MountPoint: { } drive } opened)
+                Notify(WinText.U("Unlock.Mounted", opened.Name, drive), NoticeLevel.Info, requested: true, inPlace: true);
+            return;
+        }
         if (PartitionWritable(d, v))
         {
             // Hizmet de reddeder; parola penceresi boşuna açılmasın (1.7.0)
@@ -595,7 +605,8 @@ public sealed class AppController : IDisposable
     /// etkisi yok (bildirim gösterilmez, parola penceresi açılmaz ve BEKLENMEZ, durum değişmez). Hizmet yanıt vermezse null.
     /// Önceden <see cref="PollAsync"/> kullanılıyordu: açık bir parola penceresi kurulum kararını kullanıcı cevaplayana dek bekletiyordu.
     /// </summary>
-    public async Task<int?> FreshDiskCountAsync() => (await FreshStatusAsync())?.Disks.Count;
+    /// <remarks>Açık disk görüntüleri ve süren kurtarma da sayılır (1.9.8): kurulum süreçlerini sonlandırırdı.</remarks>
+    public async Task<int?> FreshDiskCountAsync() => (await FreshStatusAsync())?.Disks.Count + _images.Count + (Recovering ? 1 : 0);
 
     /// <summary>Kilit açma akışının arasında taze durum (bildirim imleci ilerletilmez; alınamazsa null).</summary>
     private async Task<StatusResponse?> FreshStatusAsync()
@@ -688,11 +699,14 @@ public sealed class AppController : IDisposable
     /// <returns>Disk çıkarıldı (1.8.0: güncelleme, başarısız ya da vazgeçilen çıkarmada durur). Aynı disk zaten çıkarılıyorsa false.</returns>
     public async Task<bool> EjectAsync(DiskStatus d, object? owner)
     {
+        if (ImageOf(d.Id) is { } image) return await EjectImageAsync(image, owner);
         if (!_ejecting.Add(d.Id)) return false;
         RaiseIfChanged();
         try
         {
-            var r = await SendEjectAsync(d.Id, force: false);
+            int images = _images.Count;
+            if (!await CloseImagesOnAsync(d.Volumes, owner)) return false;
+            var r = await AfterImagesAsync(images, () => SendEjectAsync(d.Id, force: false));
             if (r is { Busy: true })
             {
                 if (!await ConfirmAsync(owner, WinText.U("Eject.BusyHeading"), r.Message, WinText.U("Action.EjectAnyway"), ConfirmTone.Alert)) return false;
@@ -733,6 +747,7 @@ public sealed class AppController : IDisposable
     /// </summary>
     internal async Task<bool> ReleaseIdleForUpdateAsync()
     {
+        if (_images.Count > 0 || Recovering) return false; // süren kurtarma, açık görüntü kullanıcının işi: sorulmadan kapatılmaz
         QuietNotices = true;
         bool ejected = false, released = false;
         try
@@ -866,7 +881,9 @@ public sealed class AppController : IDisposable
         RaiseIfChanged();
         try
         {
-            var r = await SendSetWritableAsync(d.Id, container, enable, force: false);
+            int images = _images.Count;
+            if (!await CloseImagesOnAsync(d.Volumes.Where(v => v.Container == container), owner)) return false;
+            var r = await AfterImagesAsync(images, () => SendSetWritableAsync(d.Id, container, enable, force: false));
             if (r is { Busy: true })
             {
                 if (!await ConfirmAsync(owner, WinText.U("Write.BusyHeading"), r.Message, WinText.U("Action.ContinueAnyway"), ConfirmTone.Caution)) return false;
@@ -923,7 +940,10 @@ public sealed class AppController : IDisposable
     /// </summary>
     public Task OpenVolumeAsync(object? owner, VolumeStatus v) => OpenVolumeAsync(owner, v, Process.Start);
 
-    internal async Task OpenVolumeAsync(object? owner, VolumeStatus v, Func<ProcessStartInfo, Process?> start)
+    /// <summary>Satırdaki "24 yedek" bağlantısı (1.9.8): anlık görüntülerin klasörünü açar (listede görünmeyen klasör de yoluyla açılır).</summary>
+    public Task OpenSnapshotsAsync(object? owner, VolumeStatus v) => OpenVolumeAsync(owner, v, Process.Start, v.SnapshotFolder);
+
+    internal async Task OpenVolumeAsync(object? owner, VolumeStatus v, Func<ProcessStartInfo, Process?> start, string? folder = null)
     {
         if (v.MountPoint is not { Length: > 0 } mountPoint) return;
         if (await Task.Run(() => _services.IsDriveShadowed(mountPoint)))
@@ -932,7 +952,8 @@ public sealed class AppController : IDisposable
             await InformAsync(owner, null, WinText.U("Drive.Shadowed", letter, v.Name), InformIcon.Warning);
             return;
         }
-        OpenDrive(mountPoint, start, _services.Log);
+        if (folder is null) OpenDrive(mountPoint, start, _services.Log);
+        else TryStart(new ProcessStartInfo("explorer.exe", $"\"{mountPoint.TrimEnd('\\')}\\{folder}\"") { UseShellExecute = true }, start, _services.Log);
     }
 
     internal static bool OpenDrive(string mountPoint, Func<ProcessStartInfo, Process?> start, Action<string> log) =>
@@ -978,18 +999,23 @@ public sealed class AppController : IDisposable
         return File.Exists(path) ? path : null;
     }
 
-    /// <summary>"Ayrıntı": başlık birim adı, metin birimin iletisi (yoksa "bilinmeyen hata"), uyarı ikonu.</summary>
-    public Task ShowDetailsAsync(object? owner, VolumeStatus v) =>
+    /// <summary>"Ayrıntı": başlık birim adı, metin birimin iletisi (yoksa "bilinmeyen hata"), uyarı ikonu; bozuk birimde "Dosyaları kurtar…" da.</summary>
+    /// <param name="d">Birimin diski (kurtarma için).</param>
+    public async Task ShowDetailsAsync(object? owner, VolumeStatus v, DiskStatus? d = null)
+    {
         // Çipli şifre sorun değil (bilgi simgesi); metin tepsinin dilinde (hizmetin Message'ı takış anının dilinde, eski tepsi için)
-        v.State == VolumeStatus.HardwareEncrypted
-            ? InformAsync(owner, v.Name, WinText.U("Volume.HardwareEncrypted"), InformIcon.Info)
-            : InformAsync(owner, v.Name, v.Message ?? WinText.U("Error.Unknown"), InformIcon.Warning);
+        if (v.State == VolumeStatus.HardwareEncrypted) await InformAsync(owner, v.Name, WinText.U("Volume.HardwareEncrypted"), InformIcon.Info);
+        else if (!CanRecover(d, v)) await InformAsync(owner, v.Name, v.Message ?? WinText.U("Error.Unknown"), InformIcon.Warning);
+        else if (await ModalAsync(() => _ui.InformWithActionAsync(owner, v.Name, v.Message ?? WinText.U("Error.Unknown"), WinText.U("Action.RecoverFiles")))) await RecoverAsync(d!.Id, v.Container);
+    }
 
     private bool _disposed;
 
     public void Dispose()
     {
         _disposed = true;
+        CloseImageHosts();
+        _recovery?.Dispose();
         _timer.Stop();
         _timer.Dispose();
         _spaceTimer.Stop();

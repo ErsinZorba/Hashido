@@ -47,11 +47,13 @@ internal static class WindowsPath
     /// bileşenlerin Windows'ta gösterilen adları; <paramref name="name"/>: son bileşenin Mac adı (kökte boş);
     /// <paramref name="canonical"/>: BÜTÜN bileşenler bugünkü yolla bulundu — false ise en az biri haritadan (tuhaf ad ya da tuhaf
     /// adlı klasörün altı; yazılabilir sürücüde dokunulmaz: harita yeniden kurulunca "~2" başka bir girdiye kayabilir, yazma yanlış
-    /// yere giderdi — 1.9.1). Bulunamazsa ya da aradaki bileşen klasör değilse NotFound.
+    /// yere giderdi — 1.9.1). Bulunamazsa ya da aradaki bileşen klasör değilse NotFound. <paramref name="start"/>: çözümün başladığı klasör
+    /// (verilmezse kök; 1.9.8'in tarih klasörlerinde anlık görüntünün gösterdiği klasör).
     /// </summary>
-    public static Inode Resolve(IFileVolume volume, IReadOnlyList<string> parts, out List<string> shown, out string name, out bool canonical)
+    public static Inode Resolve(IFileVolume volume, IReadOnlyList<string> parts, out List<string> shown, out string name, out bool canonical,
+        Inode? start = null)
     {
-        var inode = volume.Root;
+        var inode = start ?? volume.Root;
         shown = new List<string>(parts.Count);
         name = "";
         canonical = true;

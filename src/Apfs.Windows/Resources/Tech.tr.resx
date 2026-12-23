@@ -51,6 +51,9 @@
   <data name="Cli.CheckRead" xml:space="preserve">
     <value>  Okunan: {0:N0} dosya, {1:N0} klasör, {2:N0} sembolik bağ, {3:N0} diğer; {4:N1} MB, {5:N1} sn</value>
   </data>
+  <data name="Cli.CloudOnly" xml:space="preserve">
+    <value>  İçeriği yalnız bulutta (ör. iCloud Drive), bu diskte değil: {0:N0} dosya</value>
+  </data>
   <data name="Cli.Compressed" xml:space="preserve">
     <value>  Sıkıştırılmış: {0}</value>
   </data>
@@ -117,15 +120,21 @@ Kullanım:
   apfs dump &lt;kaynak&gt;                         İç yapıyı döker (geliştirme: checkpoint, alan yöneticisi, birim süper blokları)
   apfs mount &lt;kaynak&gt; [X:]                   Birimleri sürücü harfi olarak bağlar (Ctrl+C ile ayrılır);
                                              birden çok birim varsa her biri ayrı harf alır, iç birimler için --all
+  apfs recover &lt;kaynak&gt; &lt;hedef klasör&gt;      Bozuk diskten okunabilen dosyaları başka bir diske kopyalar ve rapor yazar;
+                                             --deep: kayıp kayıtlar için bölümün tamamını okur
   apfs register / unregister                 (Yönetici) Fiziksel diskler için WinFsp kaydı
 
-&lt;kaynak&gt;: disk görüntüsü dosyası veya \\.\PhysicalDriveN (yönetici yetkisi gerekir)
+&lt;kaynak&gt;: disk görüntüsü (.dmg, .sparseimage, .sparsebundle ya da ham) veya \\.\PhysicalDriveN (yönetici yetkisi gerekir)
 Seçenekler: --volume N (birim sırası, varsayılan 0), --partition N (bölüm sırası: önce APFS, sonra HFS+ bölümleri)
+            --snapshot &lt;ad|N&gt; (ls, extract, mount: birimin o anlık görüntüdeki hâli; "info" listeler)
 HFS+ diskler: info, ls, extract ve mount; check ve dump yalnız APFS'te çalışır
 Şifreli birimler: --password-prompt (parolayı sorar) veya --password-stdin (parolayı standart girdiden okur)</value>
   </data>
   <data name="Cli.HelpHint" xml:space="preserve">
     <value>Yardım için: apfs help</value>
+  </data>
+  <data name="Cli.ImageEncrypted" xml:space="preserve">
+    <value>Disk görüntüsü parolayla korunuyor.</value>
   </data>
   <data name="Cli.InfoBlockSize" xml:space="preserve">
     <value>  Blok boyutu     {0} bayt</value>
@@ -159,6 +168,9 @@ HFS+ diskler: info, ls, extract ve mount; check ve dump yalnız APFS'te çalış
   </data>
   <data name="Cli.InfoSize" xml:space="preserve">
     <value>  Boyut           {0} ({1:N0} blok)</value>
+  </data>
+  <data name="Cli.InfoSnapshots" xml:space="preserve">
+    <value>  Anlık görüntü   {0}</value>
   </data>
   <data name="Cli.InfoUsed" xml:space="preserve">
     <value>  Kullanılan      {0}</value>
@@ -228,6 +240,9 @@ HFS+ diskler: info, ls, extract ve mount; check ve dump yalnız APFS'te çalış
   </data>
   <data name="Cli.NoMountableVolume" xml:space="preserve">
     <value>bağlanabilecek birim yok</value>
+  </data>
+  <data name="Cli.NoSuchSnapshot" xml:space="preserve">
+    <value>{0} anlık görüntüsü yok; birimde {1} anlık görüntü var</value>
   </data>
   <data name="Cli.NoSuchVolume" xml:space="preserve">
     <value>birim {0} yok</value>
@@ -300,6 +315,15 @@ HFS+ diskler: info, ls, extract ve mount; check ve dump yalnız APFS'te çalış
   </data>
   <data name="Ejector.Refused" xml:space="preserve">
     <value>Windows diski şu anda çıkaramadı (kod {0:X}/{1}{2}). Biraz sonra tekrar deneyin.</value>
+  </data>
+  <data name="Image.LogChanged" xml:space="preserve">
+    <value>{0}: görüntü açıkken değişti; sürücüleri ayrıldı, yeniden açılacak</value>
+  </data>
+  <data name="Image.LogFailed" xml:space="preserve">
+    <value>{0}: disk görüntüsü: {1}</value>
+  </data>
+  <data name="Image.LogInbox" xml:space="preserve">
+    <value>Disk görüntüsü açma kanalı: {0}</value>
   </data>
   <data name="Ipc.MalformedResponse" xml:space="preserve">
     <value>hizmetin yanıtı biçimsiz (disk listesi yok)</value>
@@ -474,6 +498,21 @@ HFS+ diskler: info, ls, extract ve mount; check ve dump yalnız APFS'te çalış
   </data>
   <data name="Svc.PipeNameTaken" xml:space="preserve">
     <value>{0} kanal adı başka bir sürecin elinde; o bırakana dek tepsi bağlanamaz. 5 saniyede bir yeniden deneniyor.</value>
+  </data>
+  <data name="Svc.RecoveryEnded" xml:space="preserve">
+    <value>{0}: kurtarma bitti ({1})</value>
+  </data>
+  <data name="Svc.RecoveryFailed" xml:space="preserve">
+    <value>{0}: kurtarmada beklenmedik hata: {1}: {2}</value>
+  </data>
+  <data name="Svc.RecoveryMounted" xml:space="preserve">
+    <value>{0}: kurtarılan "{1}" birimi {2} sürücüsüne bağlandı</value>
+  </data>
+  <data name="Svc.RecoveryPartSkipped" xml:space="preserve">
+    <value>{0}: "{1}" bölümü kurtarılamıyor: {2}</value>
+  </data>
+  <data name="Svc.RecoveryStarted" xml:space="preserve">
+    <value>{0}: kurtarma başladı</value>
   </data>
   <data name="Svc.ReportDropped" xml:space="preserve">
     <value>"{0}" rapor olayı kuyruğa alınmadı (şemaya uymuyor: {1}).</value>
@@ -684,5 +723,50 @@ HFS+ diskler: info, ls, extract ve mount; check ve dump yalnız APFS'te çalış
   </data>
   <data name="Update.StateWriteFailed" xml:space="preserve">
     <value>Güncelleme durumu kaydedilemedi: {0}</value>
+  </data>
+  <data name="Recovery.LinkTarget" xml:space="preserve">
+    <value>"{0}" sembolik bağının hedefi kayıp</value>
+  </data>
+  <data name="Recovery.ShortRead" xml:space="preserve">
+    <value>dosya beklenenden önce bitti</value>
+  </data>
+  <data name="Cli.RecoverNothing" xml:space="preserve">
+    <value>dosyaları okunabilen bir Mac birimi bulunamadı</value>
+  </data>
+  <data name="Cli.RecoverNothingQuick" xml:space="preserve">
+    <value>diskin başında Mac birimi bulunamadı; --deep diskin tamamını arar</value>
+  </data>
+  <data name="Cli.RecoverPartition" xml:space="preserve">
+    <value>Bölüm "{0}" ({1}, {2})</value>
+  </data>
+  <data name="Cli.RecoverAllOld" xml:space="preserve">
+    <value>"{0}" biriminin en yeni kaydı okunamadı ya da doğrulanamadı; bütün dosyaları eski kayıtlardan geliyor</value>
+  </data>
+  <data name="Cli.RecoverVolumeLost" xml:space="preserve">
+    <value>{0}. birim bulunamadı</value>
+  </data>
+  <data name="Cli.RecoverVolumeSkipped" xml:space="preserve">
+    <value>"{0}" birimi atlandı: {1}</value>
+  </data>
+  <data name="Cli.RecoverSuggestDeep" xml:space="preserve">
+    <value>bazı kayıtlar kayıp; --deep ile yeniden çalıştırmak bölümün tamamını okur ve daha çok dosya getirebilir (saatler sürebilir)</value>
+  </data>
+  <data name="Cli.RecoverReading" xml:space="preserve">
+    <value>Klasörler okunuyor: {0:N0} blok</value>
+  </data>
+  <data name="Cli.RecoverSearching" xml:space="preserve">
+    <value>Mac birimi aranıyor: {0} / {1}</value>
+  </data>
+  <data name="Cli.RecoverScanning" xml:space="preserve">
+    <value>Bölümün tamamı okunuyor: {0} / {1}</value>
+  </data>
+  <data name="Cli.RecoverCopying" xml:space="preserve">
+    <value>Kopyalanıyor: {0:N0} / {1:N0} dosya, {2} / {3}</value>
+  </data>
+  <data name="Cli.RecoverRetrying" xml:space="preserve">
+    <value>Atlanan yerler yeniden deneniyor: {0:N0} / {1:N0} dosya</value>
+  </data>
+  <data name="Recovery.TooDeep" xml:space="preserve">
+    <value>klasörler çok derin iç içe; gerisi atlandı</value>
   </data>
 </root>

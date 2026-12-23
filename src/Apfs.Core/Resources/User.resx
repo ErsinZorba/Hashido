@@ -120,6 +120,27 @@
   <data name="Gate.WriteBlocker" xml:space="preserve">
     <value>The disk has a feature this version cannot keep up to date ({0}); writing was not enabled.</value>
   </data>
+  <data name="Image.Asif" xml:space="preserve">
+    <value>ASIF disk images, new in macOS 26, can't be opened yet</value>
+  </data>
+  <data name="Image.Encrypted" xml:space="preserve">
+    <value>the disk image itself is protected with a password</value>
+  </data>
+  <data name="Image.MultiPart" xml:space="preserve">
+    <value>this disk image is split into several files (.dmgpart); join them on the Mac first</value>
+  </data>
+  <data name="Image.NewBundle" xml:space="preserve">
+    <value>this image bundle is in a newer Mac format that can't be opened yet</value>
+  </data>
+  <data name="Image.NoPassphrase" xml:space="preserve">
+    <value>this disk image opens with a certificate, not with a password</value>
+  </data>
+  <data name="Image.OldEncryption" xml:space="preserve">
+    <value>this disk image is encrypted in the old way of Mac OS X 10.4 and earlier; convert it on a Mac first</value>
+  </data>
+  <data name="Image.OldFormat" xml:space="preserve">
+    <value>this is a very old kind of DMG; convert it on a Mac first</value>
+  </data>
   <data name="Mount.WinFspMissing" xml:space="preserve">
     <value>WinFsp is not installed. To install it: winget install WinFsp.WinFsp</value>
   </data>
@@ -131,6 +152,9 @@
   </data>
   <data name="Partition.Unpartitioned" xml:space="preserve">
     <value>unpartitioned APFS container</value>
+  </data>
+  <data name="Volume.ContentNotOnDisk" xml:space="preserve">
+    <value>the file's content is not on this disk, only in the cloud (e.g. iCloud Drive); download it on the Mac first</value>
   </data>
   <data name="Volume.RoleBackup" xml:space="preserve">
     <value>Backup</value>
@@ -158,5 +182,11 @@
   </data>
   <data name="Volume.RoleVm" xml:space="preserve">
     <value>Virtual memory</value>
+  </data>
+  <data name="Recovery.LostFolder" xml:space="preserve">
+    <value>Lost files</value>
+  </data>
+  <data name="Recovery.OldFolder" xml:space="preserve">
+    <value>Old records</value>
   </data>
 </root>

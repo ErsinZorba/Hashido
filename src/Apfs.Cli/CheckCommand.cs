@@ -88,7 +88,7 @@ internal static class CheckCommand
         var sw = Stopwatch.StartNew();
         Console.WriteLine(WinText.T("Cli.VolumeHeader", index, v.Name, (v.IsEncrypted ? WinText.T("Cli.EncryptedUnlocked") : "")));
         var seen = new HashSet<ulong>();
-        long files = 0, dirs = 0, symlinks = 0, others = 0, bytes = 0, hashOk = 0, hashBad = 0;
+        long files = 0, cloudOnly = 0, dirs = 0, symlinks = 0, others = 0, bytes = 0, hashOk = 0, hashBad = 0;
         var compressed = new Dictionary<string, int>();
         var errors = new List<string>();
         var hashExamples = new List<string>();
@@ -128,6 +128,7 @@ internal static class CheckCommand
                     if (ino.IsSymlink) { symlinks++; v.ReadSymlinkTarget(ino.Id); continue; }
                     if (!ino.IsRegularFile) { others++; continue; }
                     files++;
+                    if (ino.IsDataless) { cloudOnly++; continue; } // içeriği diskte değil: denetlenecek veri yok, hata da değil
                     if (ino.IsCompressed)
                     {
                         var attr = v.ReadXattr(ino.Id, Decmpfs.AttrName, 64 * 1024);
@@ -151,6 +152,7 @@ internal static class CheckCommand
         Console.WriteLine(WinText.T("Cli.CheckRead", files, dirs, symlinks, others, bytes / 1048576.0, sw.Elapsed.TotalSeconds));
         Console.WriteLine(WinText.T("Cli.SuperblockCounters", v.NumFiles, v.NumDirectories, v.NumSymlinks) +
             (files == (long)v.NumFiles && symlinks == (long)v.NumSymlinks ? WinText.T("Cli.CountersMatch") : WinText.T("Cli.CountersDiffer")));
+        if (cloudOnly > 0) Console.WriteLine(WinText.T("Cli.CloudOnly", cloudOnly));
         if (compressed.Count > 0)
             Console.WriteLine(WinText.T("Cli.Compressed", string.Join(", ", compressed.Select(kv => $"{kv.Key} {kv.Value:N0}"))));
         Console.WriteLine(WinText.T("Cli.NameHashes", hashOk, hashBad) + (hashBad > 0 ? WinText.T("Cli.NameHashExamples", string.Join("; ", hashExamples)) : ""));

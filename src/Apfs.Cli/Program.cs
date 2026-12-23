@@ -27,7 +27,9 @@ try
         "check" => CheckCommand.Run(opts),
         "dump" => Dump(opts),
         "mount" => MountCommand.Run(opts),
+        "recover" => RecoverCommand.Run(opts),
         "launcher-mount" => MountCommand.RunFromLauncher(opts),
+        "image-host" => ImageHost.Run(),
         "register" => LauncherRegistration.Register(),
         "unregister" => LauncherRegistration.Unregister(),
         _ => Help(),
@@ -58,7 +60,7 @@ static int Help()
 
 static int Info(CliOptions o)
 {
-    using var opened = SourceOpener.OpenVolumes(o.Require(0, WinText.T("Cli.ArgSource")), o.Partition);
+    using var opened = SourceOpener.OpenVolumes(o.Require(0, WinText.T("Cli.ArgSource")), o.Partition, Passwords.ForImage(o));
     if (opened.Hfs is { } hfs) return HfsInfo(hfs, o);
     var c = opened.Container!;
     var sb = c.Superblock;
@@ -80,7 +82,7 @@ static int Info(CliOptions o)
         Console.WriteLine(WinText.T("Cli.InfoFingerprint", Convert.ToHexString(sha.GetHashAndReset()), descBlocks));
     }
     Console.WriteLine();
-    foreach (var r in c.OpenVolumes())
+    foreach (var r in c.OpenVolumes(Passwords.FromOptions(o)))
     {
         using var volume = r.Volume;
         if (r.Volume is { } v)
@@ -90,6 +92,7 @@ static int Info(CliOptions o)
             Console.WriteLine(WinText.T("Cli.InfoCaseSensitivity", (v.IsCaseInsensitive ? WinText.T("Cli.CaseInsensitive") : WinText.T("Cli.CaseSensitive"))));
             Console.WriteLine(WinText.T("Cli.InfoContents", v.NumFiles, v.NumDirectories, v.NumSymlinks));
             Console.WriteLine(WinText.T("Cli.InfoUsed", FormatSize((long)v.AllocatedBlocks * sb.BlockSize)));
+            SnapshotOption.Print(v);
         }
         else
         {
@@ -137,8 +140,8 @@ static int Dump(CliOptions o)
 
 static int List(CliOptions o)
 {
-    using var opened = SourceOpener.OpenVolumes(o.Require(0, WinText.T("Cli.ArgSource")), o.Partition);
-    using var v = OpenVolume(opened, o.Volume, Passwords.FromOptions(o));
+    using var opened = SourceOpener.OpenVolumes(o.Require(0, WinText.T("Cli.ArgSource")), o.Partition, Passwords.ForImage(o));
+    using var v = SnapshotOption.Apply(OpenVolume(opened, o.Volume, Passwords.FromOptions(o)), o);
     string path = o.Positional.Count > 1 ? o.Positional[1] : "/";
     var start = v.Lookup(path);
     if (!start.IsDirectory)
@@ -216,8 +219,8 @@ static string HashFile(IFileVolume v, Inode ino)
 
 static int Extract(CliOptions o)
 {
-    using var opened = SourceOpener.OpenVolumes(o.Require(0, WinText.T("Cli.ArgSource")), o.Partition);
-    using var v = OpenVolume(opened, o.Volume, Passwords.FromOptions(o));
+    using var opened = SourceOpener.OpenVolumes(o.Require(0, WinText.T("Cli.ArgSource")), o.Partition, Passwords.ForImage(o));
+    using var v = SnapshotOption.Apply(OpenVolume(opened, o.Volume, Passwords.FromOptions(o)), o);
     string source = o.Require(1, WinText.T("Cli.ArgPath"));
     var ino = v.Lookup(source);
     string target = o.Require(2, WinText.T("Cli.ArgTarget"));

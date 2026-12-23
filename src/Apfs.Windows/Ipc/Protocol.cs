@@ -18,9 +18,16 @@ namespace Apfs.Windows.Ipc;
 /// eski hizmette null.</param>
 /// <param name="Format">APFS dışındaki biçim (1.9.7: <see cref="HfsPlus"/>); APFS'te ve eski hizmette null. Tepsi onu durum yazısında gösterir ve
 /// yazma düğmesi koymaz.</param>
+/// <param name="Snapshots">Salt okunur sürücüden açılabilen anlık görüntü sayısı (1.9.8; Time Machine yedekleri); eski hizmette 0.</param>
+/// <param name="Damaged">Açılamama nedeni diskteki bozukluk olabilir (1.9.8; desteklenmeyen bir tür değil): dosyaları kurtarmak denenebilir.</param>
+/// <param name="SnapshotFolder">Onların kökteki klasörünün adı (<see cref="TimeMachineFolder"/> ile başlıyorsa yedekler); yoksa null.</param>
 public sealed record VolumeStatus(int Index, string Name, string State, string? MountPoint, string? Hint, string? Message, bool Writable = false,
-    int Container = 0, string? WriteBlockReason = null, string? Uuid = null, string? VolumeGuid = null, string? Format = null)
+    int Container = 0, string? WriteBlockReason = null, string? Uuid = null, string? VolumeGuid = null, string? Format = null,
+    int Snapshots = 0, string? SnapshotFolder = null, bool Damaged = false)
 {
+    /// <summary>Time Machine yedeklerinin sürücüdeki klasörü (her dilde aynı ad; kökte aynı ad varsa sonuna " (2)" eklenir).</summary>
+    public const string TimeMachineFolder = "Time Machine";
+
     public const string Mounted = "bağlı";
     public const string NeedsPassword = "parola-gerekli";
     public const string Failed = "hata";
@@ -77,6 +84,41 @@ public sealed record ServiceUpdateStatus(string? Version, string Phase, int? Per
 /// Hizmete ulaşılamadıysa ya da birim beklemiyorsa null.</param>
 public sealed record UnlockResponse(bool Ok, string Message, bool Busy = false, string? Code = null);
 
+/// <summary>Dosyaları kurtarılabilecek disk (1.9.8, "recover-list"): listedeki diskler ve içinde Mac bölümü bulunamayan ÇIKARILABİLİR diskler.</summary>
+/// <param name="Recognized">Mac diski olarak tanındı; false: bölüm tablosu bozulmuş bir Mac diski ya da bambaşka bir disk olabilir.</param>
+/// <param name="Writable">Bir bölümü yazmaya açık: önce salt okunura dönülmeli.</param>
+public sealed record RecoverableDisk(string Id, string Device, string Description, bool Recognized, bool Writable);
+
+/// <param name="Disks">Eski hizmet isteği tanımaz: null.</param>
+public sealed record RecoveryListResponse(List<RecoverableDisk>? Disks);
+
+/// <summary>Kurtarma oturumundaki bir birim.</summary>
+/// <param name="Container">Bölümün oturumdaki sırası (<see cref="VolumeStatus.Container"/> değil).</param>
+/// <param name="AllOld">Birimin en yeni kaydı okunamadı: bütün dosyaları eski kayıtlardan.</param>
+/// <param name="RecordsLost">Hiçbir listede görünmeyen dosyaları olabilir.</param>
+/// <param name="IncompleteFolders">Listesinin bir bölümü okunamayan klasör sayısı; yolları "recover-folders" ile alınır.</param>
+public sealed record RecoveryVolumeStatus(int Container, int Index, string Name, string State, string? MountPoint = null, string? Hint = null,
+    string? Message = null, bool AllOld = false, bool RecordsLost = false, int IncompleteFolders = 0)
+{
+    /// <summary>Kurtarma sürücüsü hazır / parola bekliyor / atlandı (nedeni <see cref="Message"/>'da olabilir) / birimin kaydı bulunamadı.</summary>
+    public const string Ready = "ready", Locked = "locked", Skipped = "skipped", Lost = "lost";
+}
+
+/// <summary>"recover-start" ve "recover-status" yanıtı (1.9.8).</summary>
+/// <param name="Id">Oturumun kimliği (sonraki istekler bunu verir); kurtarma başlamadıysa ya da böyle bir oturum yoksa null.</param>
+/// <param name="CanScan">Diskin tamamını okumak (<see cref="Request.Enable"/> ile "recover-start") daha çok dosya getirebilir.</param>
+/// <param name="ScanSeconds">Onun kabaca süresi; ölçülemediyse null.</param>
+/// <param name="Message">Başlayamama ya da bitme nedeni.</param>
+public sealed record RecoveryStatus(string? Id, string Phase, long Done = 0, long Total = 0, List<RecoveryVolumeStatus>? Volumes = null,
+    bool CanScan = false, long? ScanSeconds = null, string? Message = null)
+{
+    /// <summary><see cref="Phase"/>: Mac birimi aranıyor, klasörler okunuyor, parola bekleniyor, disk taranıyor, sürücüler hazır, oturum bitti.</summary>
+    public const string Searching = "searching", Reading = "reading", Password = "password", Scanning = "scanning", Ready = "ready", Ended = "ended";
+}
+
+/// <summary>"recover-folders" yanıtı: listesi eksik klasörlerin bir sayfası.</summary>
+public sealed record RecoveryFoldersResponse(List<string>? Folders, bool More = false);
+
 /// <summary>
 /// "reports-pull" yanıtı: hizmet kuyruğundaki olaylar (bir sayfa, ≤ ~48 KiB). <paramref name="More"/>: sayfa sınırı yüzünden
 /// kalanlar var, tepsi son kimlikten devam eder. Eski hizmet bu isteği tanımaz ("bilinmeyen istek" yanıtı): Reports null gelir,
@@ -100,10 +142,13 @@ public sealed record ReportsResponse(List<QueuedReport>? Reports, bool More = fa
 /// bir), "update-install" (hazırsa şimdi kur; kullanıcı düğmeye bastı), "update-config" (Enable; yalnız Yöneticiler grubundaki arayan).
 /// UiActive (1.9.5, "status"ta): tepsinin ana penceresi görünür ya da bir kutusu/parola penceresi açık — hizmet bu sırada kendiliğinden
 /// kurmaz (tepsiyi kapatırdı). Eski tepside yok → false.
+/// Kurtarma (1.9.8; Recovery: oturumun kimliği): "recover-list"; "recover-start" (Disk; Container: yalnız o bölüm, -1 = hepsi; Recovery + Enable: süren
+/// oturumda diskin tamamını tara); "recover-status" (60 sn sorulmazsa oturum biter); "recover-unlock" (Container, Volume, Password; parola yoksa birim
+/// atlanır); "recover-folders" (Since: kaçıncı klasörden); "recover-retry" (atlanan yerler yeniden okunabilsin); "recover-stop".
 /// </summary>
 public sealed record Request(string Op, long Since = 0, string? Disk = null, int Volume = 0, string? Password = null, bool Force = false, bool Enable = false,
     int Container = 0, string? Lang = null, long ReportAfter = 0, string? Culture = null, string? ReportLease = null, bool RecycleBin = false,
-    bool UiActive = false);
+    bool UiActive = false, string? Recovery = null);
 
 /// <summary>
 /// Adlandırılmış kanal: her bağlantıda tek satır JSON istek, tek satır JSON yanıt. Erişim listesi yalnızca SYSTEM, Yöneticiler ve

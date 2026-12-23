@@ -120,6 +120,27 @@
   <data name="Gate.WriteBlocker" xml:space="preserve">
     <value>디스크에 이 버전이 최신 상태로 유지할 수 없는 기능이 있어({0}) 쓰기를 사용하도록 설정하지 않았습니다.</value>
   </data>
+  <data name="Image.Asif" xml:space="preserve">
+    <value>macOS 26에서 도입된 ASIF 디스크 이미지는 아직 열 수 없습니다</value>
+  </data>
+  <data name="Image.Encrypted" xml:space="preserve">
+    <value>디스크 이미지 자체가 암호로 보호되어 있습니다</value>
+  </data>
+  <data name="Image.MultiPart" xml:space="preserve">
+    <value>이 디스크 이미지는 여러 파일(.dmgpart)로 나뉘어 있습니다. 먼저 Mac에서 합치세요</value>
+  </data>
+  <data name="Image.NewBundle" xml:space="preserve">
+    <value>이 이미지 번들은 최신 Mac 형식이라 아직 열 수 없습니다</value>
+  </data>
+  <data name="Image.NoPassphrase" xml:space="preserve">
+    <value>이 디스크 이미지는 암호가 아니라 인증서로 열립니다</value>
+  </data>
+  <data name="Image.OldEncryption" xml:space="preserve">
+    <value>이 디스크 이미지는 Mac OS X 10.4 이하의 오래된 방식으로 암호화되어 있습니다. 먼저 Mac에서 변환하세요</value>
+  </data>
+  <data name="Image.OldFormat" xml:space="preserve">
+    <value>매우 오래된 종류의 DMG입니다. 먼저 Mac에서 변환하세요</value>
+  </data>
   <data name="Mount.WinFspMissing" xml:space="preserve">
     <value>WinFsp가 설치되어 있지 않습니다. 설치하려면: winget install WinFsp.WinFsp</value>
   </data>
@@ -131,6 +152,9 @@
   </data>
   <data name="Partition.Unpartitioned" xml:space="preserve">
     <value>파티션이 없는 APFS 컨테이너</value>
+  </data>
+  <data name="Volume.ContentNotOnDisk" xml:space="preserve">
+    <value>파일 내용이 이 디스크에 없고 클라우드(예: iCloud Drive)에만 있습니다. 먼저 Mac에서 다운로드하세요</value>
   </data>
   <data name="Volume.RoleBackup" xml:space="preserve">
     <value>백업</value>
@@ -158,5 +182,11 @@
   </data>
   <data name="Volume.RoleVm" xml:space="preserve">
     <value>가상 메모리</value>
+  </data>
+  <data name="Recovery.LostFolder" xml:space="preserve">
+    <value>잃어버린 파일</value>
+  </data>
+  <data name="Recovery.OldFolder" xml:space="preserve">
+    <value>이전 기록</value>
   </data>
 </root>

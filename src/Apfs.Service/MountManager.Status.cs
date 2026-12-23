@@ -30,17 +30,18 @@ internal sealed partial class MountManager
     /// <summary>
     /// Sessiz kurulum kararı için disklerin durumu: disk sayısı, yazma oturumu (ya da süren geçiş), bütün açık tanıtıcılar (boşta olanlar
     /// dahil) ve son kullanımdan beri geçen süre (son açılış/okuma/yazma; yeni takılan disk ve yeniden bağlanan bölüm de
-    /// "kullanıldı" sayılır: <see cref="TrackedDisk.LastActivity"/>).
+    /// "kullanıldı" sayılır: <see cref="TrackedDisk.LastActivity"/>). Açık disk görüntüsü (<see cref="BusyMarker"/>) ve kurtarma da süren iştir (1.9.8).
     /// </summary>
     public ServiceDiskState UpdateDiskState()
     {
         long now = Environment.TickCount64;
         int disks, open = 0;
-        bool writable;
+        bool writable, recovering;
         long idleMs = long.MaxValue;
         lock (_gate)
         {
             disks = _disks.Count;
+            recovering = _recovery is { Running: true };
             writable = _disks.Values.Any(d => d.Writes.Count > 0 || d.Switching.Count > 0);
             foreach (var d in _disks.Values)
             {
@@ -54,7 +55,7 @@ internal sealed partial class MountManager
             }
         }
         var idle = idleMs == long.MaxValue ? TimeSpan.MaxValue : TimeSpan.FromMilliseconds(idleMs);
-        return new ServiceDiskState(disks, writable, open, idle, Volatile.Read(ref _operations) > 0);
+        return new ServiceDiskState(disks, writable, open, idle, recovering || Volatile.Read(ref _operations) > 0 || BusyMarker.IsHeld());
     }
 
     /// <summary>Yalnız geliştirme modu ("dev-disk-state"): disklerin son kullanımını <paramref name="ageMs"/> geriye alır, sonra durumu verir.</summary>
@@ -101,7 +102,9 @@ internal sealed partial class MountManager
                         PipeProtocol.ClampHint(v.Hint), PipeProtocol.ClampVolumeMessage(v.Message),
                         Writable: v.WritableMount is not null, Container: v.ContainerIndex,
                         WriteBlockReason: d.WriteBlockReasons.GetValueOrDefault(v.ContainerIndex),
-                        Uuid: v.Uuid?.ToString(), VolumeGuid: v.WritableMount?.VolumeGuid, Format: v.Format)).ToList(),
+                        Uuid: v.Uuid?.ToString(), VolumeGuid: v.WritableMount?.VolumeGuid, Format: v.Format,
+                        Snapshots: v.Mount?.FileSystem.SnapshotCount ?? 0, SnapshotFolder: v.Mount?.FileSystem.SnapshotFolderName,
+                        Damaged: v.State == VolumeStatus.Failed && v.FailureCode != nameof(ApfsErrorCode.Unsupported))).ToList(),
                 Writable: d.Writes.Count > 0,
                 WriteBlockReason: d.WriteBlockReasons.OrderBy(r => r.Key).Select(r => r.Value).FirstOrDefault())).ToList();
             notices = _notices.Where(n => n.Id > since).ToList();

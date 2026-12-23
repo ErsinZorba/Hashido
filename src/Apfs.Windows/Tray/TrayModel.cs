@@ -5,7 +5,7 @@ using Apfs.Windows.Localization;
 namespace Apfs.Windows.Tray;
 
 /// <summary>Tepsi simgesinin sağ tık menüsündeki öğenin türü.</summary>
-public enum TrayMenuKind { OpenMain, Separator, Info, Eject, Rescan, OpenLog, Exit }
+public enum TrayMenuKind { OpenMain, Separator, Info, Eject, Rescan, OpenLog, Exit, OpenImage, Recover }
 
 /// <summary>Sağ tık menüsünün bir öğesi. <paramref name="Disk"/> yalnız <see cref="TrayMenuKind.Eject"/>'te.</summary>
 public sealed record TrayMenuItem(TrayMenuKind Kind, string Text = "", bool Enabled = true, DiskStatus? Disk = null);
@@ -58,10 +58,10 @@ public static class TrayModel
 
     /// <summary>
     /// Sağ tık menüsü (her açılışta yeniden kurulur): Ana pencereyi aç (kalın) · ayıraç · hizmet kapalı ya da henüz yanıt yoksa
-    /// pasif "hizmet çalışmıyor" / disk yoksa pasif "disk yok" / her disk için "«ad» çıkar  E: F:" (çıkarılırken pasif) · ayıraç ·
-    /// Yeniden tara · Günlüğü aç · ayıraç · Çıkış.
+    /// pasif "hizmet çalışmıyor" / disk yoksa pasif "disk yok" / her disk için "«ad» çıkar  E: F:" (çıkarılırken pasif), açık disk görüntüleri de · ayıraç ·
+    /// Yeniden tara · Disk görüntüsü aç · Dosyaları kurtar · Günlüğü aç · ayıraç · Çıkış.
     /// </summary>
-    public static IReadOnlyList<TrayMenuItem> Menu(StatusResponse? status, bool serviceDown, Func<string, bool> isEjecting)
+    public static IReadOnlyList<TrayMenuItem> Menu(StatusResponse? status, bool serviceDown, Func<string, bool> isEjecting, IReadOnlyList<ImageStatus>? images = null)
     {
         var items = new List<TrayMenuItem> { new(TrayMenuKind.OpenMain, WinText.U("Action.OpenMain")), new(TrayMenuKind.Separator) };
         if (serviceDown || status is null)
@@ -75,8 +75,19 @@ public static class TrayModel
                 items.Add(new(TrayMenuKind.Eject, WinText.U("Tray.MenuEject", d.Description, drives.Length > 0 ? "  " + drives : ""),
                     Enabled: !isEjecting(d.Id), Disk: d));
             }
+        foreach (var d in (images ?? []).Select(i => i.Disk))
+        {
+            string drives = string.Join(" ", d.Volumes.Where(v => v.State == VolumeStatus.Mounted).Select(v => v.MountPoint));
+            items.Add(new(TrayMenuKind.Eject, WinText.U("Tray.MenuEjectImage", d.Description, drives.Length > 0 ? "  " + drives : ""),
+                Enabled: !isEjecting(d.Id), Disk: d));
+        }
         items.Add(new(TrayMenuKind.Separator));
         items.Add(new(TrayMenuKind.Rescan, WinText.U("Action.Rescan")));
+        if (images is not null)
+        {
+            items.Add(new(TrayMenuKind.OpenImage, WinText.U("Action.OpenImage")));
+            items.Add(new(TrayMenuKind.Recover, WinText.U("Action.RecoverFiles")));
+        }
         items.Add(new(TrayMenuKind.OpenLog, WinText.U("Action.OpenLog")));
         items.Add(new(TrayMenuKind.Separator));
         items.Add(new(TrayMenuKind.Exit, WinText.U("Action.Exit")));

@@ -58,6 +58,20 @@ internal sealed class MainWindow : Window
         // Boş alan yalnız pencere (ya da panel) açıkken sorulur (B13)
         IsVisibleChanged += (_, _) => Controller.WatchSpace(this, IsVisible);
         PreviewKeyDown += (_, e) => _settings?.OnKey(e);
+        // Pencereye bırakılan disk görüntüleri açılır (1.9.8)
+        AllowDrop = true;
+        DragOver += (_, e) =>
+        {
+            e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
+            e.Handled = true;
+        };
+        Drop += (_, e) =>
+        {
+            if (e.Data.GetData(DataFormats.FileDrop) is not string[] paths) return;
+            e.Handled = true;
+            // Bırakma işi bitsin: kutu açılırsa sürükleyen program (Gezgin) beklemesin
+            UiKit.Later(async () => { foreach (string path in paths) await Controller.OpenImageAsync(path, this); });
+        };
     }
 
     internal IntPtr Handle => new WindowInteropHelper(this).Handle;

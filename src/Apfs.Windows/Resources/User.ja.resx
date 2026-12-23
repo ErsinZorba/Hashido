@@ -33,14 +33,26 @@
   <data name="Action.Checking" xml:space="preserve">
     <value>確認中…</value>
   </data>
+  <data name="Action.ChooseFolder" xml:space="preserve">
+    <value>フォルダーを選択…</value>
+  </data>
   <data name="Action.Close" xml:space="preserve">
     <value>閉じる</value>
   </data>
   <data name="Action.ContinueAnyway" xml:space="preserve">
     <value>このまま続行</value>
   </data>
+  <data name="Action.ContinueInBackground" xml:space="preserve">
+    <value>バックグラウンドで続ける</value>
+  </data>
+  <data name="Action.CopyFiles" xml:space="preserve">
+    <value>コピー</value>
+  </data>
   <data name="Action.Details" xml:space="preserve">
     <value>詳細</value>
+  </data>
+  <data name="Action.Eject" xml:space="preserve">
+    <value>取り出す</value>
   </data>
   <data name="Action.EjectAnyway" xml:space="preserve">
     <value>このまま取り出す</value>
@@ -66,11 +78,23 @@
   <data name="Action.Open" xml:space="preserve">
     <value>開く</value>
   </data>
+  <data name="Action.OpenFolder" xml:space="preserve">
+    <value>フォルダーを開く</value>
+  </data>
+  <data name="Action.OpenImage" xml:space="preserve">
+    <value>ディスクイメージを開く…</value>
+  </data>
   <data name="Action.OpenLog" xml:space="preserve">
     <value>ログを開く</value>
   </data>
   <data name="Action.OpenMain" xml:space="preserve">
     <value>メイン ウィンドウを開く</value>
+  </data>
+  <data name="Action.OpenReport" xml:space="preserve">
+    <value>レポートを開く</value>
+  </data>
+  <data name="Action.RecoverFiles" xml:space="preserve">
+    <value>ファイルを復旧…</value>
   </data>
   <data name="Action.Rescan" xml:space="preserve">
     <value>再スキャン</value>
@@ -84,6 +108,9 @@
   <data name="Action.Saving" xml:space="preserve">
     <value>保存中…</value>
   </data>
+  <data name="Action.ScanWholeDisk" xml:space="preserve">
+    <value>ディスク全体を調べる</value>
+  </data>
   <data name="Action.Settings" xml:space="preserve">
     <value>設定</value>
   </data>
@@ -93,14 +120,23 @@
   <data name="Action.StarOnGitHub" xml:space="preserve">
     <value>GitHub でスターを付ける</value>
   </data>
+  <data name="Action.StartRecovery" xml:space="preserve">
+    <value>開始</value>
+  </data>
   <data name="Action.StartService" xml:space="preserve">
     <value>サービスを開始</value>
   </data>
   <data name="Action.StartingService" xml:space="preserve">
     <value>開始しています…</value>
   </data>
+  <data name="Action.StopRecovery" xml:space="preserve">
+    <value>中止</value>
+  </data>
   <data name="Action.Unlock" xml:space="preserve">
     <value>ロック解除</value>
+  </data>
+  <data name="Card.Backups" xml:space="preserve">
+    <value>バックアップ {0} 件</value>
   </data>
   <data name="Card.Checking" xml:space="preserve">
     <value>ディスクを確認しています…</value>
@@ -120,8 +156,17 @@
   <data name="Card.NoVolumes" xml:space="preserve">
     <value>このディスクには表示できるボリュームがありません（macOS の内部ボリュームのみ）。</value>
   </data>
+  <data name="Card.OneBackup" xml:space="preserve">
+    <value>バックアップ 1 件</value>
+  </data>
+  <data name="Card.OneSnapshot" xml:space="preserve">
+    <value>スナップショット 1 件</value>
+  </data>
   <data name="Card.ReadOnly" xml:space="preserve">
     <value>読み取り専用</value>
+  </data>
+  <data name="Card.Snapshots" xml:space="preserve">
+    <value>スナップショット {0} 件</value>
   </data>
   <data name="Card.Space" xml:space="preserve">
     <value>空き領域 {1}/{0}</value>
@@ -182,6 +227,12 @@
   <data name="Drive.Shadowed" xml:space="preserve">
     <value>この Windows セッションでは {0} が別のドライブ (割り当てられたネットワーク ドライブまたは subst ドライブ) を指しているため、エクスプローラーは "{1}" ではなくそのドライブを開きます。その割り当てを解除すると、"{1}" が {0} として表示されます。</value>
   </data>
+  <data name="Duration.HoursMinutes" xml:space="preserve">
+    <value>{0} 時間 {1} 分</value>
+  </data>
+  <data name="Duration.Minutes" xml:space="preserve">
+    <value>{0} 分</value>
+  </data>
   <data name="Eject.Busy" xml:space="preserve">
     <value>{0} 上のファイルが現在開かれているか、コピー中です（{1}）。今取り出すとコピーは途中で中断されますが、Mac のディスクが損傷することはありません。</value>
   </data>
@@ -211,6 +262,42 @@
   </data>
   <data name="Hello.Unlock" xml:space="preserve">
     <value>保存されたパスワードでロック解除: {0}</value>
+  </data>
+  <data name="Image.AllFiles" xml:space="preserve">
+    <value>すべてのファイル</value>
+  </data>
+  <data name="Image.Busy" xml:space="preserve">
+    <value>"{0}" の中のファイルが開かれているか、コピー中です ({1})。今取り出すとコピーは途中で止まります。イメージファイル自体は変わりません。</value>
+  </data>
+  <data name="Image.FileType" xml:space="preserve">
+    <value>Mac のディスクイメージ</value>
+  </data>
+  <data name="Image.HostGone" xml:space="preserve">
+    <value>"{0}" が予期せず閉じられ、ドライブが削除されました。もう一度開くことができます。</value>
+  </data>
+  <data name="Image.MenuFile" xml:space="preserve">
+    <value>イメージファイル (.dmg、.sparseimage)…</value>
+  </data>
+  <data name="Image.MenuFolder" xml:space="preserve">
+    <value>バンドルフォルダー (.sparsebundle)…</value>
+  </data>
+  <data name="Image.NoVolume" xml:space="preserve">
+    <value>このファイルには Mac のボリューム (APFS または HFS+) がありません。</value>
+  </data>
+  <data name="Image.OpenFailed" xml:space="preserve">
+    <value>"{0}" を開けませんでした</value>
+  </data>
+  <data name="Image.Opening" xml:space="preserve">
+    <value>開いています…</value>
+  </data>
+  <data name="Image.Refreshing" xml:space="preserve">
+    <value>このイメージは現在変更されています。変更が終わると、もう一度開きます。</value>
+  </data>
+  <data name="Image.Reopened" xml:space="preserve">
+    <value>"{0}" の内容が変わったため、新しい内容で開き直しました。</value>
+  </data>
+  <data name="Image.Unreachable" xml:space="preserve">
+    <value>"{0}" を読み取れません。保存されているディスクまたはネットワークとの接続が切れました。</value>
   </data>
   <data name="Language.Windows" xml:space="preserve">
     <value>Windows の言語</value>
@@ -320,6 +407,114 @@
   <data name="Password.Title" xml:space="preserve">
     <value>{0}：暗号化されたボリューム</value>
   </data>
+  <data name="Recovery.AlreadyRunning" xml:space="preserve">
+    <value>別の復旧が実行中です。終わるまでお待ちください。</value>
+  </data>
+  <data name="Recovery.ChooseDisk" xml:space="preserve">
+    <value>破損したディスク</value>
+  </data>
+  <data name="Recovery.ChooseTarget" xml:space="preserve">
+    <value>コピー先</value>
+  </data>
+  <data name="Recovery.CloseText" xml:space="preserve">
+    <value>このウィンドウを閉じても続けられます。終わると通知が届きます。通知領域のメニューの "{0}" でこのウィンドウをもう一度開けます。</value>
+  </data>
+  <data name="Recovery.Copying" xml:space="preserve">
+    <value>コピー中: {0:N0} / {1:N0} ファイル、{2} / {3}</value>
+  </data>
+  <data name="Recovery.Counting" xml:space="preserve">
+    <value>ファイルを数えています…</value>
+  </data>
+  <data name="Recovery.DoneHeading" xml:space="preserve">
+    <value>復旧が完了しました</value>
+  </data>
+  <data name="Recovery.DoneNotice" xml:space="preserve">
+    <value>復旧が完了しました。すべて読み取れた: {0:N0}、不完全: {1:N0}、古い記録から: {2:N0}。</value>
+  </data>
+  <data name="Recovery.EjectBusy" xml:space="preserve">
+    <value>{0} からファイルを復旧しています。今取り出すと復旧は途中で止まります。</value>
+  </data>
+  <data name="Recovery.EndedChanged" xml:space="preserve">
+    <value>別のプログラムがディスクの内容を変更しました。</value>
+  </data>
+  <data name="Recovery.EndedDiskGone" xml:space="preserve">
+    <value>ディスクが取り外されたか、接続が切れました。</value>
+  </data>
+  <data name="Recovery.EndedService" xml:space="preserve">
+    <value>Hashido サービスが復旧を終了しました。もう一度開始できます。</value>
+  </data>
+  <data name="Recovery.EndedSleep" xml:space="preserve">
+    <value>コンピューターがスリープ状態になりました。</value>
+  </data>
+  <data name="Recovery.ExitText" xml:space="preserve">
+    <value>今 Hashido を終了すると、復旧は途中で止まります。それまでにコピーしたファイルはそのまま残ります。</value>
+  </data>
+  <data name="Recovery.Intro" xml:space="preserve">
+    <value>Hashido は読み取れるファイルを別のディスクにコピーし、破損したディスクには何も書き込みません。削除されたファイルは戻せません。ディスクからカチカチ音がする場合や接続が何度も切れる場合は、中止して専門業者に相談してください。</value>
+  </data>
+  <data name="Recovery.NoDisks" xml:space="preserve">
+    <value>Mac のディスクもリムーバブルディスクも接続されていません。ディスクを接続すると、数秒以内にここに表示されます。</value>
+  </data>
+  <data name="Recovery.NoTarget" xml:space="preserve">
+    <value>別のディスクのフォルダーを選んでください。</value>
+  </data>
+  <data name="Recovery.NothingFound" xml:space="preserve">
+    <value>このディスクには、読み取れるファイルのある Mac ボリュームが見つかりませんでした。</value>
+  </data>
+  <data name="Recovery.ReadOnlyFirst" xml:space="preserve">
+    <value>このディスクは書き込みが許可されています。先に "読み取り専用に戻す" を選んでから、もう一度お試しください。</value>
+  </data>
+  <data name="Recovery.Reading" xml:space="preserve">
+    <value>フォルダーを読み取っています…</value>
+  </data>
+  <data name="Recovery.Remaining" xml:space="preserve">
+    <value>残り約 {0}</value>
+  </data>
+  <data name="Recovery.Retrying" xml:space="preserve">
+    <value>飛ばした部分をもう一度試しています…</value>
+  </data>
+  <data name="Recovery.RunningHeading" xml:space="preserve">
+    <value>復旧はまだ実行中です</value>
+  </data>
+  <data name="Recovery.ScanOffer" xml:space="preserve">
+    <value>ディスクの一部の記録を読み取れませんでした。ディスク全体を調べると、さらにファイルが見つかることがあります。</value>
+  </data>
+  <data name="Recovery.ScanTime" xml:space="preserve">
+    <value>約 {0} かかります。ディスクが故障しかけている場合はさらに長くかかります。</value>
+  </data>
+  <data name="Recovery.Scanning" xml:space="preserve">
+    <value>ディスク全体を調べています: {0} / {1}</value>
+  </data>
+  <data name="Recovery.Searching" xml:space="preserve">
+    <value>Mac のボリュームを探しています…</value>
+  </data>
+  <data name="Recovery.StoppedHeading" xml:space="preserve">
+    <value>復旧は途中で止まりました</value>
+  </data>
+  <data name="Recovery.Title" xml:space="preserve">
+    <value>破損したディスクからファイルを復旧</value>
+  </data>
+  <data name="Recovery.Unrecognized" xml:space="preserve">
+    <value>Mac のパーティションが見つかりません</value>
+  </data>
+  <data name="Recovery.UpdateBlocked" xml:space="preserve">
+    <value>ファイルの復旧中は更新をインストールできません。復旧が終わってからもう一度お試しください。</value>
+  </data>
+  <data name="Recovery.VolumeAllOld" xml:space="preserve">
+    <value>最新の記録を読み取れないため、すべて古い記録からのファイルです</value>
+  </data>
+  <data name="Recovery.VolumeLost" xml:space="preserve">
+    <value>記録が見つからないボリューム</value>
+  </data>
+  <data name="Recovery.VolumeNoPassword" xml:space="preserve">
+    <value>パスワードが入力されなかったため飛ばしました</value>
+  </data>
+  <data name="Recovery.Volumes" xml:space="preserve">
+    <value>コピーするボリューム</value>
+  </data>
+  <data name="Recovery.WriteBlocked" xml:space="preserve">
+    <value>このディスクからファイルを復旧しています。書き込みは復旧が終わってから許可できます。</value>
+  </data>
   <data name="Release.Changed" xml:space="preserve">
     <value>は別のプログラムによって変更された（再フォーマットなど）ため、ドライブを取り外しました</value>
   </data>
@@ -364,6 +559,12 @@
   </data>
   <data name="Settings.CheckNow" xml:space="preserve">
     <value>今すぐ確認</value>
+  </data>
+  <data name="Settings.DamagedHeading" xml:space="preserve">
+    <value>破損したディスク</value>
+  </data>
+  <data name="Settings.DamagedText" xml:space="preserve">
+    <value>Mac のディスクが開かない場合や一部のファイルを読み取れない場合、Hashido は読み取れるファイルを別のディスクにコピーできます。</value>
   </data>
   <data name="Settings.Design" xml:space="preserve">
     <value>デザイン</value>
@@ -464,6 +665,9 @@
   <data name="Tray.MenuEject" xml:space="preserve">
     <value>{0}{1}：安全に取り出す</value>
   </data>
+  <data name="Tray.MenuEjectImage" xml:space="preserve">
+    <value>{0}{1}: 取り出す</value>
+  </data>
   <data name="Tray.MenuNoDisk" xml:space="preserve">
     <value>Mac のディスクが接続されていません</value>
   </data>
@@ -502,6 +706,9 @@
   </data>
   <data name="Update.ConfirmHeading" xml:space="preserve">
     <value>{0} {1} をインストールしますか?</value>
+  </data>
+  <data name="Update.ConfirmImages" xml:space="preserve">
+    <value>開いているディスクイメージも閉じられます。</value>
   </data>
   <data name="Update.ConfirmText" xml:space="preserve">
     <value>接続されている Mac のディスクは先に安全に取り出されます。インストールには Windows の許可が求められます。</value>
@@ -599,5 +806,86 @@
   </data>
   <data name="Write.RemountedReadOnly" xml:space="preserve">
     <value>ディスクを読み取り専用で再マウントしました。</value>
+  </data>
+  <data name="Recovery.Folder" xml:space="preserve">
+    <value>Hashido 復旧 {0}</value>
+  </data>
+  <data name="Recovery.ReportFile" xml:space="preserve">
+    <value>Hashido 復旧レポート.txt</value>
+  </data>
+  <data name="Recovery.IncompleteMark" xml:space="preserve">
+    <value> (不完全)</value>
+  </data>
+  <data name="Recovery.UnnamedVolume" xml:space="preserve">
+    <value>名前のないボリューム</value>
+  </data>
+  <data name="Recovery.NothingRead" xml:space="preserve">
+    <value>まったく読み取れませんでした</value>
+  </data>
+  <data name="Recovery.MissingPart" xml:space="preserve">
+    <value>{0}: {2} のうち {1} が欠けています</value>
+  </data>
+  <data name="Recovery.ReportTitle" xml:space="preserve">
+    <value>Hashido 復旧レポート、{0}</value>
+  </data>
+  <data name="Recovery.ReportStopped" xml:space="preserve">
+    <value>復旧は途中で中止されました。以下のファイルはその時点までにコピーされたものです。</value>
+  </data>
+  <data name="Recovery.ReportStoppedBy" xml:space="preserve">
+    <value>復旧は途中で止まりました: {0}</value>
+  </data>
+  <data name="Recovery.ReportComplete" xml:space="preserve">
+    <value>すべて読み取れたファイル: {0:N0}</value>
+  </data>
+  <data name="Recovery.ReportIncomplete" xml:space="preserve">
+    <value>不完全なファイル: {0:N0} (欠けた部分はゼロで埋めています)</value>
+  </data>
+  <data name="Recovery.ReportOld" xml:space="preserve">
+    <value>古い記録からのファイル: {0:N0} (うち不完全: {1:N0})</value>
+  </data>
+  <data name="Recovery.ReportUnread" xml:space="preserve">
+    <value>まったく読み取れず、コピーしなかったファイル: {0:N0}</value>
+  </data>
+  <data name="Recovery.ReportNotWritten" xml:space="preserve">
+    <value>コピー先に書き込めなかったファイル: {0:N0}</value>
+  </data>
+  <data name="Recovery.ReportWarning" xml:space="preserve">
+    <value>「すべて読み取れた」は内容が正しいという意味ではありません。Mac のディスクには、ファイルの内容を確かめる印がありません。大切なファイルは開いて確認してください。古い記録からのファイルは、最新でなかったり、ほかのファイルの一部が混ざっていたりすることがあります。</value>
+  </data>
+  <data name="Recovery.ListIncomplete" xml:space="preserve">
+    <value>不完全なファイル:</value>
+  </data>
+  <data name="Recovery.ListUnread" xml:space="preserve">
+    <value>読み取れなかったファイル:</value>
+  </data>
+  <data name="Recovery.ListNotWritten" xml:space="preserve">
+    <value>コピー先に書き込めなかったファイル:</value>
+  </data>
+  <data name="Recovery.ListFolders" xml:space="preserve">
+    <value>一覧にないファイルがあるかもしれないフォルダー:</value>
+  </data>
+  <data name="Recovery.ListOld" xml:space="preserve">
+    <value>古い記録からのファイル:</value>
+  </data>
+  <data name="Recovery.ListComplete" xml:space="preserve">
+    <value>すべて読み取れたファイル:</value>
+  </data>
+  <data name="Recovery.TargetOnSource" xml:space="preserve">
+    <value>コピー先が、復旧するディスクの上にあります。別のディスクのフォルダーを選んでください。そこに書き込むと、取り戻したいファイルが上書きされます。</value>
+  </data>
+  <data name="Recovery.TargetUnknown" xml:space="preserve">
+    <value>このフォルダーがどのディスクにあるか、Windows では分かりません。復旧するディスクかもしれません。別のディスクのフォルダーを選んでください。</value>
+  </data>
+  <data name="Recovery.TargetFull" xml:space="preserve">
+    <value>コピー先の空き容量が足りません。必要: {0}、空き: {1}。</value>
+  </data>
+  <data name="Recovery.TargetFat32" xml:space="preserve">
+    <value>コピー先は FAT32 形式のため、4 GB を超えるファイルを保存できません。NTFS または exFAT 形式のディスクのフォルダーを選んでください。</value>
+  </data>
+  <data name="Recovery.ReportRecordsLost" xml:space="preserve">
+    <value>ディスクの一部の記録が失われています。ここのどの一覧にもないファイルがあるかもしれません。</value>
+  </data>
+  <data name="Recovery.ListSameFolder" xml:space="preserve">
+    <value>コピー済みのフォルダーと同じもの (コピーは一度だけ):</value>
   </data>
 </root>

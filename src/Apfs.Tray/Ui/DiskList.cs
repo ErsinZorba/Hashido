@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using Apfs.Windows.Ipc;
 using Apfs.Windows.Tray;
 
@@ -44,7 +45,7 @@ internal sealed class DiskList
         _stack.Children.Clear();
         var model = DiskViewModel.From(_app);
         if (model.Screen != ListScreen.Disks) _stack.Children.Add(Message(model));
-        else foreach (var d in model.Disks) _stack.Children.Add(DiskBlock(d));
+        foreach (var d in model.Disks) _stack.Children.Add(DiskBlock(d));
     }
 
     // ---------------- Boş ekranlar (B6) ----------------
@@ -114,6 +115,12 @@ internal sealed class DiskList
             // Yazma durumu değişirken bölümün birimleri kısa süre listede olmaz (denetlenip yeniden bağlanır) / birim yok
             var none = UiKit.Text(placeholder, Compact ? 12 : 14, Role.InkSoft);
             block.Children.Add(Compact ? UiKit.Margin(none, 0, 4, 0, 4) : Card(none));
+        }
+        if (m.RecoverText is { } recover)
+        {
+            var b = Right(new ActionButton(recover, ButtonKind.Quiet) { Context = m.Title });
+            b.Invoked += async () => await _app.RecoverAsync(d.Id);
+            block.Children.Add(b);
         }
         // Yazma bölüm başınadır: tek bölümlü diskte neden birimlerin altında, düğme altta sağda; çok bölümlüde her bölümün nedeni ve
         // düğmesi o bölümün SON biriminin altında (B14). 1.9.6: çok bölümde her bölüm bir grup (aralarında ince çizgi), erişilebilirlik
@@ -230,7 +237,7 @@ internal sealed class DiskList
         var b = new ActionButton(v.ActionText, kind) { Context = v.Drive is { Length: > 0 } letter ? $"{volume.Name} ({letter})" : volume.Name };
         if (v.Action == VolumeAction.Open) b.Invoked += async () => await _app.OpenVolumeAsync(Owner(), volume);
         else if (v.Action == VolumeAction.Unlock) b.Invoked += async () => await _app.UnlockAsync(d, volume, Owner());
-        else b.Invoked += async () => await _app.ShowDetailsAsync(Owner(), volume);
+        else b.Invoked += async () => await _app.ShowDetailsAsync(Owner(), volume, d);
         if (v.Action == VolumeAction.Open) b.IsEnabled = v.ActionEnabled;
         if (Compact) b.Padding = new Thickness(10, 3, 10, 4);
         else
@@ -260,6 +267,15 @@ internal sealed class DiskList
         var drive = v.Drive is { Length: > 0 } letter ? UiKit.Text(letter, Compact ? 14 : 16, Role.InkSoft, wrap: false) : null;
         info.Children.Add(new NameLine(name, drive));
         var status = UiKit.Text(v.StatusText, Compact ? 12 : 13, RoleOf(v.StatusRole));
+        if (v.SnapshotText is { } snapshots)
+        {
+            // "Salt okunur · 24 yedek": sayı, yedeklerin klasörünü açan bağlantı (1.9.8)
+            var link = UiKit.LinkInline(snapshots, () => UiKit.Later(async () => await _app.OpenSnapshotsAsync(Owner(), v.Volume)));
+            link.IsEnabled = v.ActionEnabled;
+            AutomationProperties.SetName(link, WinText.U("A11y.ForItem", snapshots, v.Volume.Name));
+            status.Inlines.Add(new Run(" · "));
+            status.Inlines.Add(link);
+        }
         if (v.Drive is { Length: > 0 } mounted)
         {
             var space = new SpaceView(Compact, status);

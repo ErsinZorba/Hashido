@@ -33,14 +33,26 @@
   <data name="Action.Checking" xml:space="preserve">
     <value>正在检查…</value>
   </data>
+  <data name="Action.ChooseFolder" xml:space="preserve">
+    <value>选择文件夹…</value>
+  </data>
   <data name="Action.Close" xml:space="preserve">
     <value>关闭</value>
   </data>
   <data name="Action.ContinueAnyway" xml:space="preserve">
     <value>仍然继续</value>
   </data>
+  <data name="Action.ContinueInBackground" xml:space="preserve">
+    <value>在后台继续</value>
+  </data>
+  <data name="Action.CopyFiles" xml:space="preserve">
+    <value>复制</value>
+  </data>
   <data name="Action.Details" xml:space="preserve">
     <value>详细信息</value>
+  </data>
+  <data name="Action.Eject" xml:space="preserve">
+    <value>弹出</value>
   </data>
   <data name="Action.EjectAnyway" xml:space="preserve">
     <value>仍然弹出</value>
@@ -66,11 +78,23 @@
   <data name="Action.Open" xml:space="preserve">
     <value>打开</value>
   </data>
+  <data name="Action.OpenFolder" xml:space="preserve">
+    <value>打开文件夹</value>
+  </data>
+  <data name="Action.OpenImage" xml:space="preserve">
+    <value>打开磁盘映像…</value>
+  </data>
   <data name="Action.OpenLog" xml:space="preserve">
     <value>打开日志</value>
   </data>
   <data name="Action.OpenMain" xml:space="preserve">
     <value>打开主窗口</value>
+  </data>
+  <data name="Action.OpenReport" xml:space="preserve">
+    <value>打开报告</value>
+  </data>
+  <data name="Action.RecoverFiles" xml:space="preserve">
+    <value>恢复文件…</value>
   </data>
   <data name="Action.Rescan" xml:space="preserve">
     <value>重新扫描</value>
@@ -84,6 +108,9 @@
   <data name="Action.Saving" xml:space="preserve">
     <value>正在保存…</value>
   </data>
+  <data name="Action.ScanWholeDisk" xml:space="preserve">
+    <value>扫描整个磁盘</value>
+  </data>
   <data name="Action.Settings" xml:space="preserve">
     <value>设置</value>
   </data>
@@ -93,14 +120,23 @@
   <data name="Action.StarOnGitHub" xml:space="preserve">
     <value>在 GitHub 上加星标</value>
   </data>
+  <data name="Action.StartRecovery" xml:space="preserve">
+    <value>开始</value>
+  </data>
   <data name="Action.StartService" xml:space="preserve">
     <value>启动服务</value>
   </data>
   <data name="Action.StartingService" xml:space="preserve">
     <value>正在启动…</value>
   </data>
+  <data name="Action.StopRecovery" xml:space="preserve">
+    <value>停止</value>
+  </data>
   <data name="Action.Unlock" xml:space="preserve">
     <value>解锁</value>
+  </data>
+  <data name="Card.Backups" xml:space="preserve">
+    <value>{0} 个备份</value>
   </data>
   <data name="Card.Checking" xml:space="preserve">
     <value>正在检查磁盘…</value>
@@ -120,8 +156,17 @@
   <data name="Card.NoVolumes" xml:space="preserve">
     <value>此磁盘没有可显示的卷（只有 macOS 内部卷）。</value>
   </data>
+  <data name="Card.OneBackup" xml:space="preserve">
+    <value>1 个备份</value>
+  </data>
+  <data name="Card.OneSnapshot" xml:space="preserve">
+    <value>1 个快照</value>
+  </data>
   <data name="Card.ReadOnly" xml:space="preserve">
     <value>只读</value>
+  </data>
+  <data name="Card.Snapshots" xml:space="preserve">
+    <value>{0} 个快照</value>
   </data>
   <data name="Card.Space" xml:space="preserve">
     <value>{1} 可用，共 {0}</value>
@@ -182,6 +227,12 @@
   <data name="Drive.Shadowed" xml:space="preserve">
     <value>在你的 Windows 会话中，{0} 指向另一个驱动器（映射的网络驱动器或 subst 驱动器），因此文件资源管理器会打开那个驱动器而不是 "{1}"。断开该映射后，"{1}" 将显示为 {0}。</value>
   </data>
+  <data name="Duration.HoursMinutes" xml:space="preserve">
+    <value>{0} 小时 {1} 分钟</value>
+  </data>
+  <data name="Duration.Minutes" xml:space="preserve">
+    <value>{0} 分钟</value>
+  </data>
   <data name="Eject.Busy" xml:space="preserve">
     <value>{0} 上的某个文件当前处于打开状态或正在复制（{1}）。如果现在弹出，复制将被中断；你的 Mac 磁盘不会受到损害。</value>
   </data>
@@ -211,6 +262,42 @@
   </data>
   <data name="Hello.Unlock" xml:space="preserve">
     <value>使用保存的密码解锁：{0}</value>
+  </data>
+  <data name="Image.AllFiles" xml:space="preserve">
+    <value>所有文件</value>
+  </data>
+  <data name="Image.Busy" xml:space="preserve">
+    <value>"{0}" 中有文件正在打开或复制 ({1})。现在弹出会中断复制；映像文件本身不会改变。</value>
+  </data>
+  <data name="Image.FileType" xml:space="preserve">
+    <value>Mac 磁盘映像</value>
+  </data>
+  <data name="Image.HostGone" xml:space="preserve">
+    <value>"{0}" 意外关闭，其驱动器已移除。您可以重新打开它。</value>
+  </data>
+  <data name="Image.MenuFile" xml:space="preserve">
+    <value>映像文件 (.dmg、.sparseimage)…</value>
+  </data>
+  <data name="Image.MenuFolder" xml:space="preserve">
+    <value>映像包文件夹 (.sparsebundle)…</value>
+  </data>
+  <data name="Image.NoVolume" xml:space="preserve">
+    <value>此文件中没有 Mac 宗卷 (APFS 或 HFS+)。</value>
+  </data>
+  <data name="Image.OpenFailed" xml:space="preserve">
+    <value>无法打开 "{0}"</value>
+  </data>
+  <data name="Image.Opening" xml:space="preserve">
+    <value>正在打开…</value>
+  </data>
+  <data name="Image.Refreshing" xml:space="preserve">
+    <value>此映像正在被更改；更改结束后会重新打开。</value>
+  </data>
+  <data name="Image.Reopened" xml:space="preserve">
+    <value>"{0}" 的内容已更改，已用新内容重新打开。</value>
+  </data>
+  <data name="Image.Unreachable" xml:space="preserve">
+    <value>无法读取 "{0}"：其所在磁盘或网络的连接已断开。</value>
   </data>
   <data name="Language.Windows" xml:space="preserve">
     <value>Windows 显示语言</value>
@@ -320,6 +407,114 @@
   <data name="Password.Title" xml:space="preserve">
     <value>{0}：加密卷</value>
   </data>
+  <data name="Recovery.AlreadyRunning" xml:space="preserve">
+    <value>另一个恢复正在进行。请等待其完成。</value>
+  </data>
+  <data name="Recovery.ChooseDisk" xml:space="preserve">
+    <value>损坏的磁盘</value>
+  </data>
+  <data name="Recovery.ChooseTarget" xml:space="preserve">
+    <value>复制到</value>
+  </data>
+  <data name="Recovery.CloseText" xml:space="preserve">
+    <value>关闭此窗口后仍可继续；完成时会收到通知。通知区域菜单中的 "{0}" 可重新打开此窗口。</value>
+  </data>
+  <data name="Recovery.Copying" xml:space="preserve">
+    <value>正在复制：{0:N0} / {1:N0} 个文件，{2} / {3}</value>
+  </data>
+  <data name="Recovery.Counting" xml:space="preserve">
+    <value>正在统计文件…</value>
+  </data>
+  <data name="Recovery.DoneHeading" xml:space="preserve">
+    <value>恢复已完成</value>
+  </data>
+  <data name="Recovery.DoneNotice" xml:space="preserve">
+    <value>恢复已完成。完整读取：{0:N0}，不完整：{1:N0}，来自旧记录：{2:N0}。</value>
+  </data>
+  <data name="Recovery.EjectBusy" xml:space="preserve">
+    <value>正在从 {0} 恢复文件。如果现在弹出，恢复会中途停止。</value>
+  </data>
+  <data name="Recovery.EndedChanged" xml:space="preserve">
+    <value>其他程序更改了磁盘的内容。</value>
+  </data>
+  <data name="Recovery.EndedDiskGone" xml:space="preserve">
+    <value>磁盘已被移除或连接已断开。</value>
+  </data>
+  <data name="Recovery.EndedService" xml:space="preserve">
+    <value>Hashido 服务结束了恢复。您可以重新开始。</value>
+  </data>
+  <data name="Recovery.EndedSleep" xml:space="preserve">
+    <value>计算机进入了睡眠状态。</value>
+  </data>
+  <data name="Recovery.ExitText" xml:space="preserve">
+    <value>如果现在关闭 Hashido，恢复会中途停止。已复制的文件会保留。</value>
+  </data>
+  <data name="Recovery.Intro" xml:space="preserve">
+    <value>Hashido 会把能读取的文件复制到另一个磁盘，绝不向损坏的磁盘写入任何内容。它无法找回已删除的文件。如果磁盘发出咔嗒声或频繁断开，请停止操作并交给专业人员。</value>
+  </data>
+  <data name="Recovery.NoDisks" xml:space="preserve">
+    <value>未连接 Mac 磁盘或可移动磁盘。请连接磁盘；几秒钟内它就会显示在这里。</value>
+  </data>
+  <data name="Recovery.NoTarget" xml:space="preserve">
+    <value>请选择其他磁盘上的文件夹。</value>
+  </data>
+  <data name="Recovery.NothingFound" xml:space="preserve">
+    <value>在此磁盘上未找到包含可读文件的 Mac 卷。</value>
+  </data>
+  <data name="Recovery.ReadOnlyFirst" xml:space="preserve">
+    <value>此磁盘已允许写入。请先选择 "恢复只读"，然后重试。</value>
+  </data>
+  <data name="Recovery.Reading" xml:space="preserve">
+    <value>正在读取文件夹…</value>
+  </data>
+  <data name="Recovery.Remaining" xml:space="preserve">
+    <value>大约还剩 {0}</value>
+  </data>
+  <data name="Recovery.Retrying" xml:space="preserve">
+    <value>正在重试跳过的区域…</value>
+  </data>
+  <data name="Recovery.RunningHeading" xml:space="preserve">
+    <value>恢复仍在进行</value>
+  </data>
+  <data name="Recovery.ScanOffer" xml:space="preserve">
+    <value>磁盘上的部分记录无法读取。扫描整个磁盘可能会找到更多文件。</value>
+  </data>
+  <data name="Recovery.ScanTime" xml:space="preserve">
+    <value>大约需要 {0}，如果磁盘有故障则更久。</value>
+  </data>
+  <data name="Recovery.Scanning" xml:space="preserve">
+    <value>正在扫描整个磁盘：{0} / {1}</value>
+  </data>
+  <data name="Recovery.Searching" xml:space="preserve">
+    <value>正在查找 Mac 卷…</value>
+  </data>
+  <data name="Recovery.StoppedHeading" xml:space="preserve">
+    <value>恢复在完成前停止</value>
+  </data>
+  <data name="Recovery.Title" xml:space="preserve">
+    <value>从损坏的磁盘恢复文件</value>
+  </data>
+  <data name="Recovery.Unrecognized" xml:space="preserve">
+    <value>未找到 Mac 分区</value>
+  </data>
+  <data name="Recovery.UpdateBlocked" xml:space="preserve">
+    <value>恢复文件期间无法安装更新。请在恢复完成后重试。</value>
+  </data>
+  <data name="Recovery.VolumeAllOld" xml:space="preserve">
+    <value>无法读取其最新记录；所有文件均来自旧记录</value>
+  </data>
+  <data name="Recovery.VolumeLost" xml:space="preserve">
+    <value>一个找不到记录的卷</value>
+  </data>
+  <data name="Recovery.VolumeNoPassword" xml:space="preserve">
+    <value>已跳过，未提供密码</value>
+  </data>
+  <data name="Recovery.Volumes" xml:space="preserve">
+    <value>要复制的卷</value>
+  </data>
+  <data name="Recovery.WriteBlocked" xml:space="preserve">
+    <value>正在从此磁盘恢复文件。恢复完成后才能允许写入。</value>
+  </data>
   <data name="Release.Changed" xml:space="preserve">
     <value>已被其他程序更改（例如重新格式化）；驱动器已移除</value>
   </data>
@@ -364,6 +559,12 @@
   </data>
   <data name="Settings.CheckNow" xml:space="preserve">
     <value>立即检查</value>
+  </data>
+  <data name="Settings.DamagedHeading" xml:space="preserve">
+    <value>损坏的磁盘</value>
+  </data>
+  <data name="Settings.DamagedText" xml:space="preserve">
+    <value>如果 Mac 磁盘无法打开或部分文件无法读取，Hashido 可以将可读文件复制到其他磁盘。</value>
   </data>
   <data name="Settings.Design" xml:space="preserve">
     <value>设计</value>
@@ -464,6 +665,9 @@
   <data name="Tray.MenuEject" xml:space="preserve">
     <value>{0}{1}：安全弹出</value>
   </data>
+  <data name="Tray.MenuEjectImage" xml:space="preserve">
+    <value>{0}{1}：弹出</value>
+  </data>
   <data name="Tray.MenuNoDisk" xml:space="preserve">
     <value>未连接 Mac 磁盘</value>
   </data>
@@ -502,6 +706,9 @@
   </data>
   <data name="Update.ConfirmHeading" xml:space="preserve">
     <value>要安装 {0} {1} 吗?</value>
+  </data>
+  <data name="Update.ConfirmImages" xml:space="preserve">
+    <value>打开的磁盘映像也会关闭。</value>
   </data>
   <data name="Update.ConfirmText" xml:space="preserve">
     <value>将先安全弹出已连接的 Mac 磁盘。Windows 会请求安装许可。</value>
@@ -599,5 +806,86 @@
   </data>
   <data name="Write.RemountedReadOnly" xml:space="preserve">
     <value>已将磁盘重新以只读方式装载。</value>
+  </data>
+  <data name="Recovery.Folder" xml:space="preserve">
+    <value>Hashido 恢复 {0}</value>
+  </data>
+  <data name="Recovery.ReportFile" xml:space="preserve">
+    <value>Hashido 恢复报告.txt</value>
+  </data>
+  <data name="Recovery.IncompleteMark" xml:space="preserve">
+    <value> (不完整)</value>
+  </data>
+  <data name="Recovery.UnnamedVolume" xml:space="preserve">
+    <value>未命名的卷</value>
+  </data>
+  <data name="Recovery.NothingRead" xml:space="preserve">
+    <value>完全无法读取</value>
+  </data>
+  <data name="Recovery.MissingPart" xml:space="preserve">
+    <value>{0}：共 {2}，缺少 {1}</value>
+  </data>
+  <data name="Recovery.ReportTitle" xml:space="preserve">
+    <value>Hashido 恢复报告，{0}</value>
+  </data>
+  <data name="Recovery.ReportStopped" xml:space="preserve">
+    <value>恢复在完成前被停止；以下文件是到那时为止已复制的。</value>
+  </data>
+  <data name="Recovery.ReportStoppedBy" xml:space="preserve">
+    <value>恢复在完成前停止：{0}</value>
+  </data>
+  <data name="Recovery.ReportComplete" xml:space="preserve">
+    <value>完整读取：{0:N0}</value>
+  </data>
+  <data name="Recovery.ReportIncomplete" xml:space="preserve">
+    <value>不完整：{0:N0}（缺少的部分用零填充）</value>
+  </data>
+  <data name="Recovery.ReportOld" xml:space="preserve">
+    <value>来自旧记录：{0:N0}（其中不完整：{1:N0}）</value>
+  </data>
+  <data name="Recovery.ReportUnread" xml:space="preserve">
+    <value>完全无法读取，未复制：{0:N0}</value>
+  </data>
+  <data name="Recovery.ReportNotWritten" xml:space="preserve">
+    <value>无法写入目标位置：{0:N0}</value>
+  </data>
+  <data name="Recovery.ReportWarning" xml:space="preserve">
+    <value>“完整读取”并不表示内容正确：Mac 磁盘不保存可验证文件内容的标记。请打开并检查重要文件。来自旧记录的文件可能不是最新的，也可能包含其他文件的部分内容。</value>
+  </data>
+  <data name="Recovery.ListIncomplete" xml:space="preserve">
+    <value>不完整的文件：</value>
+  </data>
+  <data name="Recovery.ListUnread" xml:space="preserve">
+    <value>无法读取的文件：</value>
+  </data>
+  <data name="Recovery.ListNotWritten" xml:space="preserve">
+    <value>无法写入目标位置的文件：</value>
+  </data>
+  <data name="Recovery.ListFolders" xml:space="preserve">
+    <value>列表中可能缺少文件的文件夹：</value>
+  </data>
+  <data name="Recovery.ListOld" xml:space="preserve">
+    <value>来自旧记录的文件：</value>
+  </data>
+  <data name="Recovery.ListComplete" xml:space="preserve">
+    <value>完整读取的文件：</value>
+  </data>
+  <data name="Recovery.TargetOnSource" xml:space="preserve">
+    <value>目标位置就在要恢复的磁盘上。请选择其他磁盘上的文件夹：写入那里会覆盖您想找回的文件。</value>
+  </data>
+  <data name="Recovery.TargetUnknown" xml:space="preserve">
+    <value>Windows 无法判断此文件夹在哪个磁盘上，它可能就是要恢复的磁盘。请选择其他磁盘上的文件夹。</value>
+  </data>
+  <data name="Recovery.TargetFull" xml:space="preserve">
+    <value>目标位置空间不足：需要 {0}，可用 {1}。</value>
+  </data>
+  <data name="Recovery.TargetFat32" xml:space="preserve">
+    <value>目标位置是 FAT32 格式，无法保存大于 4 GB 的文件。请选择 NTFS 或 exFAT 磁盘上的文件夹。</value>
+  </data>
+  <data name="Recovery.ReportRecordsLost" xml:space="preserve">
+    <value>磁盘的部分记录已丢失：可能有文件没有出现在这里的任何列表中。</value>
+  </data>
+  <data name="Recovery.ListSameFolder" xml:space="preserve">
+    <value>与已复制文件夹相同的其他位置（只复制一次）：</value>
   </data>
 </root>

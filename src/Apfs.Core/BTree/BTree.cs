@@ -227,10 +227,10 @@ public sealed class BTree
             throw ApfsException.Corrupt(CoreText.T("BTree.UnexpectedSubtype", paddr));
     }
 
-    private readonly record struct EntryLoc(int KeyOff, int KeyLen, int ValOff, int ValLen);
+    internal readonly record struct EntryLoc(int KeyOff, int KeyLen, int ValOff, int ValLen);
 
-    /// <summary>Tek bir düğümün ayrıştırılmış başlığı.</summary>
-    private readonly struct Node
+    /// <summary>Tek bir düğümün ayrıştırılmış başlığı (kurtarma da düğümleri bununla çözer).</summary>
+    internal readonly struct Node
     {
         private readonly byte[] _data;
         private readonly int _tocStart, _keyStart, _valEnd, _keySize, _valSize;

@@ -44,15 +44,24 @@ internal sealed partial class MountManager
         // Hesabını vermeyen (anonim düzeyle bağlanan) istemci parola denemez (1.9.1): önceden ortak "?" sayacıyla her hesaba
         // ikinci bir deneme hakkı açılıyordu. Ürünün istemcileri hep Identification düzeyiyle bağlanır.
         if (caller == AnonymousCaller) return new UnlockResponse(false, WinText.U("Unlock.Failed"));
-        UnlockAttempts? attempts = null;
-        int delayMs = 0;
+        string? counter = null;
         lock (_gate)
-        {
             // Sayaç yalnız gerçekten parola bekleyen salt okunur bölümde (öbür durumlarda Unlock parolaya bakmadan reddeder)
             if (_disks.GetValueOrDefault(diskKey) is { } disk && disk.Containers.GetValueOrDefault(container) is { } c
                 && disk.Volumes.Any(v => v.ContainerIndex == container && v.Index == volumeIndex && v.State == VolumeStatus.NeedsPassword))
+                counter = $"{c.Superblock.Uuid:D}|{caller}";
+        return await LimitAttemptsAsync(counter, diskKey, () => Task.Run(() => Unlock(diskKey, container, volumeIndex, password)));
+    }
+
+    /// <summary>Parola denemesini sayacıyla sınırlar (<see cref="UnlockAttempts"/>); kurtarmanın kilit açması da buradan geçer.</summary>
+    /// <param name="id">Sayaç: kapsayıcının UUID'si ve hesap; null: sınırsız (parolaya bakılmayacak).</param>
+    private async Task<UnlockResponse> LimitAttemptsAsync(string? id, string diskKey, Func<Task<UnlockResponse>> unlock)
+    {
+        UnlockAttempts? attempts = null;
+        int delayMs = 0;
+        if (id is not null)
+            lock (_gate)
             {
-                string id = $"{c.Superblock.Uuid:D}|{caller}";
                 if (!_attempts.TryGetValue(id, out attempts))
                 {
                     if (_attempts.Count >= MaxAttemptCounters) ForgetOldestAttempts();
@@ -64,7 +73,6 @@ internal sealed partial class MountManager
                 if (attempts.Failures >= FreeAttempts)
                     delayMs = DelayUnitMs * Math.Min(MaxDelayUnits, 1 << Math.Min(attempts.Failures - FreeAttempts, 5));
             }
-        }
         try
         {
             if (delayMs > 0)
@@ -72,7 +80,7 @@ internal sealed partial class MountManager
                 ServiceLog.Write(WinText.T("Svc.UnlockDelayed", diskKey, delayMs));
                 await Task.Delay(delayMs);
             }
-            var r = await Task.Run(() => Unlock(diskKey, container, volumeIndex, password));
+            var r = await unlock();
             if (attempts is not null)
                 lock (_gate)
                 {

@@ -27,11 +27,17 @@ public static class DriveLetterAllocator
         .. Enumerable.Range('U', 'Z' - 'U' + 1).Select(i => (char)i)];
 
     /// <summary>
+    /// Disk görüntülerinin harfleri (1.9.8): M'den geriye H'ye, sonra N'den ileri, en son G ve F. Görüntünün harfi yalnız kullanıcının oturumundadır:
+    /// hizmet onu görmez ve T'den geriye seçer, Windows da USB diske en küçük boş harfi verir; ortadan başlamak ikisinin de üstünü örtmez.
+    /// </summary>
+    public static IReadOnlyList<char> ImageOrder { get; } = [.. "MLKJIHNOPQRSTUVWXYZGF"];
+
+    /// <summary>
     /// <paramref name="usedMask"/> (bit 0 = A:, <c>GetLogicalDrives</c> biçimi) dışındaki ilk harf ("T:" biçiminde); yoksa null.
     /// </summary>
-    public static string? Pick(uint usedMask)
+    public static string? Pick(uint usedMask, IReadOnlyList<char>? order = null)
     {
-        foreach (char c in Order)
+        foreach (char c in order ?? Order)
             if ((usedMask & (1u << (c - 'A'))) == 0) return c + ":";
         return null;
     }
@@ -45,7 +51,8 @@ public static class DriveLetterAllocator
     /// <param name="registered">1.9.4: seçilen harf Bağlama Yöneticisi'ne kayıtlı bağlanır (<c>\\.\X:</c>; Windows birime
     /// GUID verir, Geri Dönüşüm Kutusu kurar). Yönetici/SYSTEM ister: kayıt olmazsa (yöneticisiz süreçte erişim reddi ya da başka
     /// bir hata) aynı harf düz biçimde denenir ve <paramref name="onPlainFallback"/> kayıt denemesinin durum koduyla çağrılır.</param>
-    internal static FileSystemHost MountHost(FileSystemBase fs, string? mountPoint, bool registered = false, Action<int>? onPlainFallback = null)
+    internal static FileSystemHost MountHost(FileSystemBase fs, string? mountPoint, bool registered = false, Action<int>? onPlainFallback = null,
+        IReadOnlyList<char>? order = null)
     {
         if (mountPoint is not null)
         {
@@ -56,7 +63,7 @@ public static class DriveLetterAllocator
         int status = 0;
         for (int attempt = 0; attempt < MaxAttempts; attempt++)
         {
-            string? letter = Pick(GetLogicalDrives() | tried);
+            string? letter = Pick(GetLogicalDrives() | tried, order);
             if (letter is null) break;
             FileSystemHost? host;
             if (registered)

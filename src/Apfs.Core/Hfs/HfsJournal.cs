@@ -28,14 +28,20 @@ internal static class HfsJournal
     /// </summary>
     /// <param name="partition">Günlükteki konumların göreli olduğu aygıt (bölüm).</param>
     /// <param name="volumeOffset">Birimin bölümdeki yeri (sarmalayıcı yoksa 0).</param>
-    public static IBlockDevice Apply(IBlockDevice partition, long volumeOffset, HfsVolumeHeader header, out string status, out string? warning)
+    public static IBlockDevice Apply(IBlockDevice partition, long volumeOffset, HfsVolumeHeader header, out string status, out string? warning) =>
+        Apply(partition, volumeOffset, header, trustMounter: true, out status, out warning, out _);
+
+    /// <param name="trustMounter">false: birimi en son kimin bağladığına bakılmaz (kurtarma: başlık yedekten, o alan eski olabilir).</param>
+    /// <param name="cutShort">Günlük, başlıkta yazan bitişinden önce koptu: son değişikliklerin bir kısmı uygulanamadı.</param>
+    internal static IBlockDevice Apply(IBlockDevice partition, long volumeOffset, HfsVolumeHeader header, bool trustMounter, out string status, out string? warning, out bool cutShort)
     {
+        cutShort = false;
         warning = null;
         status = "none";
         if (!header.IsJournaled) return partition;
         // Birimi en son günlük tutmayan bir uygulama bağladıysa (ör. Linux) günlük BAYATTIR: uygulamak yeni yapının üstüne eskisini bindirirdi
         status = "stale";
-        if (header.LastMountedVersion != HfsVolumeHeader.JournaledMountVersion) return partition;
+        if (trustMounter && header.LastMountedVersion != HfsVolumeHeader.JournaledMountVersion) return partition;
         try
         {
             var info = new byte[52];
@@ -50,7 +56,7 @@ internal static class HfsJournal
                 return partition;
             }
             long offset = checked(volumeOffset + (long)Be.U64(info, 36)), size = checked((long)Be.U64(info, 44));
-            var overlay = new Reader(partition, offset, size).Replay();
+            var overlay = new Reader(partition, offset, size).Replay(out cutShort);
             if (overlay is null) return partition;
             status = "applied";
             return overlay;
@@ -131,8 +137,10 @@ internal static class HfsJournal
         /// Başlangıçtan bitişe (ve sıra numarası ile sağlama tuttuğu sürece bitişten sonrasına: çekilen diskte son işlemler orada kalabilir)
         /// blok listelerini toplar. Bozuk listede durulur; öncekiler geçerli. Uygulanacak bir şey yoksa null.
         /// </summary>
-        public HfsOverlayDevice? Replay()
+        /// <param name="cutShort">Başlıktaki bitişe varılamadı.</param>
+        public HfsOverlayDevice? Replay(out bool cutShort)
         {
+            cutShort = false;
             if (_start == _end) return null;
             var writes = new List<HfsOverlayDevice.Write>();
             var list = new byte[_listSize];
@@ -164,6 +172,7 @@ internal static class HfsJournal
                 }
                 at = Advance(at, used);
             }
+            cutShort = !past;
             return writes.Count == 0 ? null : new HfsOverlayDevice(_device, writes);
         }
 

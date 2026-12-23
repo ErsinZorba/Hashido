@@ -738,6 +738,11 @@ public sealed partial class TrayFeatures : IDisposable
     public async Task UpdateNowAsync(AppController app, object? owner)
     {
         if (Updating || SetupRunning) return;
+        if (app.Recovering) // kurulum tepsiyi ve hizmeti kapatırdı (1.9.8)
+        {
+            await AppController.ModalAsync(() => _host.InformAsync(owner, null, WinText.U("Recovery.UpdateBlocked"), InformIcon.Info));
+            return;
+        }
         Updating = true;
         UpdateChanged?.Invoke();
         try
@@ -755,9 +760,7 @@ public sealed partial class TrayFeatures : IDisposable
             }
             string version = info.Version.ToString(3);
             // Onay yalnız takılı disk varken (1.9.5, P2.1): disk yoksa "Güncellemeyi yükle" doğrudan kurar (izni yine Windows sorar)
-            if (app.Status?.Disks is { Count: > 0 }
-                && !await AppController.ModalAsync(() => _host.ConfirmAsync(owner, WinText.U("Update.ConfirmHeading", Branding.ProductName, version),
-                    WinText.U("Update.ConfirmText"), WinText.U("Action.Install"), ConfirmTone.Caution))) return;
+            if (!await ConfirmUpdateAsync(app, owner, version, WinText.U("Update.ConfirmText"))) return;
             var setup = await DownloadAsync(info, owner: true);
             if (setup is null)
             {
@@ -767,7 +770,7 @@ public sealed partial class TrayFeatures : IDisposable
             // Kurulumdan hemen önce: indirme ve çıkarma sürerken takılan disk de (yanıt yoksa hizmet kapalı: setup onu da kurar)
             var (ejectedAll, ejected) = await EjectAllAsync(app, owner);
             if (!ejectedAll) return;
-            Func<Task>? restore = ejected ? app.RescanAsync : null;
+            Func<Task>? restore = ejected ? app.RestoreDisksAsync : null;
             // Tutamak kapandıysa (dosya doğrulandıktan sonra değişmiş olabilir) yeniden doğrulanır (1.9.1)
             if (!setup.IsOpen)
             {
@@ -834,9 +837,7 @@ public sealed partial class TrayFeatures : IDisposable
             }
         }
         string version = _serviceUpdate?.Invoke()?.Version ?? "";
-        if (app.Status?.Disks is { Count: > 0 }
-            && !await AppController.ModalAsync(() => _host.ConfirmAsync(owner, WinText.U("Update.ConfirmHeading", Branding.ProductName, version),
-                WinText.U("Update.ConfirmTextService"), WinText.U("Action.Install"), ConfirmTone.Caution))) return true; // izin penceresi yok
+        if (!await ConfirmUpdateAsync(app, owner, version, WinText.U("Update.ConfirmTextService"))) return true; // izin penceresi yok
         var (ok, ejected) = await EjectAllAsync(app, owner);
         if (!ok) return true; // vazgeçildi ya da çıkarılamadı (çıkarılanlar geri bağlandı)
         var answer = await SendQuietly(send, "update-install", false);
@@ -846,7 +847,7 @@ public sealed partial class TrayFeatures : IDisposable
             UpdateChanged?.Invoke();
             return true; // setup tepsiyi kapatır; hizmet açılınca "güncellendi"yle yeniden açar
         }
-        if (ejected) await app.RescanAsync();
+        if (ejected) await app.RestoreDisksAsync();
         return false;
     }
 
@@ -856,20 +857,36 @@ public sealed partial class TrayFeatures : IDisposable
     /// <summary>Düğmede hizmetin indirmesi en çok bu kadar beklenir.</summary>
     public static readonly TimeSpan ServiceDownloadWait = TimeSpan.FromMinutes(15);
 
+    /// <summary>Kurulum onayı: yalnız takılı disk ya da açık disk görüntüsü varken sorulur; görüntüler de kapanacaksa söyler.</summary>
+    private async Task<bool> ConfirmUpdateAsync(AppController app, object? owner, string version, string text)
+    {
+        bool disks = app.Status?.Disks is { Count: > 0 };
+        if (!disks && app.Images.Count == 0) return true;
+        string images = app.Images.Count > 0 ? WinText.U("Update.ConfirmImages") : "";
+        text = !disks ? images : images.Length > 0 ? text + "\n\n" + images : text;
+        return await AppController.ModalAsync(() => _host.ConfirmAsync(owner, WinText.U("Update.ConfirmHeading", Branding.ProductName, version), text,
+            WinText.U("Action.Install"), ConfirmTone.Caution));
+    }
+
     /// <summary>
-    /// Her takılı diski "Güvenle çıkar" akışıyla çıkarır; indirme/çıkarma sürerken takılan disk de (bir tur daha). Biri çıkarılamaz ya da
+    /// Açık disk görüntülerini kapatır, sonra her takılı diski "Güvenle çıkar" akışıyla çıkarır; indirme/çıkarma sürerken takılan disk de (bir tur daha). Biri çıkarılamaz ya da
     /// vazgeçilirse çıkarılanlar geri bağlanır, Ok false. Hizmet yanıt vermiyorsa disk yok sayılır (setup onu da kurar).
     /// </summary>
     private async Task<(bool Ok, bool Ejected)> EjectAllAsync(AppController app, object? owner)
     {
-        bool ejected = false;
+        bool ejected = app.Images.Count > 0;
+        if (ejected && !await app.CloseImagesForUpdateAsync(owner))
+        {
+            await app.RestoreDisksAsync();
+            return (false, true);
+        }
         for (int round = 0; ; round++)
         {
             foreach (var d in app.Status?.Disks.ToList() ?? [])
             {
                 if (!await app.EjectAsync(d, owner))
                 {
-                    if (ejected) await app.RescanAsync();
+                    if (ejected) await app.RestoreDisksAsync();
                     return (false, ejected);
                 }
                 ejected = true;
@@ -877,7 +894,7 @@ public sealed partial class TrayFeatures : IDisposable
             if (await _diskCount() is not > 0) return (true, ejected);
             if (round == 1)
             {
-                if (ejected) await app.RescanAsync();
+                if (ejected) await app.RestoreDisksAsync();
                 return (false, ejected);
             }
             await app.PollAsync();
