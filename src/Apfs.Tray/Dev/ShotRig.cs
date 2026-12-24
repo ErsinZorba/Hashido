@@ -155,6 +155,11 @@ internal static class ShotRig
                 Motion.Off = false;
                 await MotionProbe.RunAsync(probed, o.Png);
                 return;
+            case "place": // pencere yeri ölçümü: görüntü yok, metin (PlaceProbe); pencereler gerçek ekranlarda açılır
+                DialogWindow.Offscreen = false;
+                await PlaceProbe.RunAsync(app, host, view => Dialog(view, app, host, disk, locked), o.Png);
+                Guard();
+                return;
             case "main":
             case "main-update":   // 1.9.5 P2: "Güncellemeyi yükle" düğmesi + alt çubukta "9.9.9 sürümü çıktı"
             case "main-update-narrow": // 1.9.5 P2: en dar pencerede düğme sığmazsa başlığın altına iner

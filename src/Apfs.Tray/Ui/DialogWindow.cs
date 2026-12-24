@@ -4,6 +4,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Interop;
+using Apfs.Windows.Tray;
 using static Apfs.Tray.Native;
 
 namespace Apfs.Tray.Ui;
@@ -57,23 +58,44 @@ internal static class OpenWindows
     /// <summary>Pencerenin ekran ölçeği (96 DPI = 1).</summary>
     public static double Scale(IntPtr h) => h == IntPtr.Zero ? 1 : GetDpiForWindow(h) / 96.0;
 
-    /// <summary>Dikdörtgenin bulunduğu ekranın ölçeği (96 DPI = 1).</summary>
-    public static double ScaleAt(RECT r) =>
-        GetDpiForMonitor(MonitorFromRect(ref r, MONITOR_DEFAULTTONEAREST), MDT_EFFECTIVE_DPI, out uint dpi, out _) == 0 ? dpi / 96.0 : 1;
+    /// <summary>Yer ölçümünün taklit imleci (yalnız düzenek; gerçek imleç oynatılmaz).</summary>
+    internal static POINT? ProbeCursor { get; set; }
 
     /// <summary>
-    /// "Ekranın ortası" (WinForms CenterScreen): ön plandaki pencerenin, o yoksa imlecin bulunduğu ekranın çalışma alanı (Ek A S3).
+    /// Sahipsiz pencerenin ve ana pencerenin ilk açılışının ekranı (1.9.9; kural <see cref="WindowPlace.Pick"/>): ana pencere açıksa onunki, değilse
+    /// imlecinki. Önceden ön plandaki pencerenin (herhangi bir programın) ekranıydı.
     /// </summary>
-    public static RECT ActiveWorkArea()
+    public static ScreenArea TargetScreen()
     {
-        IntPtr fg = GetForegroundWindow();
-        if (fg != IntPtr.Zero) return WorkArea(MonitorFromWindow(fg, MONITOR_DEFAULTTONEAREST));
-        GetCursorPos(out var p);
-        return WorkArea(MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST));
+        IntPtr main = Open.OfType<MainWindow>().Select(Handle).FirstOrDefault(h => h != IntPtr.Zero);
+        bool shown = main != IntPtr.Zero && IsWindowVisible(main);
+        POINT? cursor = ProbeCursor ?? (GetCursorPos(out var p) ? p : null);
+        return WindowPlace.Pick(shown ? ScreenOf(main) : null, shown, shown && IsIconic(main),
+            cursor is { } c ? AreaOf(MonitorFromPoint(c, MONITOR_DEFAULTTONEAREST)) : null, AreaOf(MonitorFromPoint(default, MONITOR_DEFAULTTOPRIMARY)));
     }
 
-    /// <summary>Dikdörtgenin bulunduğu ekranın çalışma alanı.</summary>
-    public static RECT WorkAreaOf(RECT r) => WorkArea(MonitorFromRect(ref r, MONITOR_DEFAULTTONEAREST));
+    /// <summary>Pencerenin bulunduğu ekran (simge durumundaysa geri geleceği ekran).</summary>
+    public static ScreenArea ScreenOf(IntPtr h) => AreaOf(MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST));
+
+    /// <summary>Ekranın çalışma alanı ve KENDİ ölçeği (pencereninki değil: tutamak başka ölçekli bir ekranda kurulmuş olabilir).</summary>
+    private static ScreenArea AreaOf(IntPtr monitor) => new(ToRectangle(WorkArea(monitor)),
+        GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, out uint dpi, out _) == 0 ? dpi / 96.0 : 1);
+
+    public static System.Drawing.Rectangle ToRectangle(RECT r) => System.Drawing.Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom);
+
+    /// <summary>
+    /// Pencerenin tutamağını kurar ve gösterilmeden açılacağı ekrana geçirir: tutamak ana ekranda ve onun ölçeğinde kurulur, Windows ölçeği ancak pencere öbür
+    /// ekrana geçince değiştirir. Gösterilirken geçerse Windows onu yeniden boylayıp kaydırıyordu (iki monitörde kutular köşede açılıyordu; 1.9.9).
+    /// </summary>
+    public static IntPtr CreateOn(Window w, ScreenArea screen)
+    {
+        IntPtr front = GetForegroundWindow();
+        IntPtr h = new WindowInteropHelper(w).EnsureHandle();
+        Move(h, screen.Work.Left, screen.Work.Top);
+        // Ölçek değişince WPF gizli pencereyi etkinleştiriyor (yalnız Hashido öndeyken): kendiliğinden açılan pencere klavyeyi almasın
+        if (front != IntPtr.Zero && front != h && GetForegroundWindow() == h) SetForegroundWindow(front);
+        return h;
+    }
 
     /// <summary>Noktanın bulunduğu ekranın çalışma alanı.</summary>
     public static RECT WorkAreaAt(POINT p) => WorkArea(MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST));
@@ -125,6 +147,7 @@ internal class DialogWindow : Window
     private readonly bool _modal;
     private readonly bool _centerOnScreen;
     private Action? _unlock;
+    private bool _refitOnRestore;
     private ScrollViewer? _bodyScroll; // üst alan: kutu ekrana sığmazsa yalnız o kaydırılır, düğmeler görünür kalır
 
     /// <summary>İçeriğin genişliği (DIP; pencerenin iç genişliği).</summary>
@@ -233,19 +256,21 @@ internal class DialogWindow : Window
     /// <summary>Pencereyi gösterir (kapanmasını beklemez).</summary>
     protected async Task PresentAsync(IInputElement? focus = null, bool activate = true)
     {
-        IntPtr h = new WindowInteropHelper(this).EnsureHandle();
-        double scale = OpenWindows.Scale(h);
-        FitSize();
+        IntPtr h;
         if (Offscreen)
         {
             // Görüntü düzeneği: ekran dışında, etkinleştirmeden göster, içerik yüklenince ölç
+            h = new WindowInteropHelper(this).EnsureHandle();
+            var made = OpenWindows.ScreenOf(h);
+            double scale = OpenWindows.Scale(h);
+            FitSize(made);
             var off = OpenWindows.OffScreen;
             Left = off.X / scale;
             Top = off.Y / scale;
             ShowActivated = false;
             Show();
             await LoadedAsync();
-            FitSize();
+            FitSize(made);
             (focus as FrameworkElement)?.BringIntoView();
             if (_modal) _unlock = OpenWindows.Lock(this);
             Shown?.Invoke(this);
@@ -256,17 +281,23 @@ internal class DialogWindow : Window
         // kutu GÖSTERİLMEDEN ölçülür, boyu ve yeri ona göre verilip ilk kez yerinde gösterilir; içerik yüklenince boy gerekirse
         // ortası sabit kalarak düzeltilir.
         if (_modal) _unlock = OpenWindows.Lock(this);
-        // Yer: sahipliyse sahibin ortası, değilse etkin ekranın ortası
-        RECT area;
+        // Yer: sahipliyse sahibin ortası, değilse hedef ekranın ortası. Yer ve boy fiziksel pikselle ve HEDEF ekranın ölçeğiyle
         IntPtr ownerHandle = _owner is null ? IntPtr.Zero : OpenWindows.Handle(_owner);
-        if (ownerHandle != IntPtr.Zero && !_centerOnScreen && IsWindowVisible(ownerHandle) && GetWindowRect(ownerHandle, out var r)) area = r;
-        else area = OpenWindows.ActiveWorkArea();
-        var work = OpenWindows.WorkAreaOf(area);
-        int width = (int)Math.Round(Width * scale), height = (int)Math.Round(Height * scale);
-        int x = Math.Clamp(area.Left + (area.Width - width) / 2, work.Left, Math.Max(work.Left, work.Right - width));
-        int y = Math.Clamp(area.Top + (area.Height - height) / 2, work.Top, Math.Max(work.Top, work.Bottom - height));
-        Left = x / scale;
-        Top = y / scale;
+        ScreenArea screen;
+        System.Drawing.Rectangle over;
+        if (ownerHandle != IntPtr.Zero && !_centerOnScreen && IsWindowVisible(ownerHandle) && !IsIconic(ownerHandle) && GetWindowRect(ownerHandle, out var box))
+        {
+            screen = OpenWindows.ScreenOf(ownerHandle);
+            over = OpenWindows.ToRectangle(box);
+        }
+        else
+        {
+            screen = OpenWindows.TargetScreen();
+            over = screen.Work;
+        }
+        h = OpenWindows.CreateOn(this, screen);
+        FitSize(screen);
+        Center(h, over, screen);
         // Önde ve etkin (sahipsiz kutu arkada kalmasın); etkinleştirilmeyen pencere yalnız öne konur
         ShowActivated = activate;
         Show();
@@ -277,13 +308,19 @@ internal class DialogWindow : Window
         }
         else SetWindowPos(h, IntPtr.Zero, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE); // HWND_TOP
         await LoadedAsync();
-        double before = Height;
-        FitSize();
-        double delta = Height - before;
-        if (Math.Abs(delta) >= 1) Top = Math.Max(work.Top / scale, Top - delta / 2);
+        FitSize(screen);
+        Center(h, over, screen);
         if (focus is not null && activate) Keyboard.Focus(focus); // varsayılan düğme odakta (Enter/Esc); halkası yalnız klavye kullanılırken (FocusRing)
         (focus as FrameworkElement)?.BringIntoView(); // üst alan kaydırılıyorsa (uzun ipucu) parola alanı görünsün
         Shown?.Invoke(this);
+    }
+
+    /// <summary>Pencereyi <see cref="Window.Width"/> × <see cref="Window.Height"/> boyuyla alanın ortasına koyar (fiziksel piksel, ekranın ölçeğiyle).</summary>
+    private void Center(IntPtr h, System.Drawing.Rectangle over, ScreenArea screen)
+    {
+        var r = WindowPlace.Center(Width, Height, over, screen);
+        if (GetWindowRect(h, out var now) && OpenWindows.ToRectangle(now) == r) return;
+        OpenWindows.MoveResize(h, r.Left, r.Top, r.Width, r.Height);
     }
 
     private async Task LoadedAsync()
@@ -295,7 +332,8 @@ internal class DialogWindow : Window
     }
 
     /// <summary>Pencere boyu içeriğe göre (iç genişlik sabit <see cref="ContentWidth"/>; çerçeve kurulu pencereden ölçülür).</summary>
-    private void FitSize()
+    /// <param name="screen">Pencerenin yerleştiği (ya da yerleşeceği) ekran: kutu onun çalışma alanından uzun olmaz.</param>
+    private void FitSize(ScreenArea screen)
     {
         IntPtr h = OpenWindows.Handle(this);
         double scale = OpenWindows.Scale(h);
@@ -309,8 +347,8 @@ internal class DialogWindow : Window
         Root.Measure(new Size(ContentWidth, double.PositiveInfinity));
         double content = Root.DesiredSize.Height > 0 ? Root.DesiredSize.Height : 160;
         // Çalışma alanından uzun kutu (ör. Mac'te yazılmış çok uzun parola ipucu): üst alan kısalır ve kaydırılır; önceden pencere
-        // ekrandan taşıyor, düğmeler görünmüyordu (1.9.0). Çalışma alanı: pencerenin yerleştiği (ya da yerleşeceği) ekran.
-        double room = WorkHeight(h) / scale - frameH;
+        // ekrandan taşıyor, düğmeler görünmüyordu (1.9.0).
+        double room = Math.Floor(screen.Work.Height / screen.Scale - frameH);
         if (_bodyScroll is not null && room > 0 && content > room)
         {
             SetBodyMaxHeight(Math.Max(120, _bodyScroll.DesiredSize.Height - (content - room)));
@@ -321,17 +359,29 @@ internal class DialogWindow : Window
         Height = Math.Ceiling(content) + frameH;
     }
 
-    /// <summary>İçerik değişti (kurtarma penceresinin sayfaları): boy yeniden hesaplanır, pencerenin ortası yerinde kalır.</summary>
+    /// <summary>
+    /// İçerik değişti (kurtarma penceresinin sayfaları): boy yeniden hesaplanır, pencerenin ortası yerinde kalır. Simge durumunda pencerenin çerçevesi
+    /// ölçülemez (yanlış boyla geri geliyordu): geri getirilince hesaplanır.
+    /// </summary>
     protected void Refit()
     {
         IntPtr h = OpenWindows.Handle(this);
         if (h == IntPtr.Zero || IsClosed || !IsLoaded) return;
-        double before = Height, scale = OpenWindows.Scale(h);
+        _refitOnRestore = IsIconic(h);
+        if (_refitOnRestore || !GetWindowRect(h, out var r)) return;
+        var screen = OpenWindows.ScreenOf(h);
+        double before = Height;
         UpdateLayout(); // içerideki değişiklik köke yansısın: yoksa kökün ölçüsü önbellekten eski hâliyle gelir
-        FitSize();
-        if (Offscreen || Math.Abs(Height - before) < 1 || !GetWindowRect(h, out var r)) return;
-        var work = OpenWindows.WorkAreaOf(r);
-        Top = Math.Clamp(Top - (Height - before) / 2, work.Top / scale, Math.Max(work.Top, work.Bottom - Height * scale) / scale);
+        FitSize(screen);
+        if (Offscreen || Math.Abs(Height - before) < 1) return;
+        var place = WindowPlace.Center(Width, Height, OpenWindows.ToRectangle(r), screen);
+        OpenWindows.MoveResize(h, r.Left, place.Top, place.Width, place.Height); // yana oynamaz: kullanıcı kenara çekmiş olabilir
+    }
+
+    protected override void OnStateChanged(EventArgs e)
+    {
+        base.OnStateChanged(e);
+        if (_refitOnRestore && WindowState != WindowState.Minimized) Dispatcher.BeginInvoke(Refit); // ilk çizimden önce
     }
 
     /// <summary>
@@ -349,14 +399,6 @@ internal class DialogWindow : Window
             if (e is UIElement u) u.InvalidateMeasure();
             if (ReferenceEquals(e, Root)) break;
         }
-    }
-
-    /// <summary>Pencerenin ekranındaki çalışma alanının yüksekliği (fiziksel piksel); pencere ekran dışındaysa (düzenek) etkin ekran.</summary>
-    private static int WorkHeight(IntPtr h)
-    {
-        if (h != IntPtr.Zero && GetWindowRect(h, out var r) && r.Left < OpenWindows.OffScreen.X - 100 && IsWindowVisible(h))
-            return OpenWindows.WorkAreaOf(r).Height;
-        return OpenWindows.ActiveWorkArea().Height;
     }
 
     // ---- Windows 11 kutusu düzeni ----

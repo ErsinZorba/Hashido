@@ -103,24 +103,22 @@ internal sealed class MainWindow : Window
     /// </summary>
     internal void ShowAndActivate()
     {
-        IntPtr h = new WindowInteropHelper(this).EnsureHandle();
+        ScreenArea? first = _shownOnce ? null : OpenWindows.TargetScreen(); // ilk açılış: açılacağı ekranda kurulur, onun ölçeğiyle ortalanır
+        IntPtr h = first is { } target ? OpenWindows.CreateOn(this, target) : new WindowInteropHelper(this).EnsureHandle();
         if (!IsWindowVisible(h))
         {
             bool maximized = WindowState == WindowState.Maximized; // büyütülmüşken gizlenmiş pencere büyütülmüş döner
-            if (!_shownOnce)
+            if (first is { } screen)
             {
                 _shownOnce = true;
-                var area = OpenWindows.ActiveWorkArea();
-                double s = OpenWindows.Scale(h);
-                // Ölçek pencerenin açılacağı ekranınki: tutamak başka ölçekli bir ekranda kurulmuş olabilir
-                double height = TrayModel.WindowHeight(Height, area.Height, OpenWindows.ScaleAt(area));
+                double height = TrayModel.WindowHeight(Height, screen.Work.Height, screen.Scale);
                 if (height < Height)
                 {
                     MinHeight = Math.Min(MinHeight, height);
                     Height = height;
                 }
-                Left = (area.Left + (area.Width - Width * s) / 2) / s;
-                Top = (area.Top + Math.Max(0, (area.Height - Height * s) / 2)) / s;
+                var r = WindowPlace.Center(Width, Height, screen.Work, screen);
+                OpenWindows.MoveResize(h, r.Left, r.Top, r.Width, r.Height);
             }
             ShowActivated = false;
             WindowState = WindowState.Minimized;
