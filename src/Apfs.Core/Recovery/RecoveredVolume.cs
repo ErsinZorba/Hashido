@@ -341,13 +341,17 @@ public sealed class RecoveredVolume : IFileVolume
         return fork is { Length: > 0 } ? fork : null;
     }
 
-    /// <summary>AppleDouble dosyasında çataldan önceki bölüm: başlık (26), iki girdi (2 × 12), Finder bilgisi (32).</summary>
-    public const int AppleDoubleHeader = 82;
-    private const int FinderInfoAt = 50;
+    /// <summary>
+    /// AppleDouble dosyasında çataldan önceki bölüm, macOS'un kendi yazdığı gibi: başlık (26), iki girdi (2 × 12), Finder bilgisi (32), boş öznitelik
+    /// başlığı ("ATTR") ve sıfırlar.
+    /// </summary>
+    public const int AppleDoubleHeader = 0xEE2;
+    private const int FinderInfoAt = 50, FinderInfoLength = 32, AttributesAt = 84, AttributesLength = 36;
 
     /// <summary>
     /// İçeriği yalnız kaynak çatalında olan dosyanın yanına konacak "._ad" dosyası (AppleDouble, RFC 1740): Finder bilgisi (tür ve yaratıcı) ve çatal.
-    /// Mac ikisini exFAT/FAT32 bellekten alırken birleştirir. Dosyanın kendi verisi varsa, çatalı yoksa ya da biçime sığmıyorsa (4 GB) null; çatalın
+    /// Mac ikisini exFAT/FAT32 bellekten alırken birleştirir; bunun için öznitelik başlığı şart (RFC 1740'ın istediği kadarıyla yerinde okuyor ama
+    /// kopyalarken atlıyor; macOS 27.3'te ölçüldü). Dosyanın kendi verisi varsa, çatalı yoksa ya da biçime sığmıyorsa (4 GB) null; çatalın
     /// kaydı okunamıyorsa hata.
     /// </summary>
     public IPartialReader? OpenAppleDouble(Inode inode)
@@ -359,8 +363,12 @@ public sealed class RecoveredVolume : IFileVolume
         void Put(int at, uint value) => System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(at), value);
         Put(0, 0x00051607);
         Put(4, 0x00020000);
+        "Mac OS X        "u8.CopyTo(header.AsSpan(8));
         header[25] = 2; // girdi sayısı
-        (uint Id, uint Offset, uint Length)[] entries = [(9, FinderInfoAt, 32), (2, AppleDoubleHeader, (uint)fork.Length)];
+        "ATTR"u8.CopyTo(header.AsSpan(AttributesAt));
+        Put(AttributesAt + 8, AppleDoubleHeader); // özniteliklerin sonu; ilk verinin yeri (öznitelik yok)
+        Put(AttributesAt + 12, AttributesAt + AttributesLength);
+        (uint Id, uint Offset, uint Length)[] entries = [(9, FinderInfoAt, AppleDoubleHeader - FinderInfoAt), (2, AppleDoubleHeader, (uint)fork.Length)];
         for (int i = 0; i < entries.Length; i++)
         {
             Put(26 + 12 * i, entries[i].Id);
@@ -368,8 +376,8 @@ public sealed class RecoveredVolume : IFileVolume
             Put(34 + 12 * i, entries[i].Length);
         }
         var missing = _tree.MissingFork(own).Where(m => m.Start < fork.Length).Select(m => (m.Start + AppleDoubleHeader, Math.Min(m.End, fork.Length) + AppleDoubleHeader)).ToList();
-        try { if (_inner.ReadXattr(own.Id, "com.apple.FinderInfo", 4096) is { Length: >= 32 } info) info.AsSpan(0, 32).CopyTo(header.AsSpan(FinderInfoAt)); }
-        catch (ApfsException) { missing.Insert(0, (FinderInfoAt, AppleDoubleHeader)); }
+        try { if (_inner.ReadXattr(own.Id, "com.apple.FinderInfo", 4096) is { Length: >= FinderInfoLength } info) info.AsSpan(0, FinderInfoLength).CopyTo(header.AsSpan(FinderInfoAt)); }
+        catch (ApfsException) { missing.Insert(0, (FinderInfoAt, FinderInfoAt + FinderInfoLength)); }
         return new Reader(new Joined(header, fork), fork.Length + AppleDoubleHeader, [.. missing], []);
     }
 
