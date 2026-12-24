@@ -541,6 +541,7 @@ begin
   if CurUninstallStep <> usPostUninstall then Exit;
   { İki ad da (1.9.2): taşıma yapılmadıysa onay eski anahtardadır }
   RegDeleteValue(HKCU, 'Software\{#DataDirName}', 'Reports');
+  RegDeleteValue(HKCU, 'Software\{#DataDirName}', 'ReportsAsked');
   RegDeleteKeyIfEmpty(HKCU, 'Software\{#DataDirName}');
   RegDeleteValue(HKCU, 'Software\{#LegacyName}', 'Reports');
   RegDeleteKeyIfEmpty(HKCU, 'Software\{#LegacyName}');

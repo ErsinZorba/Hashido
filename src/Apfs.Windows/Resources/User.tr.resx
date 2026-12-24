@@ -180,8 +180,11 @@
   <data name="Card.WriteRefused" xml:space="preserve">
     <value>Yazmaya açılamadı: {0} Disk salt okunur açık kalır.</value>
   </data>
+  <data name="Consent.Again" xml:space="preserve">
+    <value>Bu soruya daha önce "{0}" demiştiniz. Bir kez daha soruyorum, çünkü çok az kişi rapor gönderiyor ve birçok sorundan haberim olmuyor. Yine "{0}" derseniz ya da bu pencereyi kapatırsanız bir daha sorulmaz.</value>
+  </data>
   <data name="Consent.Heading" xml:space="preserve">
-    <value>{0} programını geliştirmemize yardım eder misiniz?</value>
+    <value>{0} programının gelişmesine yardım eder misiniz?</value>
   </data>
   <data name="Consent.NeverHeading" xml:space="preserve">
     <value>Asla gönderilmeyenler</value>
@@ -198,6 +201,12 @@
   <data name="Consent.Privacy" xml:space="preserve">
     <value>Gizlilik açıklaması</value>
   </data>
+  <data name="Consent.Sample" xml:space="preserve">
+    <value>Örnek rapor</value>
+  </data>
+  <data name="Consent.SampleIntro" xml:space="preserve">
+    <value>Raporlar böyle görünür. Bu yalnız bir örnektir, gönderilmez: sürüm bilgileri bu bilgisayarın, disk ise uydurma.</value>
+  </data>
   <data name="Consent.SentHeading" xml:space="preserve">
     <value>Gönderilenler</value>
   </data>
@@ -207,7 +216,7 @@
 • Diskin teknik özellikleri: bağlantı türü (USB, NVMe…), kaba boyut aralığı, birim sayısı, şifreleme türü, biçim özellikleri</value>
   </data>
   <data name="Consent.Text" xml:space="preserve">
-    <value>{0} hatalar, çökmeler ve başarılı işlemler hakkında otomatik olarak anonim rapor gönderebilir. Raporlar, özellikle deneysel yazma özelliğinde hangi disklerin ve durumların sorun çıkardığını görmemizi sağlar. Ne gönderildiğini görebilir ve bunu istediğiniz zaman Ayarlar'dan kapatabilirsiniz. Raporlar 18 ay sonra silinir.</value>
+    <value>{0} programını tek başıma ve ücretsiz geliştiriyorum. Başkalarının disklerinde çalışıp çalışmadığını en çok, izin verenlerin gönderdiği anonim raporlardan öğreniyorum: hangi disk açıldı, hangisi açılmadı, hata nerede çıktı. Birçok hatayı bu raporlar sayesinde düzelttim. Gönderilenleri istediğiniz zaman Ayarlar'da görebilir, raporları oradan kapatabilirsiniz. Raporlar 18 ay sonra silinir.</value>
   </data>
   <data name="Consent.Yes" xml:space="preserve">
     <value>Evet, gönder</value>

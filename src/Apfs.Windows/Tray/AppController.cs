@@ -134,6 +134,7 @@ public sealed partial class AppController : IDisposable
     // Windows teması değişince tepsi yeniden başlar; açık bir pencereyi ya da süren bir işi kesmesin diye yalnız boştayken.
 
     private static int _openDialogs; // yalnız arayüz iş parçacığında değişir
+    private static int _unattendedDialogs; // bunların kendiliğinden açılanları (UiActive saymaz)
 
     /// <summary>Kalıcı (modal) pencere gösterir (ShowDialog, MessageDialog); açıkken tepsi yeniden başlamaz.</summary>
     public static T Modal<T>(Func<T> show)
@@ -144,11 +145,18 @@ public sealed partial class AppController : IDisposable
     }
 
     /// <summary>Kalıcı pencere, beklenerek (winuiPlan P1): sayaç pencere kapanana dek (await boyunca) artık kalır.</summary>
-    public static async Task<T> ModalAsync<T>(Func<Task<T>> show)
+    /// <param name="unattended">Kullanıcı istemeden açılan kutu (rapor onayı, 1.9.9): günlerce cevapsız durabilir, hizmetin sessiz
+    /// güncellemesini durdurmaz (<see cref="UiActive"/>); setup onu kapatırsa soru sonra yeniden gelir.</param>
+    public static async Task<T> ModalAsync<T>(Func<Task<T>> show, bool unattended = false)
     {
         _openDialogs++;
+        if (unattended) _unattendedDialogs++;
         try { return await show(); }
-        finally { _openDialogs--; }
+        finally
+        {
+            _openDialogs--;
+            if (unattended) _unattendedDialogs--;
+        }
     }
 
     /// <inheritdoc cref="ModalAsync{T}(Func{Task{T}})"/>
@@ -166,7 +174,7 @@ public sealed partial class AppController : IDisposable
     /// Kullanıcı tepsiyle uğraşıyor (1.9.5, P3.2): ana pencere görünür, bir kutu ya da parola penceresi açık. Hizmet bu sırada sessiz kurulum
     /// yapmaz (setup tepsiyi kapatırdı).
     /// </summary>
-    public bool UiActive => _openDialogs > 0 || _unlocking.Count > 0 || _chaining.Count > 0 || _recovery is { WindowOpen: true } || WindowVisible?.Invoke() == true;
+    public bool UiActive => _openDialogs > _unattendedDialogs || _unlocking.Count > 0 || _chaining.Count > 0 || _recovery is { WindowOpen: true } || WindowVisible?.Invoke() == true;
 
     /// <summary>Açık kalıcı pencere yok; çıkarma, yazma durumu değişimi, kilit açma (yazmaya açmak için olan dahil), yeniden tarama sürmüyor; açılmakta ya da
     /// kullanımda olan disk görüntüsü, süren kurtarma ya da açık kurtarma penceresi yok (1.9.8).</summary>

@@ -224,18 +224,25 @@ public sealed partial class TrayFeatures : IDisposable
     private bool _askingConsent;
 
     /// <summary>
-    /// İlk açılışta (ya da daha önce cevaplanmadıysa) raporlama onayı: aynı anda tek pencere; cevaplanmışsa sorulmaz. Pencere
-    /// cevapsız kapatılırsa (X, Esc; <paramref name="ask"/> null döner) hiçbir şey kaydedilmez, bir sonraki açılışta yine sorulur;
-    /// Evet/Hayır kaydedilir ve hemen bir tur (<see cref="ConsentChanged"/>). Açıkken tepsi yeniden başlamaz.
+    /// Raporlama onayı (zamanı: <see cref="ConsentPrompt"/>): aynı anda tek pencere; sorulacak bir şey yoksa sorulmaz. Pencere
+    /// cevapsız kapatılırsa (X, Esc; <paramref name="ask"/> null döner) ilk soruda hiçbir şey kaydedilmez, bir sonraki açılışta yine
+    /// sorulur; ikinci soruda "Hayır" yerinde kalır ve bir daha sorulmaz. Evet/Hayır kaydedilir ve hemen bir tur
+    /// (<see cref="ConsentChanged"/>). Açıkken tepsi yeniden başlamaz ama hizmetin sessiz güncellemesi beklemez.
     /// </summary>
     /// <param name="ask">Onay penceresini gösterir: true evet, false hayır, null cevapsız.</param>
-    public async Task AskConsentAsync(Func<Task<bool?>> ask)
+    public async Task AskConsentAsync(Func<ConsentAsk, Task<bool?>> ask)
     {
-        if (_askingConsent || UserSettings.ReportsConsent is not null) return;
+        var pending = ConsentPrompt.Pending();
+        if (_askingConsent || pending == ConsentAsk.None) return;
         _askingConsent = true;
         try
         {
-            if (await AppController.ModalAsync(ask) is not { } answer) return; // kapatıldı: bir sonraki açılışta yine sorulur
+            if (await AppController.ModalAsync(() => ask(pending), unattended: true) is not { } answer)
+            {
+                // Pencere açıkken Ayarlar'dan cevap verilmiş olabilir: ona dokunulmaz
+                if (pending == ConsentAsk.Again) UserSettings.ReportsAskedRound = ConsentPrompt.Round;
+                return;
+            }
             UserSettings.ReportsConsent = answer;
             ConsentChanged();
         }

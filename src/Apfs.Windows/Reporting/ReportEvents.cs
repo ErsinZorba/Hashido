@@ -207,6 +207,14 @@ public static partial class ReportEvents
         return e;
     }
 
+    /// <summary>
+    /// Onay sorusundaki örnek rapor (1.9.9): açılamayan bir disk. Program ve Windows alanları bu bilgisayarın gerçek değerleridir, disk uydurma.
+    /// Gerçek raporla aynı yoldan kurulur, şemadan geçer (test); kuyruğa girmez.
+    /// </summary>
+    public static JsonObject Sample(DateTime? nowUtc = null) =>
+        Create("mount", "fail", "service", nowUtc).WithCode(nameof(ApfsErrorCode.ChecksumMismatch)).WithDetail("Object.Block").WithDuration(TimeSpan.FromMilliseconds(180))
+            .WithDisk(new DiskFacts("usb", 512, "gpt", 1), null).WithVolumeCounts(mounted: 0, locked: 0, hidden: 0, failed: 1);
+
     private static uint Low32(ulong v) => (uint)(v & 0xFFFFFFFF);
 
     /// <summary>Windows STORAGE_BUS_TYPE → şemadaki simge.</summary>

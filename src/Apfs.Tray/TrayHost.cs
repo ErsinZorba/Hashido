@@ -119,10 +119,31 @@ internal sealed class TrayHost
         foreach (string path in options.Images ?? []) Post(async () => await _app.OpenImageAsync(path, null, reveal: !options.Reopen));
         _features.Start(options.Updated, options.UpdatedByService);
         if (options.Show) ShowMain();
-        // İlk açılışta (ya da daha önce cevaplanmadıysa) bir kez raporlama onayı sorulur; cevap gelene kadar hiçbir şey toplanmaz
-        // (beklenmeyen istisna yutulmaz, süreci düşürür)
-        if (UserSettings.ReportsConsent is null)
-            Post(async () => await _features.AskConsentAsync(() => ConsentWindow.AskAsync(_main is { IsShown: true } m ? m : null)));
+        WatchConsent(options.Updated);
+    }
+
+    /// <summary>
+    /// Raporlama onayı doğru anda sorulur (1.9.9, <see cref="ConsentPrompt"/>): bir diskin sonucu göründükten sonra, her çalışmada en çok bir
+    /// kez. Cevap gelene kadar hiçbir şey toplanmaz. Beklenmeyen istisna yutulmaz (async void: süreci düşürür, çökme kaydı kalır).
+    /// </summary>
+    private void WatchConsent(bool afterUpdate)
+    {
+        if (ConsentPrompt.Pending() == ConsentAsk.None) return;
+        var prompt = new ConsentPrompt(afterUpdate, UserSettings.FirstRunUtc, DateTime.UtcNow);
+        var timer = new DispatcherTimer(DispatcherPriority.Background, _dispatcher) { Interval = TimeSpan.FromSeconds(2) };
+        timer.Tick += async (_, _) =>
+        {
+            var pending = ConsentPrompt.Pending(); // Ayarlar'dan cevaplanmış olabilir
+            if (pending == ConsentAsk.None || _exiting)
+            {
+                timer.Stop();
+                return;
+            }
+            if (!prompt.Due(pending, _app.Status, _app.Idle, _main is { IsShown: true }, DateTime.UtcNow)) return;
+            timer.Stop();
+            await _features.AskConsentAsync(ask => ConsentWindow.AskAsync(_main is { IsShown: true } m ? m : null, ask));
+        };
+        timer.Start();
     }
 
     /// <summary>

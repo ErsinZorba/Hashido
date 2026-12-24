@@ -180,6 +180,9 @@
   <data name="Card.WriteRefused" xml:space="preserve">
     <value>Não foi possível ativar a gravação: {0} O disco continua aberto somente para leitura.</value>
   </data>
+  <data name="Consent.Again" xml:space="preserve">
+    <value>Você já respondeu "{0}" a esta pergunta. Pergunto mais uma vez porque muito poucas pessoas enviam relatórios e muitos problemas nunca chegam até mim. Se responder "{0}" de novo ou fechar esta janela, a pergunta não será repetida.</value>
+  </data>
   <data name="Consent.Heading" xml:space="preserve">
     <value>Quer ajudar a melhorar o {0}?</value>
   </data>
@@ -198,6 +201,12 @@
   <data name="Consent.Privacy" xml:space="preserve">
     <value>Declaração de privacidade</value>
   </data>
+  <data name="Consent.Sample" xml:space="preserve">
+    <value>Relatório de exemplo</value>
+  </data>
+  <data name="Consent.SampleIntro" xml:space="preserve">
+    <value>Um relatório é assim. Este é só um exemplo e não é enviado: os dados de versão são deste computador, o disco é fictício.</value>
+  </data>
   <data name="Consent.SentHeading" xml:space="preserve">
     <value>O que é enviado</value>
   </data>
@@ -207,7 +216,7 @@
 • Dados técnicos do disco: tipo de conexão (USB, NVMe…), faixa aproximada de tamanho, número de volumes, tipo de criptografia, recursos do formato</value>
   </data>
   <data name="Consent.Text" xml:space="preserve">
-    <value>O {0} pode enviar automaticamente relatórios anônimos sobre erros, falhas e operações bem-sucedidas. Eles nos mostram quais discos e situações causam problemas, principalmente com o recurso experimental de gravação. Você pode ver o que foi enviado ou desativar isso a qualquer momento em Configurações. Os relatórios são excluídos após 18 meses.</value>
+    <value>Desenvolvo o {0} por conta própria e de graça. Se ele funciona nos discos de outras pessoas, eu descubro principalmente pelos relatórios anônimos de quem os permite: qual disco abriu, qual não abriu, onde ocorreu um erro. Muitas correções vieram desses relatórios. Você pode ver o que foi enviado ou desativar isso a qualquer momento em Configurações. Os relatórios são excluídos após 18 meses.</value>
   </data>
   <data name="Consent.Yes" xml:space="preserve">
     <value>Sim, enviar</value>

@@ -180,8 +180,11 @@
   <data name="Card.WriteRefused" xml:space="preserve">
     <value>Impossible d'activer l'écriture : {0} Le disque reste ouvert en lecture seule.</value>
   </data>
+  <data name="Consent.Again" xml:space="preserve">
+    <value>Vous avez déjà répondu "{0}" à cette question. Je la pose une dernière fois, car très peu de personnes envoient des rapports et beaucoup de problèmes ne me parviennent jamais. Si vous répondez encore "{0}" ou fermez cette fenêtre, la question ne vous sera plus posée.</value>
+  </data>
   <data name="Consent.Heading" xml:space="preserve">
-    <value>Voulez-vous aider à améliorer {0} ?</value>
+    <value>Voulez-vous aider à améliorer {0} ?</value>
   </data>
   <data name="Consent.NeverHeading" xml:space="preserve">
     <value>Jamais envoyé</value>
@@ -198,6 +201,12 @@
   <data name="Consent.Privacy" xml:space="preserve">
     <value>Déclaration de confidentialité</value>
   </data>
+  <data name="Consent.Sample" xml:space="preserve">
+    <value>Exemple de rapport</value>
+  </data>
+  <data name="Consent.SampleIntro" xml:space="preserve">
+    <value>Voici à quoi ressemble un rapport. Ce n'est qu'un exemple et il n'est pas envoyé : les versions sont celles de cet ordinateur, le disque est fictif.</value>
+  </data>
   <data name="Consent.SentHeading" xml:space="preserve">
     <value>Ce qui est envoyé</value>
   </data>
@@ -207,7 +216,7 @@
 • Caractéristiques techniques du disque : type de connexion (USB, NVMe…), plage de taille approximative, nombre de volumes, type de chiffrement, fonctionnalités du format</value>
   </data>
   <data name="Consent.Text" xml:space="preserve">
-    <value>{0} peut envoyer automatiquement des rapports anonymes sur les erreurs, les plantages et les opérations réussies. Ils nous montrent quels disques et quelles situations posent problème, notamment avec la fonction d'écriture expérimentale. Vous pouvez voir ce qui a été envoyé ou désactiver cette option à tout moment dans les Paramètres. Les rapports sont supprimés au bout de 18 mois.</value>
+    <value>Je développe {0} seul et gratuitement. Je sais s'il fonctionne avec les disques des autres surtout grâce aux rapports anonymes de ceux qui les autorisent : quel disque s'est ouvert, lequel non, où une erreur s'est produite. Ces rapports m'ont permis de corriger de nombreux problèmes. Vous pouvez voir ce qui a été envoyé ou désactiver cette option à tout moment dans les Paramètres. Les rapports sont supprimés au bout de 18 mois.</value>
   </data>
   <data name="Consent.Yes" xml:space="preserve">
     <value>Oui, envoyer</value>

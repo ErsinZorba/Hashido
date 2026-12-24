@@ -180,6 +180,9 @@
   <data name="Card.WriteRefused" xml:space="preserve">
     <value>書き込みを有効にできませんでした：{0} ディスクは読み取り専用のままです。</value>
   </data>
+  <data name="Consent.Again" xml:space="preserve">
+    <value>以前、この質問に "{0}" とお答えいただきました。レポートを送ってくださる方がとても少なく、多くの問題が私に届いていないため、もう一度だけお尋ねします。再び "{0}" を選ぶか、このウィンドウを閉じると、今後はお尋ねしません。</value>
+  </data>
   <data name="Consent.Heading" xml:space="preserve">
     <value>{0} の改善にご協力いただけますか？</value>
   </data>
@@ -198,6 +201,12 @@
   <data name="Consent.Privacy" xml:space="preserve">
     <value>プライバシーに関する声明</value>
   </data>
+  <data name="Consent.Sample" xml:space="preserve">
+    <value>レポートの例</value>
+  </data>
+  <data name="Consent.SampleIntro" xml:space="preserve">
+    <value>レポートはこのような内容です。これは例であり、送信されません。バージョン情報はこのコンピューターのもので、ディスクは架空のものです。</value>
+  </data>
   <data name="Consent.SentHeading" xml:space="preserve">
     <value>送信される情報</value>
   </data>
@@ -207,7 +216,7 @@
 • ディスクの技術情報: 接続の種類（USB、NVMe など）、おおよそのサイズの範囲、ボリューム数、暗号化の種類、フォーマットの機能</value>
   </data>
   <data name="Consent.Text" xml:space="preserve">
-    <value>{0} は、エラー、クラッシュ、成功した操作について匿名のレポートを自動的に送信できます。レポートから、特に試験的な書き込み機能で、どのディスクや状況で問題が起きるかがわかります。送信した内容の確認や送信の停止は、いつでも設定から行えます。レポートは 18 か月後に削除されます。</value>
+    <value>{0} は個人で無料で開発しています。ほかの方のディスクで動いているかどうかは、主に、許可してくださった方の匿名レポートで知ることができます。どのディスクが開けたか、開けなかったか、どこでエラーが起きたかがわかります。多くの不具合をこのレポートのおかげで修正できました。送信した内容の確認や送信の停止は、いつでも設定から行えます。レポートは 18 か月後に削除されます。</value>
   </data>
   <data name="Consent.Yes" xml:space="preserve">
     <value>はい、送信する</value>

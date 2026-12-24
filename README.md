@@ -64,8 +64,8 @@ To write to an APFS disk, click its **Allow writing** button: the program checks
   [changelog](https://hashido.zorba.dev/changelog/).
 
 ## Privacy
-- **No reports are collected or sent until you say yes.** The first time the program starts it asks once whether it may send
-  anonymous reports. You can change your choice at any time in **Settings**; turning reports off also deletes the reports on
+- **No reports are collected or sent until you say yes.** After you first connect a Mac disk, the program asks whether it may
+  send anonymous reports. You can change your choice at any time in **Settings**; turning reports off also deletes the reports on
   your computer that have not been sent yet. On a computer with several Windows accounts, a "No" from any account that used
   the program in the last 30 days stops them for every account.
 - **What is sent:** errors, crashes and successful operations, with technical details only (program and Windows version, the

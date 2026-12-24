@@ -180,6 +180,9 @@
   <data name="Card.WriteRefused" xml:space="preserve">
     <value>쓰기를 사용하도록 설정할 수 없습니다: {0} 디스크는 읽기 전용으로 열린 상태로 유지됩니다.</value>
   </data>
+  <data name="Consent.Again" xml:space="preserve">
+    <value>이전에 이 질문에 "{0}"(으)로 답하셨습니다. 보고서를 보내 주시는 분이 매우 적어 많은 문제를 알지 못하기 때문에 한 번만 더 여쭙니다. 다시 "{0}"(을)를 선택하거나 이 창을 닫으면 더 이상 묻지 않습니다.</value>
+  </data>
   <data name="Consent.Heading" xml:space="preserve">
     <value>{0} 개선에 도움을 주시겠습니까?</value>
   </data>
@@ -198,6 +201,12 @@
   <data name="Consent.Privacy" xml:space="preserve">
     <value>개인정보 처리방침</value>
   </data>
+  <data name="Consent.Sample" xml:space="preserve">
+    <value>보고서 예시</value>
+  </data>
+  <data name="Consent.SampleIntro" xml:space="preserve">
+    <value>보고서는 이런 모습입니다. 이것은 예시일 뿐이며 전송되지 않습니다. 버전 정보는 이 컴퓨터의 것이고 디스크는 가상의 것입니다.</value>
+  </data>
   <data name="Consent.SentHeading" xml:space="preserve">
     <value>전송되는 정보</value>
   </data>
@@ -207,7 +216,7 @@
 • 디스크의 기술 정보: 연결 방식(USB, NVMe 등), 대략적인 크기 범위, 볼륨 수, 암호화 종류, 포맷 기능</value>
   </data>
   <data name="Consent.Text" xml:space="preserve">
-    <value>{0}은(는) 오류, 충돌 및 성공한 작업에 대한 익명 보고서를 자동으로 보낼 수 있습니다. 이 보고서를 통해 특히 실험적인 쓰기 기능에서 어떤 디스크와 상황이 문제를 일으키는지 알 수 있습니다. 전송한 내용은 언제든지 설정에서 확인하거나 이 기능을 끌 수 있습니다. 보고서는 18개월 후 삭제됩니다.</value>
+    <value>{0}은(는) 제가 혼자 무료로 개발하고 있습니다. 다른 분들의 디스크에서 제대로 작동하는지는 주로 전송을 허용해 주신 분들의 익명 보고서로 알게 됩니다. 어떤 디스크가 열렸고 어떤 디스크가 열리지 않았는지, 오류가 어디에서 발생했는지 알 수 있습니다. 이 보고서 덕분에 많은 문제를 고쳤습니다. 전송한 내용은 언제든지 설정에서 확인하거나 이 기능을 끌 수 있습니다. 보고서는 18개월 후 삭제됩니다.</value>
   </data>
   <data name="Consent.Yes" xml:space="preserve">
     <value>예, 보내기</value>

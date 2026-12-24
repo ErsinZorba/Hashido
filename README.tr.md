@@ -63,10 +63,10 @@ APFS bir diske yazmak için **Yazmaya izin ver** düğmesine tıklayın: program
   [değişiklik günlüğü](https://hashido.zorba.dev/tr/changelog/).
 
 ## Gizlilik
-- **Siz evet demeden hiçbir rapor toplanmaz ve gönderilmez.** Program ilk açılışta anonim rapor gönderip gönderemeyeceğini bir
-  kez sorar. Seçiminizi istediğiniz zaman **Ayarlar**'dan değiştirebilirsiniz; raporları kapatmak bilgisayarınızda henüz
-  gönderilmemiş raporları da siler. Birden çok Windows hesabı olan bilgisayarda son 30 günde programı kullanan herhangi bir
-  hesabın "Hayır"ı raporları bütün hesaplar için durdurur.
+- **Siz evet demeden hiçbir rapor toplanmaz ve gönderilmez.** Bir Mac diskini ilk kez taktıktan sonra program anonim rapor
+  gönderip gönderemeyeceğini sorar. Seçiminizi istediğiniz zaman **Ayarlar**'dan değiştirebilirsiniz; raporları kapatmak
+  bilgisayarınızda henüz gönderilmemiş raporları da siler. Birden çok Windows hesabı olan bilgisayarda son 30 günde programı
+  kullanan herhangi bir hesabın "Hayır"ı raporları bütün hesaplar için durdurur.
 - **Ne gönderilir:** hatalar, çökmeler ve başarılı işlemler, yalnız teknik ayrıntılarla (program ve Windows sürümü, işlem, sonucu ve
   hata kodu, kaba disk bilgileri). **Asla gönderilmez:** dosya, klasör, birim ya da disk adları, dosya içerikleri, tanımlayıcılar,
   parolalar, anahtarlar ya da parola ipuçları, bilgisayar ya da kullanıcı adı, dosya yolları. Raporlar 18 ay sonra silinir.

@@ -180,6 +180,9 @@
   <data name="Card.WriteRefused" xml:space="preserve">
     <value>No se pudo habilitar la escritura: {0} El disco sigue abierto en solo lectura.</value>
   </data>
+  <data name="Consent.Again" xml:space="preserve">
+    <value>Ya respondió "{0}" a esta pregunta. Se lo pregunto una vez más porque muy pocas personas envían informes y muchos problemas nunca me llegan. Si vuelve a responder "{0}" o cierra esta ventana, no se le preguntará de nuevo.</value>
+  </data>
   <data name="Consent.Heading" xml:space="preserve">
     <value>¿Quiere ayudar a mejorar {0}?</value>
   </data>
@@ -198,6 +201,12 @@
   <data name="Consent.Privacy" xml:space="preserve">
     <value>Declaración de privacidad</value>
   </data>
+  <data name="Consent.Sample" xml:space="preserve">
+    <value>Informe de ejemplo</value>
+  </data>
+  <data name="Consent.SampleIntro" xml:space="preserve">
+    <value>Así es un informe. Es solo un ejemplo y no se envía: los datos de versión son de este equipo, el disco es inventado.</value>
+  </data>
   <data name="Consent.SentHeading" xml:space="preserve">
     <value>Qué se envía</value>
   </data>
@@ -207,7 +216,7 @@
 • Datos técnicos del disco: tipo de conexión (USB, NVMe…), rango aproximado de tamaño, número de volúmenes, tipo de cifrado, características del formato</value>
   </data>
   <data name="Consent.Text" xml:space="preserve">
-    <value>{0} puede enviar automáticamente informes anónimos sobre errores, bloqueos y operaciones realizadas correctamente. Nos muestran qué discos y situaciones causan problemas, sobre todo con la función experimental de escritura. Puede ver lo que se ha enviado o desactivarlo en cualquier momento en Configuración. Los informes se eliminan al cabo de 18 meses.</value>
+    <value>Desarrollo {0} por mi cuenta y de forma gratuita. Si funciona con los discos de otras personas lo sé sobre todo por los informes anónimos de quienes los permiten: qué disco se abrió, cuál no y dónde se produjo un error. Gracias a esos informes he corregido muchos fallos. Puede ver lo que se ha enviado o desactivarlo en cualquier momento en Configuración. Los informes se eliminan al cabo de 18 meses.</value>
   </data>
   <data name="Consent.Yes" xml:space="preserve">
     <value>Sí, enviar</value>

@@ -180,6 +180,9 @@
   <data name="Card.WriteRefused" xml:space="preserve">
     <value>无法启用写入：{0} 该磁盘仍以只读方式打开。</value>
   </data>
+  <data name="Consent.Again" xml:space="preserve">
+    <value>你之前对此问题选择了 "{0}"。因为发送报告的人非常少，很多问题我都无从得知，所以再问这一次。如果你再次选择 "{0}" 或关闭此窗口，以后不会再询问。</value>
+  </data>
   <data name="Consent.Heading" xml:space="preserve">
     <value>愿意帮助改进 {0} 吗？</value>
   </data>
@@ -198,6 +201,12 @@
   <data name="Consent.Privacy" xml:space="preserve">
     <value>隐私声明</value>
   </data>
+  <data name="Consent.Sample" xml:space="preserve">
+    <value>报告示例</value>
+  </data>
+  <data name="Consent.SampleIntro" xml:space="preserve">
+    <value>报告就是这个样子。这只是示例，不会发送：版本信息来自这台计算机，磁盘是虚构的。</value>
+  </data>
   <data name="Consent.SentHeading" xml:space="preserve">
     <value>会发送的内容</value>
   </data>
@@ -207,7 +216,7 @@
 • 磁盘的技术信息：连接类型（USB、NVMe 等）、大致容量范围、卷数、加密类型、格式特性</value>
   </data>
   <data name="Consent.Text" xml:space="preserve">
-    <value>{0} 可以自动发送有关错误、崩溃和成功操作的匿名报告。这些报告能让我们了解哪些磁盘和情况会导致问题，尤其是在实验性的写入功能中。你可以随时在 "设置" 中查看已发送的内容或关闭此功能。报告会在 18 个月后删除。</value>
+    <value>{0} 由我一个人免费开发。它在其他人的磁盘上能否正常工作，我主要是通过同意发送的用户的匿名报告得知的：哪些磁盘打开了，哪些没有打开，错误出在哪里。许多问题都是靠这些报告修复的。你可以随时在 "设置" 中查看已发送的内容或关闭此功能。报告会在 18 个月后删除。</value>
   </data>
   <data name="Consent.Yes" xml:space="preserve">
     <value>是，发送</value>

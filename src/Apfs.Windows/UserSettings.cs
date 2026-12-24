@@ -36,9 +36,20 @@ public static class UserSettings
     public static bool SetReportsConsent(bool? value)
     {
         bool ok = Write(ReportsValue, value is null ? null : value.Value ? 1 : 0);
+        if (value is not null) ReportsAskedRound = Tray.ConsentPrompt.Round; // Ayarlar'dan verilen cevap da cevaptır
         _consentThisRun = value;
         _consentUnsaved = !ok;
         return ok;
+    }
+
+    private const string ReportsAskedValue = "ReportsAsked"; // DWORD, cevaplanan onay sorusunun sürümü (1.9.9; Tray.ConsentPrompt.Round)
+    private static int _askedThisRun;
+
+    /// <summary>Son cevaplanan (ya da ikinci kez sorulup kapatılan) onay sorusunun sürümü; 0 = kayıt yok (1.9.8 ve öncesi). Yazılamazsa bu süreç boyunca geçerlidir.</summary>
+    public static int ReportsAskedRound
+    {
+        get => Math.Max(_askedThisRun, ReadInt(ReportsAskedValue) ?? 0);
+        set => _askedThisRun = Write(ReportsAskedValue, value) ? 0 : value;
     }
 
     /// <summary>"Yeni sürüm var" bildirimi (varsayılan açık).</summary>

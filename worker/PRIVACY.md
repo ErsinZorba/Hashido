@@ -1,18 +1,20 @@
 # Privacy statement / Gizlilik açıklaması
 
-Last updated: 2026-12-11. The English text is binding; the Turkish translation is for information only.
-Son güncelleme: 2026-12-11. Bağlayıcı olan İngilizce metindir; Türkçe çeviri bilgi amaçlıdır.
+Last updated: 2026-12-24. The English text is binding; the Turkish translation is for information only.
+Son güncelleme: 2026-12-24. Bağlayıcı olan İngilizce metindir; Türkçe çeviri bilgi amaçlıdır.
 
 This is the full privacy statement; the README has a short summary ([English](../README.md#privacy), [Türkçe](../README.tr.md#gizlilik)).
 Tam gizlilik açıklaması budur; README'de kısa bir özeti var ([English](../README.md#privacy), [Türkçe](../README.tr.md#gizlilik)).
 
 ## English
 
-**Automatic reports are off until you say yes.** The first time the program starts it asks once whether it may send anonymous
-reports. Until you answer "Yes, send", nothing is collected or sent. You can change your choice at any time in **Settings**;
-turning reports off also deletes the reports on your computer that have not been sent yet. On a computer with several Windows
-accounts each account's choice counts: reports are collected only while no account that used the program in the last 30 days
-has answered "No" — one account's "No" stops them for every account.
+**Automatic reports are off until you say yes.** After you first connect a Mac disk, the program asks whether it may send
+anonymous reports; if you close the question without answering, it asks again another time the program runs. Until you answer
+"Yes, send", nothing is collected or sent. If you answered "No" in version 1.9.8 or earlier, a later version asks you one more
+time and then never again. You can change your choice at any time in **Settings**; turning reports off also deletes the
+reports on your computer that have not been sent yet. On a computer with several Windows accounts each account's choice
+counts: reports are collected only while no account that used the program in the last 30 days has answered "No" — one
+account's "No" stops them for every account.
 
 **What is sent and why.** Reports describe errors, crashes and successful operations (connecting a disk, unlocking, enabling
 writing, a writing session, safely ejecting, updating the program). They help find bugs and show which disks and situations cause problems, especially
@@ -32,10 +34,11 @@ the server both reject any report with a field not in that list.
 passwords, keys or password hints, computer name, user name, file paths, error messages, or any permanent device identifier.
 
 **Where it goes.** The program sends reports over HTTPS to `hashido-api.zorba.dev`, a Cloudflare Worker run by the developer,
-which stores them in a Cloudflare D1 database (Western Europe). Your IP address is not stored and the server keeps no request
-logs; Cloudflare processes the IP address only briefly to deliver the request (see Cloudflare's privacy policy). Reports are
-not sold, not used for advertising and not shared with anyone else. To help understand a problem, the developer may give
-individual reports to an AI service (Anthropic's Claude); they contain nothing beyond the fields listed above.
+which stores them in a Cloudflare D1 database (Western Europe) together with the day and the hour (not the minute) they
+arrived. Your IP address is not stored and the server keeps no request logs; Cloudflare processes the IP address only briefly
+to deliver the request (see Cloudflare's privacy policy). Reports are not sold, not used for advertising and not shared with
+anyone else. To help understand a problem, the developer may give individual reports to an AI service (Anthropic's Claude);
+they contain nothing beyond the fields listed above.
 
 **How long.** Reports are deleted automatically 18 months after they are received.
 
@@ -76,11 +79,13 @@ statement are visible in the repository history.
 
 ## Türkçe
 
-**Otomatik raporlar siz "evet" diyene kadar kapalıdır.** Program ilk açılışta bir kez anonim rapor gönderip gönderemeyeceğini
-sorar. "Evet, gönder" demediğiniz sürece hiçbir şey toplanmaz ve gönderilmez. Seçiminizi istediğiniz zaman **Ayarlar**'dan
-değiştirebilirsiniz; raporları kapatmak bilgisayarınızda henüz gönderilmemiş raporları da siler. Birden çok Windows hesabı olan
-bilgisayarda her hesabın seçimi sayılır: raporlar yalnız son 30 günde programı kullanan hesaplardan hiçbiri "Hayır" demediyse
-toplanır — bir hesabın "Hayır"ı bütün hesaplar için durdurur.
+**Otomatik raporlar siz "evet" diyene kadar kapalıdır.** Bir Mac diskini ilk kez taktıktan sonra program anonim rapor gönderip
+gönderemeyeceğini sorar; soruyu cevaplamadan kapatırsanız programın sonraki bir açılışında yeniden sorar. "Evet, gönder"
+demediğiniz sürece hiçbir şey toplanmaz ve gönderilmez. 1.9.8 ya da daha eski bir sürümde "Hayır" dediyseniz yeni sürüm bir
+kez daha sorar, sonra bir daha sormaz. Seçiminizi istediğiniz zaman **Ayarlar**'dan değiştirebilirsiniz; raporları kapatmak
+bilgisayarınızda henüz gönderilmemiş raporları da siler. Birden çok Windows hesabı olan bilgisayarda her hesabın seçimi
+sayılır: raporlar yalnız son 30 günde programı kullanan hesaplardan hiçbiri "Hayır" demediyse toplanır — bir hesabın "Hayır"ı
+bütün hesaplar için durdurur.
 
 **Ne gönderilir, neden.** Raporlar hataları, çökmeleri ve başarılı işlemleri (disk bağlama, kilit açma, yazmaya açma, yazma
 oturumu, güvenle çıkarma, programı güncelleme) anlatır. Hataları bulmaya ve özellikle deneysel yazma özelliğinde hangi disklerin ve durumların sorun
@@ -99,10 +104,11 @@ boyutlar, parolalar, anahtarlar ya da parola ipuçları, bilgisayar adı, kullan
 bir cihaz kimliği.
 
 **Nereye gider.** Program raporları HTTPS ile geliştiricinin işlettiği bir Cloudflare Worker'a (`hashido-api.zorba.dev`)
-gönderir; raporlar bir Cloudflare D1 veritabanında (Batı Avrupa) saklanır. IP adresiniz saklanmaz ve sunucu istek günlüğü
-tutmaz; Cloudflare, isteği iletmek için IP adresini yalnız kısa süre işler (Cloudflare'in gizlilik politikası). Raporlar
-satılmaz, reklam için kullanılmaz ve kimseyle paylaşılmaz. Bir sorunu anlamak için geliştirici tek tek raporları bir yapay zekâ
-hizmetine (Anthropic'in Claude'u) verebilir; raporlar yukarıda sayılan alanlardan başka bir şey içermez.
+gönderir; raporlar bir Cloudflare D1 veritabanında (Batı Avrupa), ulaştıkları gün ve saatle (dakika olmadan) saklanır. IP
+adresiniz saklanmaz ve sunucu istek günlüğü tutmaz; Cloudflare, isteği iletmek için IP adresini yalnız kısa süre işler
+(Cloudflare'in gizlilik politikası). Raporlar satılmaz, reklam için kullanılmaz ve kimseyle paylaşılmaz. Bir sorunu anlamak
+için geliştirici tek tek raporları bir yapay zekâ hizmetine (Anthropic'in Claude'u) verebilir; raporlar yukarıda sayılan
+alanlardan başka bir şey içermez.
 
 **Ne kadar süre.** Raporlar alındıktan 18 ay sonra kendiliğinden silinir.
 

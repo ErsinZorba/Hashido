@@ -180,6 +180,9 @@
   <data name="Card.WriteRefused" xml:space="preserve">
     <value>Writing could not be enabled: {0} The disk stays open read-only.</value>
   </data>
+  <data name="Consent.Again" xml:space="preserve">
+    <value>You answered "{0}" to this before. I am asking once more because very few people send reports, and many problems never reach me. If you answer "{0}" again or close this window, you will not be asked again.</value>
+  </data>
   <data name="Consent.Heading" xml:space="preserve">
     <value>Help make {0} better?</value>
   </data>
@@ -198,6 +201,12 @@
   <data name="Consent.Privacy" xml:space="preserve">
     <value>Privacy statement</value>
   </data>
+  <data name="Consent.Sample" xml:space="preserve">
+    <value>Sample report</value>
+  </data>
+  <data name="Consent.SampleIntro" xml:space="preserve">
+    <value>This is what a report looks like. It is only an example and is not sent: the version details are from this computer, the disk is made up.</value>
+  </data>
   <data name="Consent.SentHeading" xml:space="preserve">
     <value>What is sent</value>
   </data>
@@ -207,7 +216,7 @@
 • Technical disk details: connection type (USB, NVMe…), rough size range, number of volumes, encryption type, format features</value>
   </data>
   <data name="Consent.Text" xml:space="preserve">
-    <value>{0} can automatically send anonymous reports about errors, crashes and successful operations. They show us which disks and situations cause problems, especially with the experimental writing feature. You can see what was sent or turn this off at any time in Settings. Reports are deleted after 18 months.</value>
+    <value>I develop {0} on my own, free of charge. I mostly learn whether it works on other people's disks from the anonymous reports of those who allow them: which disk opened, which did not, where an error occurred. Many fixes came from these reports. You can see what was sent or turn this off at any time in Settings. Reports are deleted after 18 months.</value>
   </data>
   <data name="Consent.Yes" xml:space="preserve">
     <value>Yes, send</value>

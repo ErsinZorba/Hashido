@@ -44,7 +44,7 @@ internal sealed record ShotOptions(string Png, string View, string Fake, string?
 /// <c>--switch-theme</c>: ilk çekimden sonra tema ortam değişkeni ters çevrilip tepsinin Windows teması değişiminde kullandığı yol
 /// (<see cref="Look.Refresh"/>) çağrılır, aynı pencere yeniden çekilir (açık/koyu yeniden başlatmadan; Ek A R2 ⟳).
 /// <para>Görünümler: main, settings, settings-update (Güncellemeler kartında "Kur"; -narrow: en dar pencere), flyout, write, write-many, eject-busy, update, inform, details, about, unlock, unlock-wrong,
-/// unlock-saved-invalid, hello, consent, sent. Senaryolar: mixed, multi, busy, empty, down (hizmeti başlat düğmesi), down-off (düğmesiz),
+/// unlock-saved-invalid, hello, consent, consent-again, consent-sample, sent. Senaryolar: mixed, multi, busy, empty, down (hizmeti başlat düğmesi), down-off (düğmesiz),
 /// broken (hiçbir birimi açılamayan disk), hfs, hfs-only (APFS'siz HFS+ disk satırı), model (aygıt adlı başlık), connecting, readme (README görselleri:
 /// adlar ve sayılar dile göre; <c>localization-tool/v180/readme-shots.ps1</c>).</para>
 /// </summary>
@@ -435,7 +435,9 @@ internal static class ShotRig
         "unlock-long-hint" => host.AskPasswordAsync(new PasswordRequest("Archive", string.Join(" ", Enumerable.Repeat("first holiday by the sea, the blue house", 120)), null, true, true)),
         "unlock-wrong" => host.AskPasswordAsync(new PasswordRequest("Archive", "first holiday", WinText.U("Unlock.Failed"), true, true)),
         "unlock-saved-invalid" => host.AskPasswordAsync(new PasswordRequest("Archive", null, WinText.U("Password.SavedInvalid"), true, false)), // gerçek akışta kayıt var: kutu işaretli
-        "consent" => ConsentWindow.AskAsync(null),
+        "consent" => ConsentWindow.AskAsync(null, ConsentAsk.First),
+        "consent-again" => ConsentWindow.AskAsync(null, ConsentAsk.Again), // 1.9.9: eskiden "Hayır" diyene bir kez daha
+        "consent-sample" => SentWindow.ShowSampleAsync(null),
         "sent" => SentWindow.ShowAsync(null, new Apfs.Windows.Reporting.SentLog(Path.Combine(Path.GetTempPath(), "hashido-shot-sent.jsonl"))),
         _ => throw new ArgumentException("unknown view: " + view),
     };

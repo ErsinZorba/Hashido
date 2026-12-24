@@ -5,39 +5,48 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using Apfs.Windows;
 using Apfs.Windows.Reporting;
+using Apfs.Windows.Tray;
 
 namespace Apfs.Tray.Ui;
 
 /// <summary>
-/// İlk açılışta bir kez sorulan raporlama onayı (Ek A M2; 1.8.0'a kadar WinForms ConsentForm). Ne gönderildiği ve neyin asla
-/// gönderilmediği listelenir. "Evet" ile "Hayır" AYNI boyda ve aynı görünüşte; "Evet" yalnız varsayılan odaktır (kullanıcı kararı
-/// 2026-11-07; odak çerçevesi fareyle açılışta da görünür). Ekranın ortasında, görev çubuğunda, en üstte DEĞİL (sahipliyken de).
-/// Kapatılırsa (Esc, X) cevap verilmemiş sayılır: hiçbir şey toplanmaz, bir sonraki açılışta yine sorulur.
+/// Raporlama onayı (Ek A M2; 1.8.0'a kadar WinForms ConsentForm); ne zaman ve kime sorulduğu <see cref="ConsentPrompt"/>. Ne gönderildiği
+/// ve neyin asla gönderilmediği listelenir, örnek bir rapor gösterilebilir. "Evet" ile "Hayır" AYNI boyda ve aynı görünüşte. Ana
+/// pencere öndeyken açılırsa "Evet" varsayılan odaktır (kullanıcı kararı 2026-11-07); kendiliğinden açılırsa (1.9.9) pencere klavyeyi
+/// almaz ve varsayılan düğmesi yoktur: başka yere yazarken basılan Enter izin sayılmasın. Ekranın ortasında, görev çubuğunda, en
+/// üstte DEĞİL (sahipliyken de). Kapatılırsa (Esc, X) cevap verilmemiş sayılır ve hiçbir şey toplanmaz.
 /// </summary>
 internal sealed class ConsentWindow : DialogWindow
 {
     private bool? _answer;
     private readonly Button _yes;
+    private readonly bool _unattended;
 
-    private ConsentWindow(Window? owner) : base(Branding.ProductName, owner, topmost: false, inTaskbar: true, centerOnScreen: true)
+    private ConsentWindow(Window? owner, ConsentAsk ask, bool unattended) : base(Branding.ProductName, owner, topmost: false, inTaskbar: true, centerOnScreen: true)
     {
+        _unattended = unattended;
         ContentWidth = 512;
         var body = new StackPanel();
         body.Children.Add(UiKit.Heading(WinText.U("Consent.Heading", Branding.ProductName), 20));
+        if (ask == ConsentAsk.Again) body.Children.Add(UiKit.Margin(UiKit.Text(WinText.U("Consent.Again", WinText.U("Consent.No"))), 0, 8, 0, 0));
         body.Children.Add(UiKit.Margin(UiKit.Text(WinText.U("Consent.Text", Branding.ProductName)), 0, 8, 0, 0));
         body.Children.Add(UiKit.Margin(UiKit.Text(WinText.U("Consent.SentHeading"), strong: true), 0, 14, 0, 0));
         body.Children.Add(UiKit.Margin(UiKit.Text(WinText.U("Consent.SentList"), role: Role.InkSoft), 0, 4, 0, 0));
         body.Children.Add(UiKit.Margin(UiKit.Text(WinText.U("Consent.NeverHeading"), strong: true), 0, 10, 0, 0));
         body.Children.Add(UiKit.Margin(UiKit.Text(WinText.U("Consent.NeverList"), role: Role.InkSoft), 0, 4, 0, 0));
-        body.Children.Add(UiKit.Margin(PrivacyLink(), 0, 10, 0, 0));
+        var links = new WrapPanel();
+        links.Children.Add(UiKit.Margin(UiKit.Link(WinText.U("Consent.Sample"), () => UiKit.Later(async () => await SentWindow.ShowSampleAsync(this))), 0, 0, 16, 0));
+        links.Children.Add(PrivacyLink());
+        body.Children.Add(UiKit.Margin(links, 0, 10, 0, 0));
         _yes = Button(WinText.U("Consent.Yes"), ButtonKind.Secondary, () => { _answer = true; Close(); });
         var no = Button(WinText.U("Consent.No"), ButtonKind.Secondary, () => { _answer = false; Close(); });
         Layout(body, _yes, no);
     }
 
-    /// <summary>Varsayılan düğme "Evet" (odak bir düğmede değilken Enter).</summary>
+    /// <summary>Varsayılan düğme "Evet" (odak bir düğmede değilken Enter); kendiliğinden açılan pencerede yok.</summary>
     protected override void OnEnter()
     {
+        if (_unattended) return;
         _answer = true;
         Close();
     }
@@ -47,25 +56,28 @@ internal sealed class ConsentWindow : DialogWindow
 
     /// <param name="owner">Ana pencere görünürse o, değilse null.</param>
     /// <returns>true: evet, false: hayır, null: cevaplanmadı (kapatıldı).</returns>
-    public static async Task<bool?> AskAsync(Window? owner)
+    public static async Task<bool?> AskAsync(Window? owner, ConsentAsk ask)
     {
-        var w = new ConsentWindow(owner);
-        await w.ShowAndWaitAsync(w._yes);
+        bool unattended = owner is not { IsActive: true };
+        var w = new ConsentWindow(owner, ask, unattended);
+        await w.ShowAndWaitAsync(w._yes, activate: !unattended);
         return w._answer;
     }
 }
 
-/// <summary>Gönderilen son raporlar, gönderildiği biçimiyle (en yenisi başta; salt okunur). "Kapat" ve Esc kapatır (Ek A N5).</summary>
+/// <summary>
+/// Gönderilen son raporlar, gönderildiği biçimiyle (en yenisi başta; salt okunur) ya da onay sorusunun örnek raporu (1.9.9). "Kapat" ve
+/// Esc kapatır (Ek A N5).
+/// </summary>
 internal sealed class SentWindow : DialogWindow
 {
     private readonly Button _close;
 
-    private SentWindow(Window? owner, SentLog sent) : base(WinText.U("Sent.Title"), owner)
+    private SentWindow(Window? owner, string title, string intro, IReadOnlyList<string> lines) : base(title, owner)
     {
         ContentWidth = 600;
-        var lines = sent.Read();
         var body = new StackPanel();
-        body.Children.Add(UiKit.Text(lines.Count == 0 ? WinText.U("Sent.None") : WinText.U("Sent.Intro")));
+        body.Children.Add(UiKit.Text(intro));
         var pretty = new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
         var text = new TextBox
         {
@@ -84,7 +96,15 @@ internal sealed class SentWindow : DialogWindow
 
     public static Task ShowAsync(Window? owner, SentLog sent)
     {
-        var w = new SentWindow(owner, sent);
+        var lines = sent.Read();
+        var w = new SentWindow(owner, WinText.U("Sent.Title"), lines.Count == 0 ? WinText.U("Sent.None") : WinText.U("Sent.Intro"), lines);
         return w.ShowAndWaitAsync(w._close); // açılışta seçim yok: odak "Kapat"ta
+    }
+
+    /// <summary>Örnek rapor: bu bilgisayarın gerçek sürüm bilgileri, uydurma bir disk; hiçbir yere kaydedilmez ve gönderilmez.</summary>
+    public static Task ShowSampleAsync(Window? owner)
+    {
+        var w = new SentWindow(owner, WinText.U("Consent.Sample"), WinText.U("Consent.SampleIntro"), [ReportEvents.Sample().ToJsonString()]);
+        return w.ShowAndWaitAsync(w._close);
     }
 }

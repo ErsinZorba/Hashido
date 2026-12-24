@@ -180,6 +180,9 @@
   <data name="Card.WriteRefused" xml:space="preserve">
     <value>Schreiben konnte nicht aktiviert werden: {0} Der Datenträger bleibt schreibgeschützt geöffnet.</value>
   </data>
+  <data name="Consent.Again" xml:space="preserve">
+    <value>Sie haben hier schon einmal mit "{0}" geantwortet. Ich frage noch ein einziges Mal, weil nur sehr wenige Menschen Berichte senden und ich von vielen Problemen nie erfahre. Wenn Sie wieder "{0}" wählen oder dieses Fenster schließen, werden Sie nicht noch einmal gefragt.</value>
+  </data>
   <data name="Consent.Heading" xml:space="preserve">
     <value>Möchten Sie helfen, {0} zu verbessern?</value>
   </data>
@@ -198,6 +201,12 @@
   <data name="Consent.Privacy" xml:space="preserve">
     <value>Datenschutzerklärung</value>
   </data>
+  <data name="Consent.Sample" xml:space="preserve">
+    <value>Beispielbericht</value>
+  </data>
+  <data name="Consent.SampleIntro" xml:space="preserve">
+    <value>So sieht ein Bericht aus. Dies ist nur ein Beispiel und wird nicht gesendet: Die Versionsangaben stammen von diesem Computer, der Datenträger ist erfunden.</value>
+  </data>
   <data name="Consent.SentHeading" xml:space="preserve">
     <value>Was gesendet wird</value>
   </data>
@@ -207,7 +216,7 @@
 • Technische Angaben zum Datenträger: Anschlussart (USB, NVMe…), ungefährer Größenbereich, Anzahl der Volumes, Verschlüsselungsart, Formatmerkmale</value>
   </data>
   <data name="Consent.Text" xml:space="preserve">
-    <value>{0} kann automatisch anonyme Berichte über Fehler, Abstürze und erfolgreiche Vorgänge senden. Sie zeigen uns, welche Datenträger und Situationen Probleme verursachen, besonders bei der experimentellen Schreibfunktion. In den Einstellungen können Sie jederzeit sehen, was gesendet wurde, oder dies ausschalten. Berichte werden nach 18 Monaten gelöscht.</value>
+    <value>Ich entwickle {0} allein und kostenlos. Ob es mit den Datenträgern anderer funktioniert, erfahre ich vor allem aus den anonymen Berichten derer, die sie erlauben: welcher Datenträger geöffnet wurde, welcher nicht und wo ein Fehler auftrat. Viele Fehler konnte ich dank dieser Berichte beheben. In den Einstellungen können Sie jederzeit sehen, was gesendet wurde, oder dies ausschalten. Berichte werden nach 18 Monaten gelöscht.</value>
   </data>
   <data name="Consent.Yes" xml:space="preserve">
     <value>Ja, senden</value>

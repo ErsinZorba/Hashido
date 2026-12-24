@@ -222,14 +222,16 @@ internal class DialogWindow : Window
     internal static event Action<DialogWindow>? Shown;
 
     /// <summary>Pencereyi içeriğe göre boylar, yerine koyar, gösterir ve kapanana kadar bekler.</summary>
-    protected async Task ShowAndWaitAsync(IInputElement? focus = null)
+    /// <param name="activate">false: kullanıcı istemeden açılan pencere (rapor onayı, 1.9.9) klavyeyi almaz; önde görünür ama yazılan
+    /// yazı ya da basılan Enter ona gitmez.</param>
+    protected async Task ShowAndWaitAsync(IInputElement? focus = null, bool activate = true)
     {
-        await PresentAsync(focus);
+        await PresentAsync(focus, activate);
         await _closed.Task;
     }
 
     /// <summary>Pencereyi gösterir (kapanmasını beklemez).</summary>
-    protected async Task PresentAsync(IInputElement? focus = null)
+    protected async Task PresentAsync(IInputElement? focus = null, bool activate = true)
     {
         IntPtr h = new WindowInteropHelper(this).EnsureHandle();
         double scale = OpenWindows.Scale(h);
@@ -265,16 +267,21 @@ internal class DialogWindow : Window
         int y = Math.Clamp(area.Top + (area.Height - height) / 2, work.Top, Math.Max(work.Top, work.Bottom - height));
         Left = x / scale;
         Top = y / scale;
-        // Önde ve etkin (sahipsiz kutu arkada kalmasın)
+        // Önde ve etkin (sahipsiz kutu arkada kalmasın); etkinleştirilmeyen pencere yalnız öne konur
+        ShowActivated = activate;
         Show();
-        Activate();
-        SetForegroundWindow(h);
+        if (activate)
+        {
+            Activate();
+            SetForegroundWindow(h);
+        }
+        else SetWindowPos(h, IntPtr.Zero, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE); // HWND_TOP
         await LoadedAsync();
         double before = Height;
         FitSize();
         double delta = Height - before;
         if (Math.Abs(delta) >= 1) Top = Math.Max(work.Top / scale, Top - delta / 2);
-        if (focus is not null) Keyboard.Focus(focus); // varsayılan düğme odakta (Enter/Esc); halkası yalnız klavye kullanılırken (FocusRing)
+        if (focus is not null && activate) Keyboard.Focus(focus); // varsayılan düğme odakta (Enter/Esc); halkası yalnız klavye kullanılırken (FocusRing)
         (focus as FrameworkElement)?.BringIntoView(); // üst alan kaydırılıyorsa (uzun ipucu) parola alanı görünsün
         Shown?.Invoke(this);
     }

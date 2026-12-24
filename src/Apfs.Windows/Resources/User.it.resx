@@ -180,8 +180,11 @@
   <data name="Card.WriteRefused" xml:space="preserve">
     <value>Impossibile abilitare la scrittura: {0} Il disco resta aperto in sola lettura.</value>
   </data>
+  <data name="Consent.Again" xml:space="preserve">
+    <value>A questa domanda hai già risposto "{0}". Te lo chiedo ancora una volta perché pochissime persone inviano segnalazioni e molti problemi non mi arrivano mai. Se rispondi di nuovo "{0}" o chiudi questa finestra, non ti verrà più chiesto.</value>
+  </data>
   <data name="Consent.Heading" xml:space="preserve">
-    <value>Vuoi aiutarci a migliorare {0}?</value>
+    <value>Vuoi aiutare a migliorare {0}?</value>
   </data>
   <data name="Consent.NeverHeading" xml:space="preserve">
     <value>Mai inviato</value>
@@ -198,6 +201,12 @@
   <data name="Consent.Privacy" xml:space="preserve">
     <value>Informativa sulla privacy</value>
   </data>
+  <data name="Consent.Sample" xml:space="preserve">
+    <value>Segnalazione di esempio</value>
+  </data>
+  <data name="Consent.SampleIntro" xml:space="preserve">
+    <value>Ecco com'è fatta una segnalazione. È solo un esempio e non viene inviato: i dati di versione sono di questo computer, il disco è inventato.</value>
+  </data>
   <data name="Consent.SentHeading" xml:space="preserve">
     <value>Che cosa viene inviato</value>
   </data>
@@ -207,7 +216,7 @@
 • Dati tecnici del disco: tipo di collegamento (USB, NVMe…), intervallo di dimensioni approssimativo, numero di volumi, tipo di crittografia, caratteristiche del formato</value>
   </data>
   <data name="Consent.Text" xml:space="preserve">
-    <value>{0} può inviare automaticamente segnalazioni anonime su errori, arresti anomali e operazioni riuscite. Ci mostrano quali dischi e quali situazioni causano problemi, soprattutto con la funzione di scrittura sperimentale. Puoi vedere che cosa è stato inviato o disattivare questa opzione in qualsiasi momento in Impostazioni. Le segnalazioni vengono eliminate dopo 18 mesi.</value>
+    <value>Sviluppo {0} per conto mio e gratuitamente. Se funziona con i dischi degli altri lo scopro soprattutto dalle segnalazioni anonime di chi le consente: quale disco si è aperto, quale no, dove si è verificato un errore. Grazie a queste segnalazioni ho corretto molti problemi. Puoi vedere che cosa è stato inviato o disattivare questa opzione in qualsiasi momento in Impostazioni. Le segnalazioni vengono eliminate dopo 18 mesi.</value>
   </data>
   <data name="Consent.Yes" xml:space="preserve">
     <value>Sì, invia</value>
