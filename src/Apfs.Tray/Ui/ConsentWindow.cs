@@ -11,7 +11,8 @@ namespace Apfs.Tray.Ui;
 
 /// <summary>
 /// Raporlama onayı (Ek A M2; 1.8.0'a kadar WinForms ConsentForm); ne zaman ve kime sorulduğu <see cref="ConsentPrompt"/>. Ne gönderildiği
-/// ve neyin asla gönderilmediği listelenir, örnek bir rapor gösterilebilir. "Evet" ile "Hayır" AYNI boyda ve aynı görünüşte. Ana
+/// ve neyin asla gönderilmediği listelenir, örnek bir rapor gösterilebilir. "Evet" ile "Hayır" AYNI boyda; "Evet" programın öbür birincil
+/// düğmeleri gibi vurgu dolgulu (kullanıcı 2026-12-24; önceden ikisi de çerçeveliydi), "Hayır" olağan düğme. Ana
 /// pencere öndeyken açılırsa "Evet" varsayılan odaktır (kullanıcı kararı 2026-11-07); kendiliğinden açılırsa (1.9.9) pencere klavyeyi
 /// almaz ve varsayılan düğmesi yoktur: başka yere yazarken basılan Enter izin sayılmasın. Ekranın ortasında, görev çubuğunda, en
 /// üstte DEĞİL (sahipliyken de). Kapatılırsa (Esc, X) cevap verilmemiş sayılır ve hiçbir şey toplanmaz.
@@ -38,7 +39,7 @@ internal sealed class ConsentWindow : DialogWindow
         links.Children.Add(UiKit.Margin(UiKit.Link(WinText.U("Consent.Sample"), () => UiKit.Later(async () => await SentWindow.ShowSampleAsync(this))), 0, 0, 16, 0));
         links.Children.Add(PrivacyLink());
         body.Children.Add(UiKit.Margin(links, 0, 10, 0, 0));
-        _yes = Button(WinText.U("Consent.Yes"), ButtonKind.Secondary, () => { _answer = true; Close(); });
+        _yes = Button(WinText.U("Consent.Yes"), ButtonKind.Accent, () => { _answer = true; Close(); });
         var no = Button(WinText.U("Consent.No"), ButtonKind.Secondary, () => { _answer = false; Close(); });
         Layout(body, _yes, no);
     }
