@@ -68,8 +68,7 @@ APFS bir diske yazmak için **Yazmaya izin ver** düğmesine tıklayın: program
   bilgisayarınızda henüz gönderilmemiş olanları da siler. Birden çok Windows hesabı olan bilgisayarda son 30 günde programı
   kullanan herhangi bir hesabın "Hayır"ı otomatik raporları bütün hesaplar için durdurur.
 - **Otomatik raporlar kapalıyken bir sorun çıkarsa** (program çöker, disk açılamaz, değişiklikler kaydedilemez…) bir pencere o
-  sorunu bildirmek isteyip istemediğinizi sorabilir. Raporu gösterir; **Sorunu bildir** demedikçe hiçbir şey gönderilmez. Bu soruyu
-  **Ayarlar**'dan kapatabilirsiniz.
+  sorunu bildirmek isteyip istemediğinizi sorabilir. Raporu gösterir; **Sorunu bildir** demedikçe hiçbir şey gönderilmez.
 - **Ne gönderilir:** hatalar, çökmeler ve başarılı işlemler, yalnız teknik ayrıntılarla (program ve Windows sürümü, işlem, sonucu ve
   hata kodu, kaba disk bilgileri). **Asla gönderilmez:** dosya, klasör, birim ya da disk adları, dosya içerikleri, tanımlayıcılar,
   parolalar, anahtarlar ya da parola ipuçları, bilgisayar ya da kullanıcı adı, dosya yolları. Raporlar 18 ay sonra silinir.

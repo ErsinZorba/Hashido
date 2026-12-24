@@ -70,7 +70,7 @@ To write to an APFS disk, click its **Allow writing** button: the program checks
   that used the program in the last 30 days stops them for every account.
 - **If automatic reports are off and something goes wrong** (the program crashes, a disk cannot be opened, changes cannot be saved…),
   a window can ask whether to report the problem. It shows the report, and nothing is sent unless you choose
-  **Report the problem**. You can turn this question off in **Settings**.
+  **Report the problem**.
 - **What is sent:** errors, crashes and successful operations, with technical details only (program and Windows version, the
   operation, its result and error code, rough disk details). **Never sent:** file, folder, volume or disk names, file contents,
   identifiers, passwords, keys or password hints, computer or user name, file paths. Reports are deleted after 18 months. To help

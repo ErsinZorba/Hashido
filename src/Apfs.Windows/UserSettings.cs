@@ -358,15 +358,8 @@ public static class UserSettings
 
     // ---- "Sorunu bildir" (1.9.9; Tray.ProblemDesk) ----
 
-    private const string ProblemWindowValue = "ProblemWindow";       // DWORD 1/0; yok = açık
     private const string ProblemsAskedValue = "ProblemsAsked";       // metin, ";" ile ayrılmış sorun imzaları (son 30)
     private const string ProblemLastAskedValue = "ProblemLastAsked"; // metin, ISO 8601 UTC: kendiliğinden açılan son pencere
-
-    /// <summary>Bir sorun çıkınca bildirmek isteyip istemediği sorulsun (varsayılan açık).</summary>
-    public static bool ProblemWindow => ReadInt(ForChannel(ProblemWindowValue)) is not 0;
-
-    /// <returns>Kayda yazıldı.</returns>
-    public static bool SetProblemWindow(bool value) => Write(ForChannel(ProblemWindowValue), value ? 1 : 0);
 
     /// <summary>Sorulmuş sorunların imzaları (<see cref="Reporting.ProblemPolicy.Signature"/>). Yazılamazsa bu süreç boyunca geçerlidir: aynı sorun durmadan sorulmasın.</summary>
     public static string? ProblemsAsked

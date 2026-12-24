@@ -27,7 +27,7 @@ open, the report stays until you answer. A crash is the one exception: because t
 report waits in a single file, `problem.json`, until you answer, for at most 7 days (where: "On your computer" below). A report you
 send this way has the fields listed below and a mark that you sent it yourself. It does not turn automatic reports on, and another
 account's "No" does not stop it. If it cannot be sent right away, it waits on your computer for at most 14 days, even if you change
-your choice about automatic reports. You can turn these questions off in **Settings**.
+your choice about automatic reports.
 
 **What is sent and why.** Reports describe errors, crashes and successful operations (connecting a disk, unlocking, enabling
 writing, a writing session, safely ejecting, updating the program), and disk images that could not be opened (only that it was
@@ -114,7 +114,7 @@ pencerede ise cevabınıza kadar bekler. Tek istisna çökmedir: program kapand�
 için raporu tek bir dosyada, `problem.json`'da, siz cevaplayana dek en çok 7 gün bekler (yeri: aşağıda "Bilgisayarınızda"). Böyle
 gönderdiğiniz rapor aşağıdaki alanları ve onu sizin gönderdiğinizi söyleyen bir işareti taşır. Otomatik raporları açmaz; başka bir
 hesabın "Hayır"ı da onu durdurmaz. Hemen gönderilemezse, otomatik raporlar için seçiminizi değiştirseniz de bilgisayarınızda en çok
-14 gün bekler. Bu soruları **Ayarlar**'dan kapatabilirsiniz.
+14 gün bekler.
 
 **Ne gönderilir, neden.** Raporlar hataları, çökmeleri ve başarılı işlemleri (disk bağlama, kilit açma, yazmaya açma, yazma
 oturumu, güvenle çıkarma, programı güncelleme) ve açılamayan disk görüntülerini (yalnız disk görüntüsü olduğunu ve hata kodunu)

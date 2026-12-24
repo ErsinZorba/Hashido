@@ -97,7 +97,7 @@ kaldıran hesap için silinir; indirilmiş güncellemeler (`C:\ProgramData\Hashi
 - **Bir sorun çıkınca:** otomatik raporlara izin vermediyseniz bir pencere o sorunu bildirmek isteyip istemediğinizi sorabilir; ör.
   bir disk açılamadığında, son değişiklikler kaydedilemediğinde ya da Hashido çöktüğünde (1.9.9). **Raporu göster** gönderilecek olanı
   aynen gösterir; rapor yalnız **Sorunu bildir** derseniz gönderilir. Aynı sıralarda çıkan sorunlar tek pencerede sorulur. Aynı sorun sürüm başına bir kez sorulur, kendiliğinden açılan
-  pencere günde en çok bir kez gelir (çökme ve kaydedilemeyen değişiklik hariç). Soru Ayarlar › Otomatik raporlar'dan kapatılır. Saatin
+  pencere günde en çok bir kez gelir (çökme ve kaydedilemeyen değişiklik hariç). Saatin
   yanındaki Hashido programı çökerse kendini yeniden açar (10 dakikada en çok bir kez); diskleriniz bağlı kalır, açık disk görüntüsü ise
   kapanır, yeniden açmanız gerekir.
 

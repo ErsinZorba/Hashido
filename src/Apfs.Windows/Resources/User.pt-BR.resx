@@ -665,9 +665,6 @@
   <data name="Settings.PasswordsNote" xml:space="preserve">
     <value>"Esquecer" apaga a senha na hora.</value>
   </data>
-  <data name="Settings.ProblemWindow" xml:space="preserve">
-    <value>Quando ocorrer um problema, perguntar se quero relatá-lo</value>
-  </data>
   <data name="Settings.RecycleBin" xml:space="preserve">
     <value>Mover os arquivos excluídos para a Lixeira</value>
   </data>

@@ -97,9 +97,9 @@ deleted for the account that uninstalls; downloaded updates (`C:\ProgramData\Has
 - **When something goes wrong:** if you have not allowed automatic reports, a window can ask whether to report the problem, for
   example when a disk could not be opened, the latest changes could not be saved, or Hashido crashed (1.9.9). **Show the report** shows
   exactly what would be sent; it is sent only if you choose **Report the problem**. Problems that happen at about the same time are asked about in one window. The same problem is asked about once per version,
-  and a window that opens by itself comes at most once a day (except after a crash or when changes could not be saved). Settings ›
-  Automatic reports turns the question off. If the Hashido program in the notification area crashes, it starts again by itself (at most
-  once in 10 minutes); your disks stay mounted, but an open disk image closes and has to be opened again.
+  and a window that opens by itself comes at most once a day (except after a crash or when changes could not be saved).
+  If the Hashido program in the notification area crashes, it starts again by itself (at most once in 10 minutes); your
+  disks stay mounted, but an open disk image closes and has to be opened again.
 
 <p align="center"><img src="images/en/designs.png" width="720" alt="The main window in the Windows 11 design (top) and the Hashido design (bottom), light and dark"></p>
 <p align="center"><img src="images/en/password.png" width="400" alt="Password window for the encrypted volume Archive, with its hint"></p>

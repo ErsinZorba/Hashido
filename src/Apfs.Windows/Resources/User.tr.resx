@@ -665,9 +665,6 @@
   <data name="Settings.PasswordsNote" xml:space="preserve">
     <value>"Unut" parolayı hemen siler.</value>
   </data>
-  <data name="Settings.ProblemWindow" xml:space="preserve">
-    <value>Bir sorun çıkınca bildirmek isteyip istemediğimi sor</value>
-  </data>
   <data name="Settings.RecycleBin" xml:space="preserve">
     <value>Silinen dosyalar Geri Dönüşüm Kutusu'na gitsin</value>
   </data>

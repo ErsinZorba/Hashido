@@ -665,9 +665,6 @@
   <data name="Settings.PasswordsNote" xml:space="preserve">
     <value>"Forget" deletes the password right away.</value>
   </data>
-  <data name="Settings.ProblemWindow" xml:space="preserve">
-    <value>Ask me whether to report a problem when one occurs</value>
-  </data>
   <data name="Settings.RecycleBin" xml:space="preserve">
     <value>Move deleted files to the Recycle Bin</value>
   </data>

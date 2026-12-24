@@ -665,9 +665,6 @@
   <data name="Settings.PasswordsNote" xml:space="preserve">
     <value>"削除" を選ぶと、パスワードはすぐに削除されます。</value>
   </data>
-  <data name="Settings.ProblemWindow" xml:space="preserve">
-    <value>問題が起きたとき、報告するかどうかを確認する</value>
-  </data>
   <data name="Settings.RecycleBin" xml:space="preserve">
     <value>削除したファイルをごみ箱に移動する</value>
   </data>

@@ -28,7 +28,7 @@ internal sealed class SettingsView
     private readonly TaskCompletionSource _open = new();
     private readonly List<CultureInfo?> _cultures = [];
     private readonly ComboBox _language, _design, _theme;
-    private readonly CheckBox _reports, _updates, _autoInstall, _recycleBin, _problemWindow;
+    private readonly CheckBox _reports, _updates, _autoInstall, _recycleBin;
     private readonly RadioButton[] _notify;
     private readonly bool _reportsAtOpen;
     private readonly ActionButton _back;
@@ -141,9 +141,7 @@ internal sealed class SettingsView
         links.Children.Add(UiKit.Margin(ConsentWindow.PrivacyLink(WinText.U("Settings.WhatIsSent")), 0, 0, 16, 0));
         var sent = features?.Sent ?? new SentLog(System.IO.Path.Combine(ReportRecorder.DefaultUserDirectory, "sent.jsonl"));
         links.Children.Add(UiKit.Link(WinText.U("Settings.ShowSent"), () => UiKit.Later(async () => await SentWindow.ShowAsync(_main, sent))));
-        // 1.9.9: otomatik rapor kapalıyken bir sorun çıkınca tek tek sorulsun mu
-        _problemWindow = Check(WinText.U("Settings.ProblemWindow"), UserSettings.ProblemWindow);
-        body.Children.Add(Card(_reports, _problemWindow, links));
+        body.Children.Add(Card(_reports, links));
 
         // Hatırlanan parolalar (yalnız kayıt varsa; parola gösterilmez): "Unut" kaydı HEMEN siler (Vazgeç geri almaz), satır
         // kalkar; son satırla bölüm de kalkar. Kayıt bu arada Windows'tan silinmişse de satır kalkar (N6).
@@ -391,7 +389,7 @@ internal sealed class SettingsView
         _reports.IsChecked == true, _reportsAtOpen, _updates.IsChecked == true, _autoInstall.IsChecked == true,
         _design.SelectedIndex == 1 ? AppDesign.Windows : AppDesign.Brand,
         (AppThemeMode)Math.Clamp(_theme.SelectedIndex, 0, 2), _cultures[Math.Max(0, _language.SelectedIndex)],
-        (NotificationMode)Math.Max(0, Array.FindIndex(_notify, r => r.IsChecked == true)), _recycleBin.IsChecked == true, _problemWindow.IsChecked == true);
+        (NotificationMode)Math.Max(0, Array.FindIndex(_notify, r => r.IsChecked == true)), _recycleBin.IsChecked == true);
 
     /// <summary>
     /// Tamam: seçimler kaydedilir; tema hemen uygulanır (R2 ⟳); tasarım ya da dil değiştiyse program TEK kez yeniden açılır (A18;

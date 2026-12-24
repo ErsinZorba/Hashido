@@ -665,9 +665,6 @@
   <data name="Settings.PasswordsNote" xml:space="preserve">
     <value>"Olvidar" borra la contraseña de inmediato.</value>
   </data>
-  <data name="Settings.ProblemWindow" xml:space="preserve">
-    <value>Preguntarme si quiero notificar un problema cuando se produzca</value>
-  </data>
   <data name="Settings.RecycleBin" xml:space="preserve">
     <value>Enviar los archivos eliminados a la Papelera de reciclaje</value>
   </data>

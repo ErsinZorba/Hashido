@@ -665,9 +665,6 @@
   <data name="Settings.PasswordsNote" xml:space="preserve">
     <value>"忘记" 会立即删除密码。</value>
   </data>
-  <data name="Settings.ProblemWindow" xml:space="preserve">
-    <value>出现问题时询问我是否报告</value>
-  </data>
   <data name="Settings.RecycleBin" xml:space="preserve">
     <value>将删除的文件移到回收站</value>
   </data>

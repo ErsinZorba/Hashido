@@ -163,7 +163,7 @@ internal static class ShotRig
             case "settings":
             case "settings-support":
             case "settings-damaged": // 1.9.8: "Bozuk disk" kartı
-            case "settings-reports": // 1.9.9: "Otomatik raporlar" kartı (sorun sorulsun mu)
+            case "settings-reports": // 1.9.9: "Otomatik raporlar" kartı
             case "settings-notify":
             case "settings-update":
             case "settings-update-narrow":
@@ -203,7 +203,7 @@ internal static class ShotRig
                 }
                 if (o.View == "settings-reports")
                 {
-                    Descendants(main).OfType<CheckBox>().ElementAt(2).BringIntoView(); // kutu, otomatik raporlar, sorun penceresi (metinle aranmaz: Korecede KoreanLines değiştirir)
+                    ((FrameworkElement)Descendants(main).OfType<CheckBox>().ElementAt(1).Parent).BringIntoView(); // Geri Dönüşüm Kutusu, otomatik raporlar (metinle aranmaz: Korecede KoreanLines değiştirir)
                     await Task.Delay(500);
                 }
                 if (o.View.StartsWith("settings-update", StringComparison.Ordinal)) // Güncellemeler kartı görünür yere kaydırılır

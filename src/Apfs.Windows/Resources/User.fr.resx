@@ -665,9 +665,6 @@
   <data name="Settings.PasswordsNote" xml:space="preserve">
     <value>"Oublier" supprime le mot de passe immédiatement.</value>
   </data>
-  <data name="Settings.ProblemWindow" xml:space="preserve">
-    <value>En cas de problème, me demander si je veux le signaler</value>
-  </data>
   <data name="Settings.RecycleBin" xml:space="preserve">
     <value>Placer les fichiers supprimés dans la Corbeille</value>
   </data>

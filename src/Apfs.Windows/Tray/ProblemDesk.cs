@@ -18,9 +18,6 @@ public class ProblemMemory
     /// <summary>Otomatik raporların seçimi: "Evet"te pencere hiç çıkmaz.</summary>
     public virtual bool? Consent => UserSettings.ReportsConsent;
 
-    /// <summary>Ayarlar'daki kutu.</summary>
-    public virtual bool Enabled => UserSettings.ProblemWindow;
-
     /// <summary>Sorulmuş sorunların imzaları, ";" ile, eskiden yeniye.</summary>
     protected virtual string? Asked
     {
@@ -154,7 +151,7 @@ public sealed class ProblemDesk(IUiHost ui, ITrayChannel channel, ReportRecorder
 
     private const string ImageScope = "image";
 
-    private bool Asking => _memory.Consent != true && _memory.Enabled;
+    private bool Asking => _memory.Consent != true;
 
     private async Task<bool> OfferAsync(object? owner, string heading, string? text, Func<Item, bool> match)
     {

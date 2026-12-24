@@ -665,9 +665,6 @@
   <data name="Settings.PasswordsNote" xml:space="preserve">
     <value>"삭제"를 누르면 암호가 바로 삭제됩니다.</value>
   </data>
-  <data name="Settings.ProblemWindow" xml:space="preserve">
-    <value>문제가 발생하면 신고할지 묻기</value>
-  </data>
   <data name="Settings.RecycleBin" xml:space="preserve">
     <value>삭제한 파일을 휴지통으로 이동</value>
   </data>

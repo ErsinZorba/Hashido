@@ -665,9 +665,6 @@
   <data name="Settings.PasswordsNote" xml:space="preserve">
     <value>"Vergessen" löscht das Passwort sofort.</value>
   </data>
-  <data name="Settings.ProblemWindow" xml:space="preserve">
-    <value>Bei einem Problem fragen, ob ich es melden möchte</value>
-  </data>
   <data name="Settings.RecycleBin" xml:space="preserve">
     <value>Gelöschte Dateien in den Papierkorb verschieben</value>
   </data>
