@@ -129,7 +129,7 @@ internal sealed class SparseBundleDevice : IBlockDevice
             catch (ObjectDisposedException) when (!_disposed) { continue; } // tutamak o sırada listeden düştü: yeniden aç
             catch (ObjectDisposedException e) { throw new ApfsException(ApfsErrorCode.IoError, CoreText.T("Io.DeviceClosed"), e); }
             catch (UnauthorizedAccessException e) { throw new ApfsException(ApfsErrorCode.AccessDenied, e.Message, e); }
-            catch (IOException e) { throw new ApfsException(ApfsErrorCode.IoError, e.Message, e); }
+            catch (Exception e) when (e is IOException or OperationCanceledException) { throw new ApfsException(ApfsErrorCode.IoError, e.Message, e); } // iptal: sürücüsü kalkmış (WinFsp, 995)
             if (_cipher is not null && done % _cipher.BlockSize != 0) throw Corrupt($"bands/{band:x}");
             buffer[done..].Clear();
             return;

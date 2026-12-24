@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 
 namespace Apfs.IO;
@@ -44,7 +45,7 @@ public sealed class FileImageDevice : IBlockDevice
                 done += n;
             }
         }
-        catch (IOException e) { throw new ApfsException(ApfsErrorCode.IoError, e.Message, e); }
+        catch (Exception e) when (e is IOException or OperationCanceledException) { throw new ApfsException(ApfsErrorCode.IoError, e.Message, e); } // iptal: sürücüsü kalkmış (WinFsp, 995)
         catch (ObjectDisposedException e) { throw new ApfsException(ApfsErrorCode.IoError, CoreText.T("Io.DeviceClosed"), e); }
     }
 
@@ -56,7 +57,7 @@ public sealed class FileImageDevice : IBlockDevice
             hash.AppendData(BitConverter.GetBytes(RandomAccess.GetLength(_handle)));
             hash.AppendData(BitConverter.GetBytes(File.GetLastWriteTimeUtc(_handle).Ticks));
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new ApfsException(ApfsErrorCode.IoError, e.Message, e); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or OperationCanceledException) { throw new ApfsException(ApfsErrorCode.IoError, e.Message, e); }
         catch (ObjectDisposedException e) { throw new ApfsException(ApfsErrorCode.IoError, CoreText.T("Io.DeviceClosed"), e); }
     }
 
@@ -68,9 +69,25 @@ public sealed class FileImageDevice : IBlockDevice
     internal bool IsFileAtPath()
     {
         using var now = new FileImageDevice(_path);
-        try { return RandomAccess.GetLength(_handle) == now.Length && File.GetLastWriteTimeUtc(_handle) == File.GetLastWriteTimeUtc(now._handle); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ObjectDisposedException) { return false; }
+        try { return RandomAccess.GetLength(_handle) == now.Length && File.GetLastWriteTimeUtc(_handle) == File.GetLastWriteTimeUtc(now._handle) && IsAlive(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ObjectDisposedException or OperationCanceledException) { return false; }
     }
+
+    /// <summary>
+    /// Dosya sistemi bu tutamağı hâlâ tanıyor mu? Diski çekilip takılınca Windows ölü tutamağın boyunu, tarihini ve okunmuş yerlerini önbellekten yanıtlamayı
+    /// sürdürür (1.9.9, gerçek diskte görüldü); tutamaktan yeniden açmak ise hep dosya sistemine gider.
+    /// </summary>
+    private bool IsAlive()
+    {
+        if (!OperatingSystem.IsWindows()) return true;
+        using var again = ReOpenFile(_handle, GenericRead, FileShare.ReadWrite | FileShare.Delete, 0);
+        return !again.IsInvalid;
+    }
+
+    private const uint GenericRead = 0x80000000;
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern SafeFileHandle ReOpenFile(SafeFileHandle original, uint access, FileShare share, uint flags);
 
     public void Dispose() => _handle.Dispose();
 }
