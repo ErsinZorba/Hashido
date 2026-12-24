@@ -68,7 +68,7 @@ internal sealed class ConsentWindow : DialogWindow
 
 /// <summary>
 /// Gönderilen son raporlar, gönderildiği biçimiyle (en yenisi başta; salt okunur) ya da onay sorusunun örnek raporu (1.9.9). "Kapat" ve
-/// Esc kapatır (Ek A N5).
+/// Esc kapatır (Ek A N5). Sorulan bir sorunun raporu da böyle gösterilir.
 /// </summary>
 internal sealed class SentWindow : DialogWindow
 {
@@ -100,6 +100,13 @@ internal sealed class SentWindow : DialogWindow
         var lines = sent.Read();
         var w = new SentWindow(owner, WinText.U("Sent.Title"), lines.Count == 0 ? WinText.U("Sent.None") : WinText.U("Sent.Intro"), lines);
         return w.ShowAndWaitAsync(w._close); // açılışta seçim yok: odak "Kapat"ta
+    }
+
+    /// <summary>"Sorunu bildir"e basılırsa gönderilecek olanın aynısı (1.9.9).</summary>
+    public static Task ShowProblemAsync(Window? owner, IReadOnlyList<JsonObject> reports)
+    {
+        var w = new SentWindow(owner, WinText.U("Problem.ShowReport"), WinText.U("Problem.ShowIntro", WinText.U("Problem.Report")), [.. reports.Select(r => r.ToJsonString()).Reverse()]);
+        return w.ShowAndWaitAsync(w._close);
     }
 
     /// <summary>Örnek rapor: bu bilgisayarın gerçek sürüm bilgileri, uydurma bir disk; hiçbir yere kaydedilmez ve gönderilmez.</summary>

@@ -351,8 +351,48 @@ public static class UserSettings
         set => Write(NoticeCursorName, value?.ToString());
     }
 
-    private static string NoticeCursorName => PipeProtocol.PipeName == PipeProtocol.DefaultPipeName
-        ? NoticeCursorValue : NoticeCursorValue + "." + PipeProtocol.PipeName;
+    private static string NoticeCursorName => ForChannel(NoticeCursorValue);
+
+    /// <summary>Geliştirme kanalında ayrı değer: deneme, aynı hesaptaki kurulu tepsinin kaydını değiştirmesin.</summary>
+    private static string ForChannel(string name) => PipeProtocol.PipeName == PipeProtocol.DefaultPipeName ? name : name + "." + PipeProtocol.PipeName;
+
+    // ---- "Sorunu bildir" (1.9.9; Tray.ProblemDesk) ----
+
+    private const string ProblemWindowValue = "ProblemWindow";       // DWORD 1/0; yok = açık
+    private const string ProblemsAskedValue = "ProblemsAsked";       // metin, ";" ile ayrılmış sorun imzaları (son 30)
+    private const string ProblemLastAskedValue = "ProblemLastAsked"; // metin, ISO 8601 UTC: kendiliğinden açılan son pencere
+
+    /// <summary>Bir sorun çıkınca bildirmek isteyip istemediği sorulsun (varsayılan açık).</summary>
+    public static bool ProblemWindow => ReadInt(ForChannel(ProblemWindowValue)) is not 0;
+
+    /// <returns>Kayda yazıldı.</returns>
+    public static bool SetProblemWindow(bool value) => Write(ForChannel(ProblemWindowValue), value ? 1 : 0);
+
+    /// <summary>Sorulmuş sorunların imzaları (<see cref="Reporting.ProblemPolicy.Signature"/>). Yazılamazsa bu süreç boyunca geçerlidir: aynı sorun durmadan sorulmasın.</summary>
+    public static string? ProblemsAsked
+    {
+        get => _problemsThisRun ?? ReadString(ForChannel(ProblemsAskedValue));
+        set => _problemsThisRun = Write(ForChannel(ProblemsAskedValue), value) ? null : value;
+    }
+
+    private static string? _problemsThisRun;
+
+    public static DateTime? ProblemLastAskedUtc
+    {
+        get => ReadUtc(ForChannel(ProblemLastAskedValue));
+        set => Write(ForChannel(ProblemLastAskedValue), value?.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture));
+    }
+
+    private const string CrashRestartValue = "CrashRestart"; // metin, ISO 8601 UTC: çökünce son yeniden açılış
+
+    /// <summary>Tepsinin çöktükten sonra kendini son açtığı an (<see cref="Tray.CrashRestart"/>).</summary>
+    public static DateTime? CrashRestartUtc => ReadUtc(ForChannel(CrashRestartValue));
+
+    /// <returns>Kayda yazıldı.</returns>
+    public static bool SetCrashRestart(DateTime utc) => Write(ForChannel(CrashRestartValue), utc.ToString("o", CultureInfo.InvariantCulture));
+
+    private static DateTime? ReadUtc(string name) =>
+        ReadString(name) is { } s && DateTime.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var t) ? t : null;
 
     private static object? Read(string name) => TryRead(name, out var v) ? v : null;
 

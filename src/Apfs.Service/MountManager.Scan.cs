@@ -2,6 +2,7 @@ using Apfs.IO;
 using Apfs.Partitions;
 using Apfs.Windows;
 using Apfs.Windows.Ipc;
+using Apfs.Windows.Reporting;
 
 namespace Apfs.Service;
 
@@ -84,6 +85,7 @@ internal sealed partial class MountManager
                 if (_disks.ContainsKey(key) || _released.Contains(key)) continue;
             }
             IBlockDevice? device = null;
+            bool mac = false; // üstünde Mac bölümü görüldü
             try
             {
                 device = open();
@@ -95,6 +97,7 @@ internal sealed partial class MountManager
                     device.Dispose();
                     continue;
                 }
+                mac = true;
                 if (AttachDisk(key, device)) device = null; // sahipliği TrackedDisk'e geçti (durdurulurken yayımlanmadıysa finally bırakır)
                 ForgetUnreadable(key);
             }
@@ -105,7 +108,7 @@ internal sealed partial class MountManager
             }
             catch (Exception e)
             {
-                OnDiskUnreadable(key, e);
+                OnDiskUnreadable(key, e, mac);
             }
             finally
             {
@@ -146,7 +149,8 @@ internal sealed partial class MountManager
     /// muydu; okunabilince ya da kaybolunca silinir. Boş yuva başka bir hata vermeye başlarsa (kart takıldı) süre baştan başlar.</summary>
     private readonly Dictionary<string, (long Since, bool NoMedium)> _unreadableSince = new(StringComparer.OrdinalIgnoreCase);
 
-    private void OnDiskUnreadable(string key, Exception e)
+    /// <param name="mac">Mac bölümü bulundu ama disk bağlanamadı: okunamayan diskten farklı olarak rapor olayı da olur (1.9.9).</param>
+    private void OnDiskUnreadable(string key, Exception e, bool mac)
     {
         long now = Environment.TickCount64; // tekdüze saat
         bool first, warn = false, noMedium = RawDiskDevice.IsNoMedium(e);
@@ -169,7 +173,12 @@ internal sealed partial class MountManager
         if (noMedium) return;
         // Okunamaz kaldığı sürece BİR kez (önceden takılı kaldıkça dakikada bir yineleniyordu); AddNotice kilit dışında
         string text = WinText.U("Notice.DiskUnreadable", key, e.Message), level = "uyarı"; // Notice.Level protokol anahtarı
-        if (warn) AddNotice(level, text);
+        if (warn)
+        {
+            AddNotice(level, text);
+            var (code, detail) = ReportEvents.Failure(e);
+            if (mac) _reports?.RecordProblem(() => ReportEvents.Create("mount", "fail", "service").WithCode(code).WithDetail(detail), HeldProblems.Partition(key, 0), text);
+        }
         else
         {
             // Sonraki hatalar yalnız günlüğe, önceki gibi dakikada bir (hata iletisi değişse de iz kalsın)

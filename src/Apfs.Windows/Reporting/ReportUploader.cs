@@ -92,7 +92,9 @@ public sealed class ReportUploader : IDisposable
         _http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("apfs-report", "1"));
     }
 
-    public async Task<UploadResult> DrainAsync(IReportSource source, CancellationToken ct = default)
+    /// <param name="keepRejected">Sunucunun "bilmiyorum" yanıtı (400) geçici sayılır (1.9.9; onaylı sorunlar): olay aynı şemayla burada denetlendi, onu
+    /// yalnız daha yenilenmemiş sunucu reddeder.</param>
+    public async Task<UploadResult> DrainAsync(IReportSource source, CancellationToken ct = default, bool keepRejected = false)
     {
         int sent = 0, dropped = 0, pulls = 0;
         long after = 0;
@@ -112,7 +114,7 @@ public sealed class ReportUploader : IDisposable
             {
                 if (batch.Events.Count > 0)
                 {
-                    bool? ok = await PostAsync(batch.Events, ct);
+                    bool? ok = await PostAsync(batch.Events, keepRejected, ct);
                     if (ok is null) return new UploadResult(UploadOutcome.Failed, sent, dropped, pulls); // geçici: kuyrukta kalsın
                     if (ok == true) { sent += batch.Events.Count; _sent?.Add(batch.Events); }
                     else dropped += batch.Events.Count;
@@ -163,7 +165,7 @@ public sealed class ReportUploader : IDisposable
     }
 
     /// <returns>true: kabul edildi; false: kalıcı ret (silinsin); null: geçici hata (kalsın).</returns>
-    private async Task<bool?> PostAsync(List<JsonNode> events, CancellationToken ct)
+    private async Task<bool?> PostAsync(List<JsonNode> events, bool keepRejected, CancellationToken ct)
     {
         var body = new JsonObject { ["events"] = new JsonArray([.. events.Select(e => e.DeepClone())]) }.ToJsonString();
         try
@@ -172,6 +174,7 @@ public sealed class ReportUploader : IDisposable
             using var resp = await _http.PostAsync(_endpoint, content, ct);
             if (resp.IsSuccessStatusCode) return true;
             if (ProxyAuth.Required(resp)) _log(WinText.T("Reports.ProxyAuth"));
+            if (keepRejected && resp.StatusCode == HttpStatusCode.BadRequest) return null;
             return resp.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.RequestEntityTooLarge or HttpStatusCode.UnprocessableEntity
                 ? false : null;
         }

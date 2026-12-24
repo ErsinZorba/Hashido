@@ -4,8 +4,8 @@ namespace Apfs.Windows.Reporting;
 
 /// <summary>
 /// Tepsideki raporlama döngüsü (arka planda; arayüzü hiç bekletmez). Her turda: kullanıcının seçimini hizmete bildirir (son
-/// seçen geçerli; hizmet kapalıyken kaçan bildirim sonraki turda gider), onay varsa önce hizmetin, sonra tepsinin kendi
-/// kuyruğunu gönderir. Tur aralığı 15 dk; sunucuya ulaşılamazsa 1 dk'dan başlayıp 6 saate kadar ikiye katlanarak bekler.
+/// seçen geçerli; hizmet kapalıyken kaçan bildirim sonraki turda gider), kullanıcının tek tek bildirdiği sorunları gönderir (1.9.9; izinden
+/// bağımsız), onay varsa önce hizmetin, sonra tepsinin kendi kuyruğunu gönderir. Tur aralığı 15 dk; sunucuya ulaşılamazsa 1 dk'dan başlayıp 6 saate kadar ikiye katlanarak bekler.
 /// </summary>
 public sealed class ReportClient : IDisposable
 {
@@ -42,21 +42,47 @@ public sealed class ReportClient : IDisposable
     public static TimeSpan Backoff(int failures) =>
         TimeSpan.FromMinutes(Math.Min(360, Math.Pow(2, Math.Clamp(failures - 1, 0, 10))));
 
-    /// <summary>Bir tur. Onay yoksa (null) hiçbir şey yapılmaz; "hayır" ise hizmete bildirilir ve yerel kuyruk silinir.</summary>
+    /// <summary>
+    /// Sonraki tura kadar bekleme. Yalnız kullanıcının bildirdiği sorun gönderilemediyse turlar <see cref="Interval"/>'den seyrekleşmez: her tur
+    /// seçimi ("Hayır") hizmete de yineler.
+    /// </summary>
+    internal static TimeSpan WaitAfter(int failures, bool automaticFailed)
+    {
+        if (failures == 0) return Interval;
+        var wait = Backoff(failures);
+        return automaticFailed || wait < Interval ? wait : Interval;
+    }
+
+    private bool _automaticFailed;
+
+    /// <summary>Kullanıcının bildirdiği sorun gönderilemezse en çok bu kadar bekler.</summary>
+    public static readonly TimeSpan ApprovedAge = TimeSpan.FromDays(14);
+
+    /// <summary>
+    /// Bir tur. Otomatik raporların seçimi HER ŞEYDEN önce hizmete gider ("hayır" gecikmesin; yerel kuyruğu da siler). Sonra kullanıcının tek
+    /// tek bildirdikleri (seçim ne olursa olsun). Otomatik kuyruklar yalnız onayla.
+    /// </summary>
     public async Task<UploadOutcome> RunOnceAsync(CancellationToken ct = default)
     {
         bool? consent = _consent();
-        if (consent is null) return UploadOutcome.Nothing;
-        try { await PipeProtocol.SendAsync<UnlockResponse>(new Request("reports-config", Enable: consent.Value), TimeSpan.FromSeconds(10), ct); }
-        catch (Exception e) when (PipeProtocol.IsChannelFailure(e)) { }
-        if (_local.Enabled != consent.Value) _local.SetEnabled(consent.Value);
-        if (consent != true) return UploadOutcome.Nothing;
+        if (consent is { } choice)
+        {
+            try { await PipeProtocol.SendAsync<UnlockResponse>(new Request("reports-config", Enable: choice), TimeSpan.FromSeconds(10), ct); }
+            catch (Exception e) when (PipeProtocol.IsChannelFailure(e)) { }
+            if (_local.Enabled != choice) _local.SetEnabled(choice);
+        }
+        _local.Approved.DropBefore(ReportEvents.Day(DateTime.UtcNow - ApprovedAge));
+        var asked = (await _uploader.DrainAsync(new LocalReportSource(_local.Approved), ct, keepRejected: true)).Outcome;
+        _automaticFailed = false;
+        if (consent != true) return asked;
 
         var a = await _uploader.DrainAsync(_service, ct);
-        if (a.Outcome == UploadOutcome.Failed) return UploadOutcome.Failed;
+        _automaticFailed = a.Outcome == UploadOutcome.Failed;
+        if (_automaticFailed) return UploadOutcome.Failed;
         var b = await _uploader.DrainAsync(new LocalReportSource(_local.Queue), ct);
-        return b.Outcome == UploadOutcome.Failed ? UploadOutcome.Failed
-            : a.Outcome == UploadOutcome.Sent || b.Outcome == UploadOutcome.Sent ? UploadOutcome.Sent : UploadOutcome.Nothing;
+        _automaticFailed = b.Outcome == UploadOutcome.Failed;
+        UploadOutcome[] all = [asked, a.Outcome, b.Outcome];
+        return all.Contains(UploadOutcome.Failed) ? UploadOutcome.Failed : all.Contains(UploadOutcome.Sent) ? UploadOutcome.Sent : UploadOutcome.Nothing;
     }
 
     /// <summary>Arka plan döngüsü (ilk tur <paramref name="firstDelay"/> sonra).</summary>
@@ -85,9 +111,9 @@ public sealed class ReportClient : IDisposable
             UploadOutcome outcome;
             try { outcome = await RunOnceAsync(ct); }
             catch (OperationCanceledException) { return; }
-            catch (Exception) { outcome = UploadOutcome.Failed; } // raporlama tepsiyi asla düşürmez
+            catch (Exception) { (outcome, _automaticFailed) = (UploadOutcome.Failed, true); } // raporlama tepsiyi asla düşürmez
             failures = outcome == UploadOutcome.Failed ? failures + 1 : 0;
-            delay = failures > 0 ? Backoff(failures) : Interval;
+            delay = WaitAfter(failures, _automaticFailed);
         }
     }
 

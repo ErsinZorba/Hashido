@@ -94,7 +94,7 @@ public sealed partial class AppController
                 {
                     if (now?.Message is { } why)
                     {
-                        await ImageFailedAsync(owner, path, why);
+                        await ImageFailedAsync(owner, path, why, now.Code);
                         return;
                     }
                     if (!await EjectImageAsync(open, owner)) return;
@@ -142,7 +142,9 @@ public sealed partial class AppController
         if (failure is not null)
         {
             RemoveImage(image);
-            await ImageFailedAsync(owner, path, failure);
+            // Yalnız gizli ya da çipli şifreli birimi olan görüntü sorun değildir
+            string? code = r is null ? HostGoneCode : r.Code ?? (r.Volumes?.Any(v => v.State == VolumeStatus.Failed) == true ? "ImageVolumeFailed" : null);
+            await ImageFailedAsync(owner, path, failure, code);
             return;
         }
         image.Phase = ImagePhase.Open;
@@ -153,8 +155,16 @@ public sealed partial class AppController
             if (await UnlockImageAsync(image, v) && reveal && !shown) shown = Reveal(image);
     }
 
-    private Task ImageFailedAsync(object? owner, string path, string message) =>
-        InformAsync(owner, WinText.U("Image.OpenFailed", Path.GetFileName(Path.TrimEndingDirectorySeparator(path))), message, InformIcon.Warning);
+    /// <summary>Rapor kodu: görüntünün süreci kendiliğinden bitti (1.9.9).</summary>
+    private const string HostGoneCode = "ImageHostGone";
+
+    /// <param name="code">Rapor kodu (1.9.9); null: raporlanacak bir sorun değil.</param>
+    private async Task ImageFailedAsync(object? owner, string path, string message, string? code = null)
+    {
+        string heading = WinText.U("Image.OpenFailed", Path.GetFileName(Path.TrimEndingDirectorySeparator(path)));
+        if (Problems is { } desk && await desk.OfferImageAsync(owner, heading, message, code)) return;
+        await InformAsync(owner, heading, message, InformIcon.Warning);
+    }
 
     /// <summary>Görüntünün ilk sürücüsünü Gezgin'de açar.</summary>
     private bool Reveal(OpenImage image)
@@ -214,7 +224,9 @@ public sealed partial class AppController
             bool opening = image.Phase == ImagePhase.Opening, ejecting = _ejecting.Contains(image.Id);
             image.Died = true;
             RemoveImage(image); // bekleyenler null alır; açılış ve çıkarma kendi sonucunu söyler
-            if (!opening && !ejecting) Notify(WinText.U("Image.HostGone", image.Title), NoticeLevel.Warning, requested: false);
+            if (opening || ejecting) return;
+            Notify(WinText.U("Image.HostGone", image.Title), NoticeLevel.Warning, requested: false);
+            Problems?.ImageProblem(HostGoneCode, WinText.U("Image.HostGone", image.Title), null);
             return;
         }
         if (reply.Seq != 0)
@@ -239,6 +251,7 @@ public sealed partial class AppController
             case ImageReply.Error:
                 RemoveImage(image);
                 Notify(WinText.U("Image.OpenFailed", image.Title) + "\n" + reply.Message, NoticeLevel.Warning, requested: false);
+                if (reply.Code is { } code) Problems?.ImageProblem(code, WinText.U("Image.OpenFailed", image.Title), reply.Message);
                 return;
         }
         RaiseIfChanged();

@@ -60,8 +60,12 @@ public sealed record Notice(long Id, string Level, string Text, DateTime Time, b
 /// 1'den başlar; değiştiğini gören tepsi bildirim imlecini sıfırlar (yoksa yeni hizmetin ilk "bağlandı" balonları kayboluyordu).
 /// Eski hizmette null.</param>
 /// <param name="Update">Hizmetin sessiz güncelleme durumu (1.9.5, surum195Plan P3.2); eski hizmette null (tepsi kendi UAC'li yolunu kullanır).</param>
+/// <param name="Problem">Kullanıcıya sorulmayı bekleyen sorunların en büyük kimliği (1.9.9; "problems" isteği verir); yoksa ve eski hizmette 0.</param>
 public sealed record StatusResponse(List<DiskStatus> Disks, List<Notice> Notices, long LastNoticeId, string? Instance = null,
-    ServiceUpdateStatus? Update = null);
+    ServiceUpdateStatus? Update = null, long Problem = 0);
+
+/// <summary>"problems" yanıtı (1.9.9): otomatik rapor izni yokken oluşmuş, sorulmayı bekleyen sorunlar. Eski hizmet isteği tanımaz: null.</summary>
+public sealed record ProblemsResponse(List<HeldProblem>? Problems);
 
 /// <summary>
 /// Hizmetin sessiz güncellemesi (1.9.5, P3.2/P3.3): hizmet yeni sürümü KENDİSİ denetler, indirir, imzasıyla doğrular ve SYSTEM olarak
@@ -142,6 +146,7 @@ public sealed record ReportsResponse(List<QueuedReport>? Reports, bool More = fa
 /// bir), "update-install" (hazırsa şimdi kur; kullanıcı düğmeye bastı), "update-config" (Enable; yalnız Yöneticiler grubundaki arayan).
 /// UiActive (1.9.5, "status"ta): tepsinin ana penceresi görünür ya da bir kutusu/parola penceresi açık — hizmet bu sırada kendiliğinden
 /// kurmaz (tepsiyi kapatırdı). Eski tepside yok → false.
+/// Sorunlar (1.9.9): "problems" (ReportAfter: bu kimliğe kadarı işlendi, silinir) kalan sorunları verir.
 /// Kurtarma (1.9.8; Recovery: oturumun kimliği): "recover-list"; "recover-start" (Disk; Container: yalnız o bölüm, -1 = hepsi; Recovery + Enable: süren
 /// oturumda diskin tamamını tara); "recover-status" (60 sn sorulmazsa oturum biter); "recover-unlock" (Container, Volume, Password; parola yoksa birim
 /// atlanır); "recover-folders" (Since: kaçıncı klasörden); "recover-retry" (atlanan yerler yeniden okunabilsin); "recover-stop".

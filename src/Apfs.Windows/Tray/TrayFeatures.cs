@@ -219,6 +219,9 @@ public sealed partial class TrayFeatures : IDisposable
         _client?.Nudge();
     }
 
+    /// <summary>Kullanıcı bir sorunu bildirdi (1.9.9): onaylı kuyruk hemen gönderilmeye çalışılır.</summary>
+    public void SendNow() => _client?.Nudge();
+
     // ---------------- Raporlama onayı (1.4.0) ----------------
 
     private bool _askingConsent;
@@ -401,19 +404,34 @@ public sealed partial class TrayFeatures : IDisposable
     /// Hizmet WinFsp yüzünden başlamıyor (1.9.5; <see cref="AppController.WinFspMissing"/>): tepsi kendi kuyruğuna bir
     /// <c>mount fail</c> olayı yazar (<c>code Unsupported</c>, <c>detail Mount.WinFspMissing</c>; şema değişmez) — hizmetin kuyruğu
     /// yalnız kanaldan çekilir, hizmet kapalıyken orada kalırdı; tepsinin kuyruğu hizmetsiz gider. Kurulu sürüm başına BİR kez (HKCU
-    /// <c>WinFspReported</c>, işaret olaydan ÖNCE), yalnız raporlar açıkken (kapalıyken işaret de konmaz).
+    /// <c>WinFspReported</c>, işaret olaydan ÖNCE), yalnız raporlar açıkken (kapalıyken işaret de konmaz; 1.9.9: sorun sorulur).
     /// </summary>
-    public void ReportWinFspMissing()
+    /// <param name="missing">false: WinFsp yerinde (ya da hizmet çalışıyor), bekleyen soru düşer.</param>
+    public void ReportWinFspMissing(bool missing = true)
     {
-        if (!Local.Enabled) return;
+        if (!missing)
+        {
+            Local.Held.Solved(WinFspScope, "mount");
+            return;
+        }
+        if (!Local.Enabled)
+        {
+            if (Local.Held.After(0).All(p => p.Scope != WinFspScope)) Local.RecordProblem(WinFspEvent, WinFspScope, null);
+            return;
+        }
         string version = UpdateChecker.Normalize(_services.CurrentVersion()).ToString(3);
         lock (ReportedGate)
         {
             if (UserSettings.WinFspReported == version) return;
             UserSettings.WinFspReported = version;
         }
-        Local.Record(() => ReportEvents.Create("mount", "fail", "tray").WithCode(nameof(ApfsErrorCode.Unsupported)).WithDetail("Mount.WinFspMissing"));
+        Local.Record(WinFspEvent);
     }
+
+    private const string WinFspScope = "winfsp";
+
+    private static System.Text.Json.Nodes.JsonObject WinFspEvent() =>
+        ReportEvents.Create("mount", "fail", "tray").WithCode(nameof(ApfsErrorCode.Unsupported)).WithDetail("Mount.WinFspMissing");
 
     /// <summary>
     /// Güncellemenin sonucu rapora (1.9.3, <c>update</c> olayı): <paramref name="version"/> (hedef sürüm; denetim hatasında kurulu sürüm)
@@ -424,7 +442,12 @@ public sealed partial class TrayFeatures : IDisposable
     /// yok. Anahtara girer: aynı sonuç elle ve kendiliğinden ayrı ayrı bir kez.</param>
     private void ReportUpdate(Version version, string result, string? code = null, string? trigger = null)
     {
-        if (!Local.Enabled) return;
+        if (!Local.Enabled)
+        {
+            // İzin yok: kurulum hatası sorulabilir (1.9.9); "raporlandı" işareti konmaz
+            if (result == "fail") Local.RecordProblem(() => ReportEvents.Create("update", result, "tray").WithCode(code).WithTrigger(trigger), "update", null);
+            return;
+        }
         string key = $"{UpdateChecker.Normalize(version).ToString(3)}:{result}{(code is null ? "" : "." + code)}{(trigger is null ? "" : "@" + trigger)}";
         lock (ReportedGate)
         {

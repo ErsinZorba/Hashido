@@ -181,7 +181,7 @@
     <value>Não foi possível ativar a gravação: {0} O disco continua aberto somente para leitura.</value>
   </data>
   <data name="Consent.Again" xml:space="preserve">
-    <value>Você já respondeu "{0}" a esta pergunta. Pergunto mais uma vez porque muito poucas pessoas enviam relatórios e muitos problemas nunca chegam até mim. Se responder "{0}" de novo ou fechar esta janela, a pergunta não será repetida.</value>
+    <value>Você já respondeu "{0}" a esta pergunta. Pergunto mais uma vez porque muito poucas pessoas enviam relatórios e muitos problemas nunca chegam até mim. Se responder "{0}" de novo ou fechar esta janela, a pergunta sobre relatórios automáticos não será repetida.</value>
   </data>
   <data name="Consent.Heading" xml:space="preserve">
     <value>Quer ajudar a melhorar o {0}?</value>
@@ -422,6 +422,54 @@
   <data name="Password.Title" xml:space="preserve">
     <value>{0}: volume criptografado</value>
   </data>
+  <data name="Problem.Ask" xml:space="preserve">
+    <value>Desenvolvo o {0} sozinho e só fico sabendo deste problema se você o relatar. Basta um clique, e isso me ajuda a corrigi-lo. O relatório não contém seu nome, seus arquivos nem o nome do seu disco; apenas este problema é enviado.</value>
+  </data>
+  <data name="Problem.AskMany" xml:space="preserve">
+    <value>Desenvolvo o {0} sozinho e só fico sabendo destes problemas se você os relatar. Basta um clique, e isso me ajuda a corrigi-los. O relatório não contém seu nome, seus arquivos nem o nome do seu disco; apenas estes problemas são enviados.</value>
+  </data>
+  <data name="Problem.Count" xml:space="preserve">
+    <value>Problemas neste relatório: {0} (ocorreram mais ou menos ao mesmo tempo)</value>
+  </data>
+  <data name="Problem.CrashHeading" xml:space="preserve">
+    <value>O {0} foi fechado inesperadamente</value>
+  </data>
+  <data name="Problem.CrashText" xml:space="preserve">
+    <value>O programa foi iniciado novamente; seus discos conectados não foram afetados. Se havia uma imagem de disco aberta, abra-a de novo.</value>
+  </data>
+  <data name="Problem.DiskHeading" xml:space="preserve">
+    <value>Não foi possível abrir este disco</value>
+  </data>
+  <data name="Problem.DontReport" xml:space="preserve">
+    <value>Não relatar</value>
+  </data>
+  <data name="Problem.PartHeading" xml:space="preserve">
+    <value>Não foi possível abrir uma parte deste disco</value>
+  </data>
+  <data name="Problem.Report" xml:space="preserve">
+    <value>Relatar o problema</value>
+  </data>
+  <data name="Problem.SaveHeading" xml:space="preserve">
+    <value>Não foi possível salvar as alterações mais recentes</value>
+  </data>
+  <data name="Problem.ServiceHeading" xml:space="preserve">
+    <value>O serviço do {0} parou inesperadamente</value>
+  </data>
+  <data name="Problem.ServiceText" xml:space="preserve">
+    <value>Seus discos são montados novamente quando o serviço é reiniciado. Um disco criptografado pode pedir a senha de novo; em um disco aberto para gravação, as alterações recentes não salvas podem ter sido perdidas.</value>
+  </data>
+  <data name="Problem.ShowIntro" xml:space="preserve">
+    <value>É isto que será enviado se você escolher "{0}":</value>
+  </data>
+  <data name="Problem.ShowReport" xml:space="preserve">
+    <value>Mostrar o relatório</value>
+  </data>
+  <data name="Problem.UnlockHeading" xml:space="preserve">
+    <value>Não foi possível desbloquear o volume</value>
+  </data>
+  <data name="Problem.UpdateHeading" xml:space="preserve">
+    <value>Não foi possível instalar a atualização</value>
+  </data>
   <data name="Recovery.AlreadyRunning" xml:space="preserve">
     <value>Outra recuperação já está em andamento. Espere até ela terminar.</value>
   </data>
@@ -616,6 +664,9 @@
   </data>
   <data name="Settings.PasswordsNote" xml:space="preserve">
     <value>"Esquecer" apaga a senha na hora.</value>
+  </data>
+  <data name="Settings.ProblemWindow" xml:space="preserve">
+    <value>Quando ocorrer um problema, perguntar se quero relatá-lo</value>
   </data>
   <data name="Settings.RecycleBin" xml:space="preserve">
     <value>Mover os arquivos excluídos para a Lixeira</value>

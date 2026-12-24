@@ -181,7 +181,7 @@
     <value>No se pudo habilitar la escritura: {0} El disco sigue abierto en solo lectura.</value>
   </data>
   <data name="Consent.Again" xml:space="preserve">
-    <value>Ya respondió "{0}" a esta pregunta. Se lo pregunto una vez más porque muy pocas personas envían informes y muchos problemas nunca me llegan. Si vuelve a responder "{0}" o cierra esta ventana, no se le preguntará de nuevo.</value>
+    <value>Ya respondió "{0}" a esta pregunta. Se lo pregunto una vez más porque muy pocas personas envían informes y muchos problemas nunca me llegan. Si vuelve a responder "{0}" o cierra esta ventana, no se le preguntará de nuevo por los informes automáticos.</value>
   </data>
   <data name="Consent.Heading" xml:space="preserve">
     <value>¿Quiere ayudar a mejorar {0}?</value>
@@ -422,6 +422,54 @@
   <data name="Password.Title" xml:space="preserve">
     <value>{0}: volumen cifrado</value>
   </data>
+  <data name="Problem.Ask" xml:space="preserve">
+    <value>Desarrollo {0} por mi cuenta y solo me entero de este problema si usted lo notifica. Basta un clic y me ayuda a corregirlo. El informe no contiene su nombre, sus archivos ni el nombre de su disco; solo se envía este problema.</value>
+  </data>
+  <data name="Problem.AskMany" xml:space="preserve">
+    <value>Desarrollo {0} por mi cuenta y solo me entero de estos problemas si usted los notifica. Basta un clic y me ayuda a corregirlos. El informe no contiene su nombre, sus archivos ni el nombre de su disco; solo se envían estos problemas.</value>
+  </data>
+  <data name="Problem.Count" xml:space="preserve">
+    <value>Problemas en este informe: {0} (ocurrieron más o menos a la vez)</value>
+  </data>
+  <data name="Problem.CrashHeading" xml:space="preserve">
+    <value>{0} se cerró inesperadamente</value>
+  </data>
+  <data name="Problem.CrashText" xml:space="preserve">
+    <value>El programa se ha vuelto a iniciar; los discos conectados no se vieron afectados. Si había una imagen de disco abierta, vuelva a abrirla.</value>
+  </data>
+  <data name="Problem.DiskHeading" xml:space="preserve">
+    <value>No se pudo abrir este disco</value>
+  </data>
+  <data name="Problem.DontReport" xml:space="preserve">
+    <value>No notificar</value>
+  </data>
+  <data name="Problem.PartHeading" xml:space="preserve">
+    <value>No se pudo abrir una parte de este disco</value>
+  </data>
+  <data name="Problem.Report" xml:space="preserve">
+    <value>Notificar el problema</value>
+  </data>
+  <data name="Problem.SaveHeading" xml:space="preserve">
+    <value>No se pudieron guardar los últimos cambios</value>
+  </data>
+  <data name="Problem.ServiceHeading" xml:space="preserve">
+    <value>El servicio de {0} se detuvo inesperadamente</value>
+  </data>
+  <data name="Problem.ServiceText" xml:space="preserve">
+    <value>Los discos se vuelven a montar cuando el servicio se inicia de nuevo. Un disco cifrado puede volver a pedir su contraseña; en un disco abierto para escritura, es posible que se hayan perdido los últimos cambios sin guardar.</value>
+  </data>
+  <data name="Problem.ShowIntro" xml:space="preserve">
+    <value>Esto es lo que se enviará si elige "{0}":</value>
+  </data>
+  <data name="Problem.ShowReport" xml:space="preserve">
+    <value>Mostrar el informe</value>
+  </data>
+  <data name="Problem.UnlockHeading" xml:space="preserve">
+    <value>No se pudo desbloquear el volumen</value>
+  </data>
+  <data name="Problem.UpdateHeading" xml:space="preserve">
+    <value>No se pudo instalar la actualización</value>
+  </data>
   <data name="Recovery.AlreadyRunning" xml:space="preserve">
     <value>Ya hay otra recuperación en curso. Espere a que termine.</value>
   </data>
@@ -616,6 +664,9 @@
   </data>
   <data name="Settings.PasswordsNote" xml:space="preserve">
     <value>"Olvidar" borra la contraseña de inmediato.</value>
+  </data>
+  <data name="Settings.ProblemWindow" xml:space="preserve">
+    <value>Preguntarme si quiero notificar un problema cuando se produzca</value>
   </data>
   <data name="Settings.RecycleBin" xml:space="preserve">
     <value>Enviar los archivos eliminados a la Papelera de reciclaje</value>

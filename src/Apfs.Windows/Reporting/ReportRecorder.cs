@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace Apfs.Windows.Reporting;
@@ -8,6 +10,10 @@ namespace Apfs.Windows.Reporting;
 /// (<c>config.json</c>) yoksa hiçbir olay toplanmaz. Açma/kapama tepsiden gelir (kullanıcının onayı HKCU'dadır); kapatınca
 /// kuyruk silinir. Her olay kuyruğa girmeden önce ortak şemaya (<see cref="ReportSchema"/>) göre denetlenir; uymayan düşer.
 /// Raporlama hiçbir zaman asıl işi engellemez: buradaki her hata yutulur ve yalnız günlüğe tek satır düşer.
+/// <para>
+/// İzin yokken (1.9.9) hata olayı <see cref="Held"/>'de bellekte bekler, tepsi "Sorunu bildir" diye sorar; onaylananı <see cref="Approved"/>'a
+/// koyar. Tek istisna çökme: süreç öldüğü için <c>problem.json</c>.
+/// </para>
 /// </summary>
 public sealed class ReportRecorder
 {
@@ -32,6 +38,7 @@ public sealed class ReportRecorder
         _configPath = Path.Combine(directory, "config.json");
         _time = time ?? TimeProvider.System;
         Queue = new ReportQueue(Path.Combine(directory, "queue.jsonl"));
+        Approved = new ReportQueue(Path.Combine(directory, "asked.jsonl"));
         ReadConfig();
         _enabled = Effective();
     }
@@ -45,6 +52,12 @@ public sealed class ReportRecorder
     public string Directory { get; }
 
     public ReportQueue Queue { get; }
+
+    /// <summary>Kullanıcının tek tek bildirdiği sorunlar (yalnız tepside; 1.9.9): izin değişikliği SİLMEZ, gönderilmesini kendisi istedi.</summary>
+    public ReportQueue Approved { get; }
+
+    /// <summary>İzin yokken oluşan, kullanıcıya sorulacak sorunlar (yalnız bellek; 1.9.9).</summary>
+    public HeldProblems Held { get; } = new();
 
     /// <summary>Olaylar toplanıyor mu (hizmette hesap başına seçimlerden türeyen etkin değer).</summary>
     public bool Enabled
@@ -178,13 +191,7 @@ public sealed class ReportRecorder
         if (!Enabled) return;
         try
         {
-            var e = build();
-            var problems = ReportSchema.ValidateEvent(e);
-            if (problems.Count > 0)
-            {
-                ServiceLog.Write(WinText.T("Svc.ReportDropped", e["type"]?.ToString() ?? "?", string.Join(", ", problems.Take(5))));
-                return;
-            }
+            if (Build(build) is not { } e) return;
             lock (_gate)
             {
                 if (!_enabled) return;
@@ -197,12 +204,135 @@ public sealed class ReportRecorder
         }
     }
 
+    private static JsonObject? Build(Func<JsonObject> build)
+    {
+        var e = build();
+        var problems = ReportSchema.ValidateEvent(e);
+        if (problems.Count == 0) return e;
+        ServiceLog.Write(WinText.T("Svc.ReportDropped", e["type"]?.ToString() ?? "?", string.Join(", ", problems.Take(5))));
+        return null;
+    }
+
     /// <summary>
-    /// İşlenmeyen istisna kancası: çökme olayını EŞZAMANLI yazar. İstisnayı yutmaz; süreç yine çöker (çağıran kanca döner).
+    /// Hata olayı (1.9.9): izin varsa <see cref="Record"/>'un aynısı. Yoksa olay YALNIZ bellekte bekletilir (<see cref="Held"/>) ve ancak
+    /// kullanıcıya sorulacak türdense (<see cref="ProblemPolicy.Offers"/>). İstisna sızdırmaz.
+    /// </summary>
+    /// <param name="scope">Sorunun yeri (<see cref="HeldProblem.Scope"/>).</param>
+    /// <param name="text">Ekrandaki neden cümlesi; rapora girmez.</param>
+    public void RecordProblem(Func<JsonObject> build, string scope, string? text)
+    {
+        if (Enabled)
+        {
+            Record(build);
+            return;
+        }
+        try
+        {
+            if (Build(build) is not { } e) return;
+            var element = JsonSerializer.SerializeToElement(e);
+            if (ProblemPolicy.Offers(element)) Held.Add(scope, text is null ? null : Ipc.PipeProtocol.ClampNoticeText(Apfs.Util.TextSafety.ForDisplay(text)), element);
+        }
+        catch (Exception ex)
+        {
+            ServiceLog.Write(WinText.T("Svc.ReportDropped", "?", ex.GetType().Name));
+        }
+    }
+
+    /// <summary>
+    /// İşlenmeyen istisna kancası: çökme olayını EŞZAMANLI yazar. İstisnayı yutmaz; süreç yine çöker (çağıran kanca döner). İzin yoksa
+    /// <c>problem.json</c>'a (1.9.9; yeniden açılan program sorar), Windows kapanırken hiç.
     /// </summary>
     public void RecordCrash(Exception? ex, string process)
     {
         if (ex is null) return;
-        Record(() => ReportEvents.Crash(ex, process));
+        if (Enabled)
+        {
+            Record(() => ReportEvents.Crash(ex, process));
+            return;
+        }
+        if (WindowsShuttingDown) return;
+        try
+        {
+            if (Build(() => ReportEvents.Crash(ex, process)) is not { } e) return;
+            string json = e.ToJsonString();
+            if (json.Length > MaxCrashBytes) return; // yalnız ASCII: karakter = bayt
+            System.IO.Directory.CreateDirectory(Directory);
+            File.WriteAllText(CrashPath(Directory), json);
+        }
+        catch (Exception) { } // çökme kancası: buradan çıkan istisna tepsinin yeniden açılmasını engellerdi
     }
+
+    // ---------------- Çökmenin dosyası (1.9.9) ----------------
+
+    /// <summary>Cevaplanmayan çökme en çok bu kadar sorulur.</summary>
+    public static readonly TimeSpan CrashAge = TimeSpan.FromDays(7);
+
+    private const int MaxCrashBytes = 8 * 1024;
+
+    internal static string CrashPath(string directory) => Path.Combine(directory, "problem.json");
+
+    /// <summary>
+    /// Önceki çalışmanın çökmesi; yoksa null. SİLMEZ: cevap <see cref="ForgetCrash"/> ile, yoksa kilitli ekranda ya da çökme döngüsünde
+    /// kaybolurdu. Bozuk, yabancı ya da <see cref="CrashAge"/>'den eski dosya düşer.
+    /// </summary>
+    public JsonElement? PeekCrash()
+    {
+        var crash = ReadCrash(Directory, _time.GetUtcNow());
+        if (crash is null) ForgetCrash();
+        return crash;
+    }
+
+    /// <summary>Yalnız okur (tepsi, açılamayan hizmetin dosyasını böyle görür: onu silemez).</summary>
+    public static JsonElement? ReadCrash(string directory, DateTimeOffset now)
+    {
+        try
+        {
+            var file = new FileInfo(CrashPath(directory));
+            if (!file.Exists || file.Length > MaxCrashBytes || now - file.LastWriteTimeUtc > CrashAge) return null;
+            var e = JsonNode.Parse(File.ReadAllText(file.FullName));
+            if (ReportSchema.ValidateEvent(e).Count > 0) return null;
+            var element = JsonSerializer.SerializeToElement(e);
+            return ProblemPolicy.IsCrash(element) ? element : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return null; }
+    }
+
+    /// <summary>
+    /// Açılışta: önceki çalışmanın çökmesi sorulacaklara katılır (metnini tepsi kendi dilinde koyar). Program aylarca açık kalsa da
+    /// <see cref="CrashAge"/> dolunca dosyasıyla birlikte düşer.
+    /// </summary>
+    public void HoldCrash()
+    {
+        if (PeekCrash() is not { } crash) return;
+        Held.Add(HeldProblems.CrashScope, null, crash);
+        var left = CrashAge - (_time.GetUtcNow() - File.GetLastWriteTimeUtc(CrashPath(Directory)));
+        _crashExpiry = _time.CreateTimer(_ =>
+        {
+            Held.Solved(HeldProblems.CrashScope, "crash");
+            ForgetCrash();
+        }, null, left > TimeSpan.Zero ? left < CrashAge ? left : CrashAge : TimeSpan.Zero, Timeout.InfiniteTimeSpan);
+    }
+
+    private ITimer? _crashExpiry;
+
+    /// <summary>Çökme cevaplandı ya da sorulmayacak.</summary>
+    public void ForgetCrash()
+    {
+        try { File.Delete(CrashPath(Directory)); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+
+    /// <summary>İşlenen sorunlar bırakılır (<see cref="HeldProblems.Drop"/>); aralarında çökme varsa dosyası da silinir.</summary>
+    public void Answered(long upto)
+    {
+        if (Held.Drop(upto)) ForgetCrash();
+    }
+
+    private const int SmShuttingDown = 0x2000;
+
+    [DllImport("user32.dll")]
+    private static extern int GetSystemMetrics(int index);
+
+    /// <summary>Bu Windows oturumu kapanıyor: o sırada düşen sürecin çökmesi sorun değildir.</summary>
+    internal static bool WindowsShuttingDown => GetSystemMetrics(SmShuttingDown) != 0;
 }

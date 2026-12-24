@@ -168,6 +168,13 @@ public static partial class ReportEvents
         return e;
     }
 
+    /// <summary>Disk görüntüsünün hatası (1.9.9, tepsi): yalnız "görüntü". Bölüm sayısı yazılmaz (0, HFS+ diskin işaretidir).</summary>
+    public static JsonObject WithImage(this JsonObject e)
+    {
+        e["disk"] = new JsonObject { ["bus"] = "image" };
+        return e;
+    }
+
     /// <summary>Disk ve (biliniyorsa) kapsayıcı yapı bilgileri.</summary>
     public static JsonObject WithDisk(this JsonObject e, DiskFacts? disk, ContainerFacts? container)
     {

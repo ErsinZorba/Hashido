@@ -53,6 +53,12 @@ public interface IUiHost
     }
 
     /// <summary>
+    /// "Sorunu bildir" penceresi (1.9.9). "Sorunu bildir" → true; "Bildirme", Esc ve kapatma → false. Kendiliğinden açılan
+    /// (<paramref name="unattended"/>) klavyeyi almaz, varsayılan düğmesi yoktur ve en üstte değildir; öbürü hata kutusunun yerine gelir.
+    /// </summary>
+    Task<bool> AskProblemAsync(object? owner, ProblemPrompt prompt, bool unattended) => Task.FromResult(false);
+
+    /// <summary>
     /// Kurtarma penceresini gösterir, açıksa öne getirir (1.9.8). Kalıcı DEĞİL: iş saatler sürebilir, öbür pencereler kullanılır. Pencere durumunu
     /// akıştan çizer, kapanmadan önce ona sorar (<see cref="RecoveryFlow.MayCloseAsync"/>).
     /// </summary>

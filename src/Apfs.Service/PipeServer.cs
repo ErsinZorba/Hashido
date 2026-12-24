@@ -124,6 +124,7 @@ internal sealed class PipeServer(MountManager manager, ReportRecorder reports, S
                     "recover-folders" => manager.RecoverFolders(req.Recovery, req.Container, req.Volume, req.Since),
                     "recover-retry" => manager.RecoverRetry(req.Recovery),
                     "recover-stop" => await Task.Run(() => manager.RecoverStop(req.Recovery), ct),
+                    "problems" => Problems(req.ReportAfter),
                     "reports-pull" => PullReports(req.ReportAfter, req.ReportLease),
                     "reports-ack" => Ack(req.ReportAfter, req.ReportLease),
                     "reports-config" => Configure(req.Enable, CallerOf(server)),
@@ -157,9 +158,16 @@ internal sealed class PipeServer(MountManager manager, ReportRecorder reports, S
     /// <summary>"status": disk durumu + (1.9.5) güncelleme durumu; <see cref="Request.UiActive"/> diyen tepsi sessiz kurulumu bekletir.</summary>
     private StatusResponse Status(Request req)
     {
-        if (updater is null) return manager.Status(req.Since);
+        if (updater is null) return manager.Status(req.Since) with { Problem = reports.Held.Latest };
         if (req.UiActive) updater.NoteUiActive();
-        return manager.Status(req.Since) with { Update = updater.Status() };
+        return manager.Status(req.Since) with { Update = updater.Status(), Problem = reports.Held.Latest };
+    }
+
+    /// <summary>"problems" (1.9.9): buraya kadarı işlendi (soruldu ya da sorulmayacak), silinir; kalanlar döner.</summary>
+    private ProblemsResponse Problems(long processed)
+    {
+        if (processed > 0) reports.Answered(processed);
+        return new ProblemsResponse(reports.Held.After(0));
     }
 
     /// <summary>Süren disk işi sessiz kurulumu bekletir (<see cref="MountManager.Operation"/>).</summary>

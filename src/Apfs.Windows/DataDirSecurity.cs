@@ -37,7 +37,7 @@ public static class DataDirSecurity
     private static readonly string[] LogFiles = ["log.txt", "log.txt.1"];
 
     /// <summary>Rapor kuyruğunun ve onayının bilinen dosyaları (<c>reports</c> altında; <c>ReportRecorder</c>, <c>ReportQueue</c>).</summary>
-    private static readonly string[] ReportFiles = ["config.json", "queue.jsonl", "queue.jsonl.tmp", "queue.jsonl.id"];
+    private static readonly string[] ReportFiles = ["config.json", "queue.jsonl", "queue.jsonl.tmp", "queue.jsonl.id", "problem.json"];
 
     /// <summary>
     /// Hizmetin sessiz güncellemesinin klasörü (1.9.5, surum195Plan P3.3; <c>ServiceUpdater</c>): indirilen setup, imzası, seçim ve sayaç.

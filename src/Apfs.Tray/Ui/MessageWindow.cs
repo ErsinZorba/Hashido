@@ -43,6 +43,9 @@ internal sealed class MessageWindow : DialogWindow
     /// <summary>Varsayılan düğme: onayda Vazgeç, bilgide Tamam — ikisi de yalnız kapatır, devam DEĞİL.</summary>
     protected override void OnEnter() => Close();
 
+    /// <summary>Uyarı kutusunun simgesi.</summary>
+    public static FrameworkElement WarningIcon() => IconOf(WarningGlyph, Role.Alert);
+
     private static FrameworkElement IconOf(string glyph, Role role)
     {
         var i = UiKit.Icon(glyph, 28);

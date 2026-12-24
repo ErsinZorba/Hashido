@@ -181,7 +181,7 @@
     <value>Impossible d'activer l'écriture : {0} Le disque reste ouvert en lecture seule.</value>
   </data>
   <data name="Consent.Again" xml:space="preserve">
-    <value>Vous avez déjà répondu "{0}" à cette question. Je la pose une dernière fois, car très peu de personnes envoient des rapports et beaucoup de problèmes ne me parviennent jamais. Si vous répondez encore "{0}" ou fermez cette fenêtre, la question ne vous sera plus posée.</value>
+    <value>Vous avez déjà répondu "{0}" à cette question. Je la pose une dernière fois, car très peu de personnes envoient des rapports et beaucoup de problèmes ne me parviennent jamais. Si vous répondez encore "{0}" ou fermez cette fenêtre, la question des rapports automatiques ne vous sera plus posée.</value>
   </data>
   <data name="Consent.Heading" xml:space="preserve">
     <value>Voulez-vous aider à améliorer {0} ?</value>
@@ -422,6 +422,54 @@
   <data name="Password.Title" xml:space="preserve">
     <value>{0} : volume chiffré</value>
   </data>
+  <data name="Problem.Ask" xml:space="preserve">
+    <value>Je développe {0} seul et je n'ai connaissance de ce problème que si vous le signalez. Un clic suffit et cela m'aide à le corriger. Le rapport ne contient ni votre nom, ni vos fichiers, ni le nom de votre disque ; seul ce problème est envoyé.</value>
+  </data>
+  <data name="Problem.AskMany" xml:space="preserve">
+    <value>Je développe {0} seul et je n'ai connaissance de ces problèmes que si vous les signalez. Un clic suffit et cela m'aide à les corriger. Le rapport ne contient ni votre nom, ni vos fichiers, ni le nom de votre disque ; seuls ces problèmes sont envoyés.</value>
+  </data>
+  <data name="Problem.Count" xml:space="preserve">
+    <value>Problèmes dans ce rapport : {0} (survenus à peu près en même temps)</value>
+  </data>
+  <data name="Problem.CrashHeading" xml:space="preserve">
+    <value>{0} s'est fermé de façon inattendue</value>
+  </data>
+  <data name="Problem.CrashText" xml:space="preserve">
+    <value>Le programme a redémarré ; vos disques connectés n'ont pas été affectés. Si une image disque était ouverte, rouvrez-la.</value>
+  </data>
+  <data name="Problem.DiskHeading" xml:space="preserve">
+    <value>Impossible d'ouvrir ce disque</value>
+  </data>
+  <data name="Problem.DontReport" xml:space="preserve">
+    <value>Ne pas signaler</value>
+  </data>
+  <data name="Problem.PartHeading" xml:space="preserve">
+    <value>Impossible d'ouvrir une partie de ce disque</value>
+  </data>
+  <data name="Problem.Report" xml:space="preserve">
+    <value>Signaler le problème</value>
+  </data>
+  <data name="Problem.SaveHeading" xml:space="preserve">
+    <value>Impossible d'enregistrer les dernières modifications</value>
+  </data>
+  <data name="Problem.ServiceHeading" xml:space="preserve">
+    <value>Le service {0} s'est arrêté de façon inattendue</value>
+  </data>
+  <data name="Problem.ServiceText" xml:space="preserve">
+    <value>Vos disques sont remontés dès que le service redémarre. Un disque chiffré peut redemander son mot de passe ; sur un disque ouvert en écriture, les dernières modifications non enregistrées peuvent être perdues.</value>
+  </data>
+  <data name="Problem.ShowIntro" xml:space="preserve">
+    <value>Voici ce qui sera envoyé si vous choisissez "{0}" :</value>
+  </data>
+  <data name="Problem.ShowReport" xml:space="preserve">
+    <value>Afficher le rapport</value>
+  </data>
+  <data name="Problem.UnlockHeading" xml:space="preserve">
+    <value>Impossible de déverrouiller le volume</value>
+  </data>
+  <data name="Problem.UpdateHeading" xml:space="preserve">
+    <value>Impossible d'installer la mise à jour</value>
+  </data>
   <data name="Recovery.AlreadyRunning" xml:space="preserve">
     <value>Une autre récupération est déjà en cours. Attendez qu'elle se termine.</value>
   </data>
@@ -616,6 +664,9 @@
   </data>
   <data name="Settings.PasswordsNote" xml:space="preserve">
     <value>"Oublier" supprime le mot de passe immédiatement.</value>
+  </data>
+  <data name="Settings.ProblemWindow" xml:space="preserve">
+    <value>En cas de problème, me demander si je veux le signaler</value>
   </data>
   <data name="Settings.RecycleBin" xml:space="preserve">
     <value>Placer les fichiers supprimés dans la Corbeille</value>

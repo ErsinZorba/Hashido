@@ -80,6 +80,24 @@ public sealed class ReportQueue(string path)
         get { lock (_gate) return Load().Count; }
     }
 
+    /// <summary><paramref name="day"/>'den (yyyy-MM-dd) önceki olayları siler (gönderilemeden bekleyen onaylı sorunlar, 1.9.9).</summary>
+    public void DropBefore(string day)
+    {
+        lock (_gate)
+        {
+            var lines = Load();
+            if (lines.Count == 0) return;
+            long last = lines[^1].Id;
+            if (lines.RemoveAll(l => Day(l.Line) is { } d && string.CompareOrdinal(d, day) < 0) > 0) Save(lines, last);
+        }
+
+        static string? Day(string line)
+        {
+            using var doc = JsonDocument.Parse(line);
+            return ProblemPolicy.Text(doc.RootElement, "e", "day");
+        }
+    }
+
     /// <summary>Kuyruğu siler (raporlama kapatıldı).</summary>
     public void Clear()
     {

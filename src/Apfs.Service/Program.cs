@@ -73,8 +73,12 @@ internal static class Program
             ? Path.Combine(Path.GetTempPath(), "apfs-dev-reports", Apfs.Windows.Ipc.PipeProtocol.PipeName)
             : reportsTrusted ? ReportRecorder.DefaultServiceDirectory : ReportRecorder.DefaultUserDirectory;
         var reports = new ReportRecorder(reportsDir);
-        // Çökme olayı (onay varsa) eşzamanlı kuyruğa yazılır; istisna yutulmaz, süreç yine çöker ve SCM yeniden başlatır
+        reports.HoldCrash(); // önceki çalışmanın çökmesi: izin yoksa tepsi sorar (1.9.9)
+        // Çökme olayı (onay varsa) eşzamanlı kuyruğa, yoksa problem.json'a yazılır; istisna yutulmaz, süreç yine çöker ve SCM yeniden başlatır
         AppDomain.CurrentDomain.UnhandledException += (_, e) => reports.RecordCrash(e.ExceptionObject as Exception, "service");
+        // Yalnız geliştirme (konsol) kipi: bu kadar sonra yakalanmayan istisna
+        if (ServiceLog.EchoToConsole && int.TryParse(Environment.GetEnvironmentVariable("APFS_DEV_SERVICE_CRASH_MS"), out int crashMs))
+            new Thread(() => { Thread.Sleep(crashMs); throw new InvalidOperationException("APFS_DEV_SERVICE_CRASH_MS"); }).Start();
         // WinFsp yoklaması (1.9.5): ApfsService, Fsp.Service'ten türediği için WinFsp DLL'i yüklenemezse daha KURULURKEN
         // TypeInitializationException ile çöker (SCM yeniden başlattıkça yine). Önce sorulur; yoksa günlüğe tek satır ve çökmeden çıkış.
         // Rapor olayını hizmet yazmaz (kuyruğu yalnız kanaldan çekilir, hizmet kapalıyken kalırdı): tepsi kendi kuyruğuna yazar.

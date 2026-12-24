@@ -341,6 +341,8 @@ internal sealed partial class MountManager
         List<int> writes;
         lock (disk.IdentityLock) // süren bir bölüm kapatması bitsin; aygıtlar onun altından çekilmesin
         {
+            // Kablo çekildi: az önceki hatalar (az önce biten arızalı kapanış dahil) onun sonucuydu, sorulmaz (1.9.9)
+            if (closeKind == "removed") _reports?.Held.Removed(key, PulledProblemWindow);
             lock (_gate)
             {
                 writes = [.. disk.Writes.Keys];

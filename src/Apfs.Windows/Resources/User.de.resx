@@ -181,7 +181,7 @@
     <value>Schreiben konnte nicht aktiviert werden: {0} Der Datenträger bleibt schreibgeschützt geöffnet.</value>
   </data>
   <data name="Consent.Again" xml:space="preserve">
-    <value>Sie haben hier schon einmal mit "{0}" geantwortet. Ich frage noch ein einziges Mal, weil nur sehr wenige Menschen Berichte senden und ich von vielen Problemen nie erfahre. Wenn Sie wieder "{0}" wählen oder dieses Fenster schließen, werden Sie nicht noch einmal gefragt.</value>
+    <value>Sie haben hier schon einmal mit "{0}" geantwortet. Ich frage noch ein einziges Mal, weil nur sehr wenige Menschen Berichte senden und ich von vielen Problemen nie erfahre. Wenn Sie wieder "{0}" wählen oder dieses Fenster schließen, werden Sie zu automatischen Berichten nicht noch einmal gefragt.</value>
   </data>
   <data name="Consent.Heading" xml:space="preserve">
     <value>Möchten Sie helfen, {0} zu verbessern?</value>
@@ -422,6 +422,54 @@
   <data name="Password.Title" xml:space="preserve">
     <value>{0}: verschlüsseltes Volume</value>
   </data>
+  <data name="Problem.Ask" xml:space="preserve">
+    <value>Ich entwickle {0} allein und erfahre von diesem Problem nur, wenn Sie es melden. Das dauert einen Klick und hilft mir, es zu beheben. Der Bericht enthält weder Ihren Namen noch Ihre Dateien oder den Namen Ihres Datenträgers; gesendet wird nur dieses eine Problem.</value>
+  </data>
+  <data name="Problem.AskMany" xml:space="preserve">
+    <value>Ich entwickle {0} allein und erfahre von diesen Problemen nur, wenn Sie sie melden. Das dauert einen Klick und hilft mir, sie zu beheben. Der Bericht enthält weder Ihren Namen noch Ihre Dateien oder den Namen Ihres Datenträgers; gesendet werden nur diese Probleme.</value>
+  </data>
+  <data name="Problem.Count" xml:space="preserve">
+    <value>Probleme in diesem Bericht: {0} (etwa gleichzeitig aufgetreten)</value>
+  </data>
+  <data name="Problem.CrashHeading" xml:space="preserve">
+    <value>{0} wurde unerwartet beendet</value>
+  </data>
+  <data name="Problem.CrashText" xml:space="preserve">
+    <value>Das Programm läuft wieder; Ihre angeschlossenen Datenträger waren nicht betroffen. Falls ein Disk-Image geöffnet war, öffnen Sie es erneut.</value>
+  </data>
+  <data name="Problem.DiskHeading" xml:space="preserve">
+    <value>Dieser Datenträger konnte nicht geöffnet werden</value>
+  </data>
+  <data name="Problem.DontReport" xml:space="preserve">
+    <value>Nicht melden</value>
+  </data>
+  <data name="Problem.PartHeading" xml:space="preserve">
+    <value>Ein Teil dieses Datenträgers konnte nicht geöffnet werden</value>
+  </data>
+  <data name="Problem.Report" xml:space="preserve">
+    <value>Problem melden</value>
+  </data>
+  <data name="Problem.SaveHeading" xml:space="preserve">
+    <value>Die letzten Änderungen konnten nicht gespeichert werden</value>
+  </data>
+  <data name="Problem.ServiceHeading" xml:space="preserve">
+    <value>Der {0}-Dienst wurde unerwartet beendet</value>
+  </data>
+  <data name="Problem.ServiceText" xml:space="preserve">
+    <value>Sobald der Dienst wieder läuft, werden Ihre Datenträger erneut eingebunden. Ein verschlüsselter Datenträger fragt möglicherweise noch einmal nach dem Passwort; auf einem zum Schreiben geöffneten Datenträger können die letzten nicht gespeicherten Änderungen verloren sein.</value>
+  </data>
+  <data name="Problem.ShowIntro" xml:space="preserve">
+    <value>Das wird gesendet, wenn Sie "{0}" wählen:</value>
+  </data>
+  <data name="Problem.ShowReport" xml:space="preserve">
+    <value>Bericht anzeigen</value>
+  </data>
+  <data name="Problem.UnlockHeading" xml:space="preserve">
+    <value>Das Volume konnte nicht entsperrt werden</value>
+  </data>
+  <data name="Problem.UpdateHeading" xml:space="preserve">
+    <value>Das Update konnte nicht installiert werden</value>
+  </data>
   <data name="Recovery.AlreadyRunning" xml:space="preserve">
     <value>Es läuft bereits eine andere Rettung. Warten Sie, bis sie abgeschlossen ist.</value>
   </data>
@@ -616,6 +664,9 @@
   </data>
   <data name="Settings.PasswordsNote" xml:space="preserve">
     <value>"Vergessen" löscht das Passwort sofort.</value>
+  </data>
+  <data name="Settings.ProblemWindow" xml:space="preserve">
+    <value>Bei einem Problem fragen, ob ich es melden möchte</value>
   </data>
   <data name="Settings.RecycleBin" xml:space="preserve">
     <value>Gelöschte Dateien in den Papierkorb verschieben</value>

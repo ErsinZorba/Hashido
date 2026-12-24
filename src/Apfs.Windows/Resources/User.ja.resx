@@ -181,7 +181,7 @@
     <value>書き込みを有効にできませんでした：{0} ディスクは読み取り専用のままです。</value>
   </data>
   <data name="Consent.Again" xml:space="preserve">
-    <value>以前、この質問に "{0}" とお答えいただきました。レポートを送ってくださる方がとても少なく、多くの問題が私に届いていないため、もう一度だけお尋ねします。再び "{0}" を選ぶか、このウィンドウを閉じると、今後はお尋ねしません。</value>
+    <value>以前、この質問に "{0}" とお答えいただきました。レポートを送ってくださる方がとても少なく、多くの問題が私に届いていないため、もう一度だけお尋ねします。再び "{0}" を選ぶか、このウィンドウを閉じると、自動レポートについて今後はお尋ねしません。</value>
   </data>
   <data name="Consent.Heading" xml:space="preserve">
     <value>{0} の改善にご協力いただけますか？</value>
@@ -422,6 +422,54 @@
   <data name="Password.Title" xml:space="preserve">
     <value>{0}：暗号化されたボリューム</value>
   </data>
+  <data name="Problem.Ask" xml:space="preserve">
+    <value>{0} は一人で開発しているため、この問題はご報告いただかないと私にはわかりません。ワンクリックで報告でき、修正の助けになります。レポートにはお名前、ファイル、ディスクの名前は含まれません。送信されるのはこの問題だけです。</value>
+  </data>
+  <data name="Problem.AskMany" xml:space="preserve">
+    <value>{0} は一人で開発しているため、これらの問題はご報告いただかないと私にはわかりません。ワンクリックで報告でき、修正の助けになります。レポートにはお名前、ファイル、ディスクの名前は含まれません。送信されるのはこれらの問題だけです。</value>
+  </data>
+  <data name="Problem.Count" xml:space="preserve">
+    <value>このレポートに含まれる問題：{0} 件（ほぼ同時に発生）</value>
+  </data>
+  <data name="Problem.CrashHeading" xml:space="preserve">
+    <value>{0} が予期せず終了しました</value>
+  </data>
+  <data name="Problem.CrashText" xml:space="preserve">
+    <value>プログラムは再び起動しました。接続中のディスクに影響はありません。ディスクイメージを開いていた場合は、もう一度開いてください。</value>
+  </data>
+  <data name="Problem.DiskHeading" xml:space="preserve">
+    <value>このディスクを開けませんでした</value>
+  </data>
+  <data name="Problem.DontReport" xml:space="preserve">
+    <value>報告しない</value>
+  </data>
+  <data name="Problem.PartHeading" xml:space="preserve">
+    <value>このディスクの一部を開けませんでした</value>
+  </data>
+  <data name="Problem.Report" xml:space="preserve">
+    <value>問題を報告</value>
+  </data>
+  <data name="Problem.SaveHeading" xml:space="preserve">
+    <value>最新の変更を保存できませんでした</value>
+  </data>
+  <data name="Problem.ServiceHeading" xml:space="preserve">
+    <value>{0} のサービスが予期せず停止しました</value>
+  </data>
+  <data name="Problem.ServiceText" xml:space="preserve">
+    <value>サービスが再び開始すると、ディスクはもう一度マウントされます。暗号化されたディスクでは、パスワードを再度求められることがあります。書き込みを有効にしていたディスクでは、保存されていない最新の変更が失われた可能性があります。</value>
+  </data>
+  <data name="Problem.ShowIntro" xml:space="preserve">
+    <value>"{0}" を選ぶと、次の内容が送信されます：</value>
+  </data>
+  <data name="Problem.ShowReport" xml:space="preserve">
+    <value>レポートを表示</value>
+  </data>
+  <data name="Problem.UnlockHeading" xml:space="preserve">
+    <value>ボリュームのロックを解除できませんでした</value>
+  </data>
+  <data name="Problem.UpdateHeading" xml:space="preserve">
+    <value>更新をインストールできませんでした</value>
+  </data>
   <data name="Recovery.AlreadyRunning" xml:space="preserve">
     <value>別の復旧が実行中です。終わるまでお待ちください。</value>
   </data>
@@ -616,6 +664,9 @@
   </data>
   <data name="Settings.PasswordsNote" xml:space="preserve">
     <value>"削除" を選ぶと、パスワードはすぐに削除されます。</value>
+  </data>
+  <data name="Settings.ProblemWindow" xml:space="preserve">
+    <value>問題が起きたとき、報告するかどうかを確認する</value>
   </data>
   <data name="Settings.RecycleBin" xml:space="preserve">
     <value>削除したファイルをごみ箱に移動する</value>

@@ -111,10 +111,15 @@ internal sealed partial class MountManager
         }
         bool ok = tv.State == VolumeStatus.Mounted;
         if (ok) part.Failures = 0;
+        if (ok) ProblemSolved(disk, part.Container, "mount");
         // Kapsayıcı alanları yok; hata ayrıntısı "Hfs.*" anahtarı
         if (attaching && !HfsChangedRecently(disk))
-            _reports?.Record(() => Event("mount", ok ? "ok" : "fail", disk, null).WithVolumeCounts(ok ? 1 : 0, 0, 0, ok ? 0 : 1)
-                .WithCode(tv.FailureCode).WithDetail(tv.FailureDetail).WithDuration(watch.Elapsed));
+        {
+            Func<System.Text.Json.Nodes.JsonObject> build = () => Event("mount", ok ? "ok" : "fail", disk, null).WithVolumeCounts(ok ? 1 : 0, 0, 0, ok ? 0 : 1)
+                .WithCode(tv.FailureCode).WithDetail(tv.FailureDetail).WithDuration(watch.Elapsed);
+            if (ok) _reports?.Record(build);
+            else Problem(disk, part.Container, WinText.U("Notice.MountFailed", tv.Name, tv.Message ?? ""), build);
+        }
     }
 
     /// <summary>Sıradaki denemeyi erteler: ilk hatadan sonra sonraki tarama, sonra 1, 2, 4 … en çok 16 dakika.</summary>

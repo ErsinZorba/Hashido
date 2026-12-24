@@ -11,6 +11,7 @@ using Apfs.Tray.Ui;
 using Apfs.Windows;
 using Apfs.Windows.Ipc;
 using Apfs.Windows.Localization;
+using Apfs.Windows.Reporting;
 using Apfs.Windows.Tray;
 using static Apfs.Tray.Native;
 
@@ -44,7 +45,7 @@ internal sealed record ShotOptions(string Png, string View, string Fake, string?
 /// <c>--switch-theme</c>: ilk çekimden sonra tema ortam değişkeni ters çevrilip tepsinin Windows teması değişiminde kullandığı yol
 /// (<see cref="Look.Refresh"/>) çağrılır, aynı pencere yeniden çekilir (açık/koyu yeniden başlatmadan; Ek A R2 ⟳).
 /// <para>Görünümler: main, settings, settings-update (Güncellemeler kartında "Kur"; -narrow: en dar pencere), flyout, write, write-many, eject-busy, update, inform, details, about, unlock, unlock-wrong,
-/// unlock-saved-invalid, hello, consent, consent-again, consent-sample, sent. Senaryolar: mixed, multi, busy, empty, down (hizmeti başlat düğmesi), down-off (düğmesiz),
+/// unlock-saved-invalid, hello, consent, consent-again, consent-sample, sent, problem(-part|-many|-save|-crash|-service|-write|-report), settings-reports. Senaryolar: mixed, multi, busy, empty, down (hizmeti başlat düğmesi), down-off (düğmesiz),
 /// broken (hiçbir birimi açılamayan disk), hfs, hfs-only (APFS'siz HFS+ disk satırı), model (aygıt adlı başlık), connecting, readme (README görselleri:
 /// adlar ve sayılar dile göre; <c>localization-tool/v180/readme-shots.ps1</c>).</para>
 /// </summary>
@@ -162,6 +163,7 @@ internal static class ShotRig
             case "settings":
             case "settings-support":
             case "settings-damaged": // 1.9.8: "Bozuk disk" kartı
+            case "settings-reports": // 1.9.9: "Otomatik raporlar" kartı (sorun sorulsun mu)
             case "settings-notify":
             case "settings-update":
             case "settings-update-narrow":
@@ -197,6 +199,11 @@ internal static class ShotRig
                 if (o.View == "settings-damaged")
                 {
                     Descendants(main).OfType<ActionButton>().First(b => b.IsVisible && AutomationName(b) == WinText.U("Action.RecoverFiles")).BringIntoView();
+                    await Task.Delay(500);
+                }
+                if (o.View == "settings-reports")
+                {
+                    Descendants(main).OfType<CheckBox>().ElementAt(2).BringIntoView(); // kutu, otomatik raporlar, sorun penceresi (metinle aranmaz: Korecede KoreanLines değiştirir)
                     await Task.Delay(500);
                 }
                 if (o.View.StartsWith("settings-update", StringComparison.Ordinal)) // Güncellemeler kartı görünür yere kaydırılır
@@ -438,9 +445,26 @@ internal static class ShotRig
         "consent" => ConsentWindow.AskAsync(null, ConsentAsk.First),
         "consent-again" => ConsentWindow.AskAsync(null, ConsentAsk.Again), // 1.9.9: eskiden "Hayır" diyene bir kez daha
         "consent-sample" => SentWindow.ShowSampleAsync(null),
+        // 1.9.9: "Sorunu bildir" (başlık ve neden gerçek karardan; "problem-write" kullanıcının başlattığı işin hatası)
+        "problem" => Problem(host, "PhysicalDrive3#0", WinText.U("Notice.ContainerOpenFailed", "Samsung T7 (931 GB)", CoreText.U("Error.ChecksumMismatch")), ReportEvents.Sample()),
+        "problem-part" => Problem(host, "PhysicalDrive3#0", WinText.U("Notice.MountFailed", "Projects", CoreText.U("Error.ChecksumMismatch")), ReportEvents.Sample().WithVolumeCounts(1, 0, 0, 1)),
+        "problem-many" => host.AskProblemAsync(null, new ProblemPrompt(WinText.U("Problem.SaveHeading"), WinText.U("Notice.CloseWriteFailed", "Samsung T7 (931 GB)", CoreText.U("Error.IoError")), [ReportEvents.Sample(), ReportEvents.Sample()]), true),
+        "problem-save" => Problem(host, "PhysicalDrive3#0", WinText.U("Notice.CloseWriteFailed", "Samsung T7 (931 GB)", CoreText.U("Error.IoError")),
+            ReportEvents.Create("write-session", "abandoned", "service").WithCode("Win1117").WithWrite("failed", null)),
+        "problem-crash" => Problem(host, HeldProblems.CrashScope, null, ReportEvents.Crash(new InvalidOperationException(), "tray")),
+        "problem-service" => Problem(host, HeldProblems.CrashScope, null, ReportEvents.Crash(new InvalidOperationException(), "service")),
+        "problem-write" => host.AskProblemAsync(null, new ProblemPrompt(WinText.U("Write.EnableFailedTitle"), WinText.U("Write.EnableFailed", CoreText.U("Error.ChecksumMismatch")), [ReportEvents.Sample()]), false),
+        "problem-report" => SentWindow.ShowProblemAsync(null, [ProblemPolicy.Approved(System.Text.Json.JsonSerializer.SerializeToElement(ReportEvents.Sample()))]),
         "sent" => SentWindow.ShowAsync(null, new Apfs.Windows.Reporting.SentLog(Path.Combine(Path.GetTempPath(), "hashido-shot-sent.jsonl"))),
         _ => throw new ArgumentException("unknown view: " + view),
     };
+
+    private static Task Problem(WpfUiHost host, string scope, string? text, System.Text.Json.Nodes.JsonObject report)
+    {
+        var held = new HeldProblem(1, scope, text, System.Text.Json.JsonSerializer.SerializeToElement(report));
+        var (heading, reason) = ProblemDesk.Describe(held);
+        return host.AskProblemAsync(null, new ProblemPrompt(heading, reason, [ProblemPolicy.Approved(held.Event)]), unattended: true);
+    }
 
     /// <summary>Ana pencereyi ekran dışında, etkinleştirmeden gösterir.</summary>
     private static void OffScreen(Window w)
@@ -519,6 +543,7 @@ internal sealed class NoPrompts(IUiHost inner) : IUiHost
     public Task<int?> ChooseAsync(object? owner, string heading, string text, string first, string second, ConfirmTone tone) => inner.ChooseAsync(owner, heading, text, first, second, tone);
     public Task InformAsync(object? owner, string? heading, string text, InformIcon icon) => inner.InformAsync(owner, heading, text, icon);
     public Task<bool> InformWithActionAsync(object? owner, string? heading, string text, string action) => inner.InformWithActionAsync(owner, heading, text, action);
+    public Task<bool> AskProblemAsync(object? owner, ProblemPrompt prompt, bool unattended) => inner.AskProblemAsync(owner, prompt, unattended);
     public void ShowRecovery(RecoveryFlow flow) => inner.ShowRecovery(flow);
     public Task<PasswordAnswer?> AskPasswordAsync(PasswordRequest request) => Task.FromResult<PasswordAnswer?>(null);
     public Task<T> RunWithHelloOwnerAsync<T>(string message, Func<IntPtr, Task<T>> verify) => verify(IntPtr.Zero);

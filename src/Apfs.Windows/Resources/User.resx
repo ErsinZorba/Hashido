@@ -181,7 +181,7 @@
     <value>Writing could not be enabled: {0} The disk stays open read-only.</value>
   </data>
   <data name="Consent.Again" xml:space="preserve">
-    <value>You answered "{0}" to this before. I am asking once more because very few people send reports, and many problems never reach me. If you answer "{0}" again or close this window, you will not be asked again.</value>
+    <value>You answered "{0}" to this before. I am asking once more because very few people send reports, and many problems never reach me. If you answer "{0}" again or close this window, you will not be asked about automatic reports again.</value>
   </data>
   <data name="Consent.Heading" xml:space="preserve">
     <value>Help make {0} better?</value>
@@ -422,6 +422,54 @@
   <data name="Password.Title" xml:space="preserve">
     <value>{0}: encrypted volume</value>
   </data>
+  <data name="Problem.Ask" xml:space="preserve">
+    <value>I develop {0} on my own, and I only learn about this problem if you report it. It takes one click and helps me fix it. The report does not contain your name, your files or the name of your disk; only this problem is sent.</value>
+  </data>
+  <data name="Problem.AskMany" xml:space="preserve">
+    <value>I develop {0} on my own, and I only learn about these problems if you report them. It takes one click and helps me fix them. The report does not contain your name, your files or the name of your disk; only these problems are sent.</value>
+  </data>
+  <data name="Problem.Count" xml:space="preserve">
+    <value>Problems in this report: {0} (they occurred at about the same time)</value>
+  </data>
+  <data name="Problem.CrashHeading" xml:space="preserve">
+    <value>{0} closed unexpectedly</value>
+  </data>
+  <data name="Problem.CrashText" xml:space="preserve">
+    <value>The program has started again; your connected disks were not affected. If a disk image was open, open it again.</value>
+  </data>
+  <data name="Problem.DiskHeading" xml:space="preserve">
+    <value>This disk could not be opened</value>
+  </data>
+  <data name="Problem.DontReport" xml:space="preserve">
+    <value>Don't report</value>
+  </data>
+  <data name="Problem.PartHeading" xml:space="preserve">
+    <value>Part of this disk could not be opened</value>
+  </data>
+  <data name="Problem.Report" xml:space="preserve">
+    <value>Report the problem</value>
+  </data>
+  <data name="Problem.SaveHeading" xml:space="preserve">
+    <value>The latest changes could not be saved</value>
+  </data>
+  <data name="Problem.ServiceHeading" xml:space="preserve">
+    <value>The {0} service stopped unexpectedly</value>
+  </data>
+  <data name="Problem.ServiceText" xml:space="preserve">
+    <value>Your disks are reconnected when the service starts again. An encrypted disk may ask for its password again; on a disk that was open for writing, the latest unsaved changes may be lost.</value>
+  </data>
+  <data name="Problem.ShowIntro" xml:space="preserve">
+    <value>This is what will be sent if you choose "{0}":</value>
+  </data>
+  <data name="Problem.ShowReport" xml:space="preserve">
+    <value>Show the report</value>
+  </data>
+  <data name="Problem.UnlockHeading" xml:space="preserve">
+    <value>The volume could not be unlocked</value>
+  </data>
+  <data name="Problem.UpdateHeading" xml:space="preserve">
+    <value>The update could not be installed</value>
+  </data>
   <data name="Recovery.AlreadyRunning" xml:space="preserve">
     <value>Another recovery is already running. Wait until it finishes.</value>
   </data>
@@ -616,6 +664,9 @@
   </data>
   <data name="Settings.PasswordsNote" xml:space="preserve">
     <value>"Forget" deletes the password right away.</value>
+  </data>
+  <data name="Settings.ProblemWindow" xml:space="preserve">
+    <value>Ask me whether to report a problem when one occurs</value>
   </data>
   <data name="Settings.RecycleBin" xml:space="preserve">
     <value>Move deleted files to the Recycle Bin</value>

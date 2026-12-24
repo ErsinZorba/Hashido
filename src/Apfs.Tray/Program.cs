@@ -12,6 +12,7 @@ namespace Apfs.Tray;
 //   --pipe: yalnızca geliştirme; `apfs-service --console --pipe ad` ile çalışan hizmete bağlanır.
 //   --restart [--from PID]: dil ya da tasarım değişince kendini yeniden başlatan örnek; eskisinin (PID) çıkmasını en çok 60 sn,
 //     PID'siz (eski sürüm başlattıysa) tek örnek kilidini en çok 10 sn bekler (RestartHandoff).
+//   --after-crash: çöken örnek açtı (1.9.9, CrashRestart; --restart --from ile): arayüzü 3 sn sonra kurar, ana pencereyi açmaz.
 //   --updated: setup güncelleme kipinin sonunda açtı (1.8.0): "güncellendi" balonu (kurulu sürüm indirilene ulaştıysa).
 //   --updated=service: hizmet sessiz güncellemeden sonra açtı (1.9.5); düğmeye basanın oturumunda --show da.
 //   --open-image <yol>: disk görüntüsünü açar (Gezgin'in "Birlikte aç"ı, 1.9.8); yinelenebilir. Program çalışıyorsa yol açık örneğe verilir.
@@ -35,6 +36,8 @@ internal static class Program
         bool show = args.Contains("--show");
         bool dev = PipeProtocol.PipeName != PipeProtocol.DefaultPipeName;
         string suffix = dev ? "." + PipeProtocol.PipeName : ""; // geliştirme örneği kurulu olanla çakışmasın
+        // Geliştirme denemesi kurulu programın ayarlarını (rapor izni dahil) okumasın ve değiştirmesin
+        if (dev && Environment.GetEnvironmentVariable("APFS_DEV_SETTINGS_KEY") is { Length: > 0 } settingsKey) LanguageSetting.KeyPath = settingsKey;
 
         // Arayüz dili: kayıtlı seçim, yoksa Windows'un dili (süreç kendi dilini ayarlamadan önce okunmalı). Hizmete her istekte gider.
         var shotLang = dev ? Dev.ShotOptions.Parse(args)?.Lang : null; // yalnız düzenek (geliştirme kanalı)
@@ -73,6 +76,8 @@ internal static class Program
             return;
         }
 
+        if (args.Contains(Apfs.Windows.Tray.CrashRestart.Argument)) Thread.Sleep(Apfs.Windows.Tray.CrashRestart.Settle);
+
         // 1.9.2: bu hesabın eski adlı klasörü (LOCALAPPDATA) ve ayar anahtarı (HKCU) yeni adlarına; ayar yazılmadan ve kuyruk
         // açılmadan önce. Geliştirme kanalında dokunulmaz (kurulu programın verisi).
         if (!dev) DataPaths.MigrateUserData();
@@ -80,9 +85,10 @@ internal static class Program
         // 1.6.2: varsayılan tasarım Windows 11; eski sürümün yazdığı "brand" bir kez Windows 11'e çevrilir (palet okunmadan önce)
         UserSettings.MigrateDesignDefault();
 
-        // Çökme raporu (yalnız onay verildiyse; tepsinin kendi kuyruğuna, eşzamanlı). İstisna YUTULMAZ: süreç çöker.
-        var localReports = new ReportRecorder(ReportRecorder.DefaultUserDirectory);
+        // Çökme raporu (Crash). İstisna YUTULMAZ: süreç çöker, tepsi kendini yeniden açar. Geliştirme örneği kurulu programın kuyruğuna dokunmaz
+        var localReports = new ReportRecorder(dev ? Path.Combine(Path.GetTempPath(), "apfs-dev-reports", "tray-" + PipeProtocol.PipeName) : ReportRecorder.DefaultUserDirectory);
         Crash.Install(localReports);
+        localReports.HoldCrash(); // önceki çalışma çöktüyse: izin yoksa sorulur (1.9.9)
 
         // --updated=service (1.9.5): hizmetin sessiz kurulumundan sonra hizmet açtı
         Run(new LaunchOptions(showEvent, show, localReports, args.Any(a => a is "--updated" or "--updated=service"), null,

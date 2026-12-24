@@ -176,8 +176,14 @@ internal sealed partial class MountManager
             if (!attached) return gone = DiskGoneDuringUnlock(disk, tv, uuid);
             DevPause("APFS_DEV_UNLOCK_RESPOND_DELAY_MS"); // yalnız geliştirme modu: bağlılık denetlendi, yanıt henüz kurulmadı
             if (state == VolumeStatus.Mounted && mountPoint is null) return gone = DiskGoneDuringUnlock(disk, tv, uuid);
-            _reports?.Record(() => Event("unlock", state == VolumeStatus.Mounted ? "ok" : "fail", disk, container)
-                .WithCode(failureCode).WithDetail(state == VolumeStatus.Mounted ? null : failureDetail).WithDuration(watch.Elapsed));
+            Func<System.Text.Json.Nodes.JsonObject> build = () => Event("unlock", state == VolumeStatus.Mounted ? "ok" : "fail", disk, container)
+                .WithCode(failureCode).WithDetail(state == VolumeStatus.Mounted ? null : failureDetail).WithDuration(watch.Elapsed);
+            if (state == VolumeStatus.Mounted)
+            {
+                ProblemSolved(disk, container, "unlock");
+                _reports?.Record(build);
+            }
+            else Problem(disk, container, message ?? WinText.U("Unlock.MountFailed"), build);
             return state == VolumeStatus.Mounted
                 ? new UnlockResponse(true, WinText.U("Unlock.Mounted", v.Name, mountPoint))
                 : new UnlockResponse(false, message ?? WinText.U("Unlock.MountFailed"));
@@ -190,7 +196,7 @@ internal sealed partial class MountManager
             if (!attached) return gone = DiskGoneDuringUnlock(disk, tv, uuid);
             // Parola yanlışsa günlüğe yalnızca olay yazılır, parola asla.
             ServiceLog.Write(WinText.T("Svc.UnlockFailed", disk.Key, tv.Name, e.Code));
-            _reports?.Record(() => Event("unlock", "fail", disk, container).WithCode(e.Code.ToString()).WithDetail(e.DetailKey)
+            Problem(disk, container, e.Message, () => Event("unlock", "fail", disk, container).WithCode(e.Code.ToString()).WithDetail(e.DetailKey)
                 .WithDuration(watch.Elapsed));
             return new UnlockResponse(false, e.Message, Code: e.Code.ToString());
         }

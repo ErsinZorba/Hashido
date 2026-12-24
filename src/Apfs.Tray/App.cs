@@ -58,7 +58,7 @@ internal sealed class App : Application
     }
 }
 
-/// <summary>Çökme raporu (yalnız onay verildiyse; tepsinin kendi kuyruğuna, eşzamanlı). Bir istisna bir kez yazılır.</summary>
+/// <summary>Çökme raporu (eşzamanlı): onay varsa tepsinin kendi kuyruğuna, yoksa yeniden açılınca sorulmak üzere <c>problem.json</c>'a (1.9.9). Bir istisna bir kez yazılır.</summary>
 internal static class Crash
 {
     private static ReportRecorder? _reports;
@@ -67,7 +67,11 @@ internal static class Crash
     public static void Install(ReportRecorder reports)
     {
         _reports = reports;
-        AppDomain.CurrentDomain.UnhandledException += (_, e) => Record(e.ExceptionObject as Exception);
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+        {
+            Record(e.ExceptionObject as Exception);
+            Apfs.Windows.Tray.CrashRestart.Try(); // 1.9.9; Record'un içinde DEĞİL: o ikinci girişte (WPF önce yazdıysa) hemen döner
+        };
     }
 
     public static void Record(Exception? e)

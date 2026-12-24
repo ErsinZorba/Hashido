@@ -127,6 +127,29 @@ internal sealed partial class MountManager
         return ReportEvents.Create(type, result, "service").WithDisk(disk.Facts, facts);
     }
 
+    /// <summary>
+    /// Hata olayı (1.9.9): izin varsa kuyruğa, yoksa kullanıcıya sorulmak üzere yalnız belleğe (<see cref="ReportRecorder.RecordProblem"/>).
+    /// Bu arada bırakılan diskte ya da uykuda düşen iş (<paramref name="ask"/> false) sorulmaz, izin varsa yine raporlanır.
+    /// </summary>
+    /// <param name="text">Bu sorunun kullanıcıya zaten söylenen cümlesi (ekranda gösterilir, rapora girmez).</param>
+    private void Problem(TrackedDisk disk, int container, string? text, Func<JsonObject> build, bool ask = true)
+    {
+        if (_reports is null) return;
+        if (!ask || disk.Released.IsCancellationRequested)
+        {
+            _reports.Record(build);
+            return;
+        }
+        _reports.RecordProblem(build, HeldProblems.Partition(disk.Key, container), text);
+        if (disk.Released.IsCancellationRequested) _reports.Held.Removed(disk.Key, PulledProblemWindow); // tam o sırada bırakıldı
+    }
+
+    /// <summary>İş başardı: aynı bölümün aynı türden bekleyen sorunu sorulmaz.</summary>
+    private void ProblemSolved(TrackedDisk disk, int container, string type) => _reports?.Held.Solved(HeldProblems.Partition(disk.Key, container), type);
+
+    /// <summary>Diski çekilmeden önceki bu süredeki sorunlar kablonun sonucu sayılır (15 sn'lik taramadan uzun).</summary>
+    private static readonly TimeSpan PulledProblemWindow = TimeSpan.FromSeconds(20);
+
     // ---------------- Durum ve bildirimler ----------------
 
     private int _statusTrimLogged; // disk listesinin kırpıldığı günlüğe bir kez

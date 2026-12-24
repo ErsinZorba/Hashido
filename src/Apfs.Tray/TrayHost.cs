@@ -6,6 +6,7 @@ using Apfs.Tray.Ui;
 using Apfs.Windows;
 using Apfs.Windows.Ipc;
 using Apfs.Windows.Localization;
+using Apfs.Windows.Reporting;
 using Apfs.Windows.Tray;
 using static Apfs.Tray.Native;
 
@@ -27,6 +28,7 @@ internal sealed class TrayHost
     private readonly RegisteredWaitHandle? _showWait;
     private readonly DeferredRestart _restart;
     private readonly ImageInbox _images;
+    private readonly ProblemDesk _problems;
     private MainWindow? _main;
     private readonly Lock _toastGate = new();
     /// <summary>Bu süreçte kullanım günü olarak sayılan son yerel gün (kayıt defteri her değişiklikte okunmasın).</summary>
@@ -103,7 +105,7 @@ internal sealed class TrayHost
         _app.WindowVisible = () => _main is { IsShown: true };
         _features.Balloon += text => Notify(8000, text, NoticeLevel.Info, lasting: true); // güncelleme haberleri merkezde kalır
         // Uyanıştan ~60 sn sonra güncelleme denetimi (1.9.5): zamanlayıcı uykuda saymaz (ileti gizli pencerenin, yani arayüz iş parçacığının)
-        _icon.PowerChanged += suspending => { if (!suspending) _features.Resumed(); };
+        _icon.PowerChanged += suspending => { if (!suspending) { _features.Resumed(); _problems?.Resumed(); } };
         // Dil/tasarım yeniden başlaması süren işi (Kur, setup, kutu, çıkarma…) kesmez: bitince bir kez (1.9.1)
         _restart = new DeferredRestart(ui, () => TrayModel.RestartMustWait(_features.Updating, _features.SetupRunning, _app.Idle), () => Restart());
         _features.UpdateChanged += _restart.Recheck;
@@ -112,35 +114,48 @@ internal sealed class TrayHost
         SupportPrompt.EnsureFirstRun(DateTime.UtcNow);
         _app.Changed += RecordUsage;
         // Hizmet WinFsp yüzünden başlamıyor (1.9.5): olayı tepsi yazar (sürüm başına bir kez)
-        _app.Changed += () => { if (_app.WinFspMissing) _features.ReportWinFspMissing(); };
+        _app.Changed += () => _features.ReportWinFspMissing(_app.WinFspMissing);
+        // Otomatik raporlara izin yokken sorunlar tek tek sorulur (1.9.9)
+        bool dev = PipeProtocol.PipeName != PipeProtocol.DefaultPipeName;
+        _app.Problems = _problems = new ProblemDesk(host, PipeChannel.Instance, options.Reports, _features.SendNow, sessionActive: SessionState.IsActive,
+            serviceReports: dev ? Path.Combine(Path.GetTempPath(), "apfs-dev-reports", PipeProtocol.PipeName) : ReportRecorder.DefaultServiceDirectory);
+        if (dev && int.TryParse(Environment.GetEnvironmentVariable("APFS_DEV_TRAY_CRASH_MS"), out int crashMs))
+        {
+            var crash = new DispatcherTimer(DispatcherPriority.Normal, _dispatcher) { Interval = TimeSpan.FromMilliseconds(crashMs) };
+            crash.Tick += (_, _) => throw new InvalidOperationException("APFS_DEV_TRAY_CRASH_MS");
+            crash.Start();
+        }
         _app.Start();
         // Disk görüntüleri (1.9.8): başka örneğe "Birlikte aç" ile verilenler ve bu örneğin komut satırındakiler (sahipsiz kutularla)
         _images = new ImageInbox(path => Post(async () => await _app.OpenImageAsync(path, null)));
         foreach (string path in options.Images ?? []) Post(async () => await _app.OpenImageAsync(path, null, reveal: !options.Reopen));
         _features.Start(options.Updated, options.UpdatedByService);
         if (options.Show) ShowMain();
-        WatchConsent(options.Updated);
+        WatchQuestions(options.Updated);
     }
 
     /// <summary>
-    /// Raporlama onayı doğru anda sorulur (1.9.9, <see cref="ConsentPrompt"/>): bir diskin sonucu göründükten sonra, her çalışmada en çok bir
-    /// kez. Cevap gelene kadar hiçbir şey toplanmaz. Beklenmeyen istisna yutulmaz (async void: süreci düşürür, çökme kaydı kalır).
+    /// Kendiliğinden sorulan iki soru tek zamanlayıcıda (1.9.9): önce sorunlar (<see cref="ProblemDesk"/>), hiçbiri yoksa raporlama onayı
+    /// (<see cref="ConsentPrompt"/>; bir diskin sonucu göründükten sonra, her çalışmada en çok bir kez). Onay gelene kadar hiçbir şey
+    /// kendiliğinden toplanmaz. Beklenmeyen istisna yutulmaz (async void: süreci düşürür, çökme kaydı kalır).
     /// </summary>
-    private void WatchConsent(bool afterUpdate)
+    private void WatchQuestions(bool afterUpdate)
     {
-        if (ConsentPrompt.Pending() == ConsentAsk.None) return;
         var prompt = new ConsentPrompt(afterUpdate, UserSettings.FirstRunUtc, DateTime.UtcNow);
+        bool consentAsked = false;
         var timer = new DispatcherTimer(DispatcherPriority.Background, _dispatcher) { Interval = TimeSpan.FromSeconds(2) };
         timer.Tick += async (_, _) =>
         {
-            var pending = ConsentPrompt.Pending(); // Ayarlar'dan cevaplanmış olabilir
-            if (pending == ConsentAsk.None || _exiting)
+            if (_exiting)
             {
                 timer.Stop();
                 return;
             }
-            if (!prompt.Due(pending, _app.Status, _app.Idle, _main is { IsShown: true }, DateTime.UtcNow)) return;
-            timer.Stop();
+            bool free = await _problems.TickAsync(_app.Status, _app.ServiceDown, () => _app.Idle && !_exiting);
+            if (!free || consentAsked || _exiting) return;
+            // Cevap Ayarlar'dan verilmiş olabilir: her seferinde kayıttan
+            if (!prompt.Due(ConsentPrompt.Pending(), _app.Status, _app.Idle, _main is { IsShown: true }, DateTime.UtcNow)) return;
+            consentAsked = true;
             await _features.AskConsentAsync(ask => ConsentWindow.AskAsync(_main is { IsShown: true } m ? m : null, ask));
         };
         timer.Start();
@@ -239,7 +254,7 @@ internal sealed class TrayHost
     private void Exit()
     {
         if (_exiting) return;
-        _exiting = true;
+        _exiting = CrashRestart.Exiting = true;
         _reveal.Stop();
         _showWait?.Unregister(null);
         _images.Dispose();

@@ -13,10 +13,11 @@ public sealed record TrayMenuItem(TrayMenuKind Kind, string Text = "", bool Enab
 /// <summary>Ayarlar penceresinde Tamam'a basıldığındaki seçimler.</summary>
 /// <param name="ReportsAtOpen">Rapor kutusunun pencere açılırkenki hâli (onay "evet" ise işaretli).</param>
 /// <param name="Language">Seçilen arayüz dili; null = Windows dili.</param>
+/// <param name="ProblemWindow">"Bir sorun çıkınca bildirmek isteyip istemediğimi sor" (1.9.9). Varsayılanı YOK (aşağıdaki gibi).</param>
 /// <param name="Notifications">Ayarlar › Bildirimler. Varsayılanı YOK (bilerek): her çağıran seçimi açıkça versin, yoksa Tamam
 /// kullanıcının seçimini sessizce "hepsi"ne çevirirdi (WinUI kıyas kopyası kayıtlı değeri geçirir).</param>
 public sealed record SettingsChoices(bool Reports, bool ReportsAtOpen, bool UpdateNotify, bool UpdateAutoInstall, AppDesign Design,
-    ThemeMode ThemeMode, CultureInfo? Language, NotificationMode Notifications, bool RecycleBin);
+    ThemeMode ThemeMode, CultureInfo? Language, NotificationMode Notifications, bool RecycleBin, bool ProblemWindow);
 
 /// <summary>Ayarlar › Tamam'ın sonucu (1.9.1).</summary>
 /// <param name="Restart">Program yeniden başlamalı (tasarım ya da dil değişti ve kaydedildi).</param>
@@ -144,6 +145,7 @@ public static class TrayModel
         saved &= UserSettings.SetUpdateAutoInstall(c.UpdateAutoInstall);
         saved &= UserSettings.SetNotifications(c.Notifications);
         saved &= UserSettings.SetRecycleBin(c.RecycleBin);
+        saved &= UserSettings.SetProblemWindow(c.ProblemWindow);
         bool restart = false;
         if (c.ThemeMode != UserSettings.ThemeMode) saved &= UserSettings.SetThemeMode(c.ThemeMode);
         if (c.Design != UserSettings.Design)

@@ -94,6 +94,12 @@ kaldıran hesap için silinir; indirilmiş güncellemeler (`C:\ProgramData\Hashi
   haber kalır). Olanlar
   her durumda günlüğe yazılır. Pencereler (parola, onay ve hata pencereleri)
   bildirim değildir, her zaman açılır.
+- **Bir sorun çıkınca:** otomatik raporlara izin vermediyseniz bir pencere o sorunu bildirmek isteyip istemediğinizi sorabilir; ör.
+  bir disk açılamadığında, son değişiklikler kaydedilemediğinde ya da Hashido çöktüğünde (1.9.9). **Raporu göster** gönderilecek olanı
+  aynen gösterir; rapor yalnız **Sorunu bildir** derseniz gönderilir. Aynı sıralarda çıkan sorunlar tek pencerede sorulur. Aynı sorun sürüm başına bir kez sorulur, kendiliğinden açılan
+  pencere günde en çok bir kez gelir (çökme ve kaydedilemeyen değişiklik hariç). Soru Ayarlar › Otomatik raporlar'dan kapatılır. Saatin
+  yanındaki Hashido programı çökerse kendini yeniden açar (10 dakikada en çok bir kez); diskleriniz bağlı kalır, açık disk görüntüsü ise
+  kapanır, yeniden açmanız gerekir.
 
 <p align="center"><img src="images/tr/designs.png" width="720" alt="Ana pencere Windows 11 tasarımında (üstte) ve Hashido tasarımında (altta), açık ve koyu"></p>
 <p align="center"><img src="images/tr/password.png" width="400" alt="Şifreli Arşiv birimi için ipuçlu parola penceresi"></p>

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
 using Apfs.Windows.Ipc;
+using Apfs.Windows.Reporting;
 
 namespace Apfs.Windows.Tray;
 
@@ -25,6 +26,9 @@ public sealed partial class AppController : IDisposable
     private long _lastNotice = -1;
     private bool _busy;
     private string _signature = "";
+
+    /// <summary>Otomatik rapor izni yokken sorunları tek tek soran (1.9.9; TrayHost verir); null = eski kutular.</summary>
+    public ProblemDesk? Problems { get; set; }
 
     /// <param name="ui">Kutular, parola penceresi, Hello'nun sahibi, balonlar.</param>
     /// <param name="sync">Arayüz iş parçacığının bağlamı: zamanlayıcılar buraya tıklar.</param>
@@ -904,6 +908,7 @@ public sealed partial class AppController : IDisposable
         {
             int images = _images.Count;
             if (!await CloseImagesOnAsync(d.Volumes.Where(v => v.Container == container), owner)) return false;
+            long before = Problems?.Mark(Status) ?? 0;
             var r = await AfterImagesAsync(images, () => SendSetWritableAsync(d.Id, container, enable, force: false));
             if (r is { Busy: true })
             {
@@ -911,6 +916,8 @@ public sealed partial class AppController : IDisposable
                 r = await SendSetWritableAsync(d.Id, container, enable, force: true);
             }
             if (r is { Ok: true }) return true;
+            if (enable && r is not null && Problems is { } desk
+                && await desk.OfferNowAsync(owner, WinText.U("Write.EnableFailedTitle"), r.Message, HeldProblems.Partition(d.Id, container), "write-enable", before)) return false;
             await InformAsync(owner, enable ? WinText.U("Write.EnableFailedTitle") : null, r?.Message ?? WinText.U("Error.OperationFailed"), InformIcon.Info);
             return false;
         }

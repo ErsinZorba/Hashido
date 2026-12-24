@@ -125,8 +125,10 @@ internal sealed partial class MountManager
                 ServiceLog.Write(WinText.T("Svc.WriteCheck", key, container, Apfs.Diagnostics.CheckReport.HideNames(e)));
             RemountReadOnly(disk, container, refusal);
             // Bildirim yok: neden yanıtta (tepsi penceresi açar) ve bölümün satırında
-            _reports?.Record(() => Event("write-enable", failCode is null ? "refused" : "fail", disk, container)
-                .WithGate(refusalKeys).WithCode(failCode).WithDetail(failDetail).WithDuration(watch.Elapsed));
+            bool sleptMeanwhile;
+            lock (_gate) sleptMeanwhile = _powerEpoch != epoch;
+            Problem(disk, container, refusal, () => Event("write-enable", failCode is null ? "refused" : "fail", disk, container)
+                .WithGate(refusalKeys).WithCode(failCode).WithDetail(failDetail).WithDuration(watch.Elapsed), ask: !sleptMeanwhile);
             return new UnlockResponse(false, refusal);
         }
 
@@ -251,6 +253,7 @@ internal sealed partial class MountManager
                 text = WinText.U("Notice.MountedWritableMany", disk.Description, string.Join(", ", writers.Select(t => t.WritableMount!.MountPoint)));
                 AddNotice("bilgi", text, requested: true, inPlace: true);
             }
+            ProblemSolved(disk, container, "write-enable");
             _reports?.Record(() => Event("write-enable", "ok", disk, container).WithDuration(watch.Elapsed));
             return new UnlockResponse(true, text);
         }
@@ -267,9 +270,9 @@ internal sealed partial class MountManager
             if (liveGate is not null) lock (_gate) _liveGates.Remove(liveGate);
             string msg = WinText.U("Write.EnableFailed", e.Message);
             ServiceLog.Write($"{key}: {msg}");
-            _reports?.Record(() => Event("write-enable", "fail", disk, container)
+            Problem(disk, container, msg, () => Event("write-enable", "fail", disk, container)
                 .WithCode(e is ApfsException ae ? ae.Code.ToString() : e.GetType().Name).WithDetail((e as ApfsException)?.DetailKey)
-                .WithDuration(watch.Elapsed));
+                .WithDuration(watch.Elapsed), ask: !slept);
             bool stillAttached;
             lock (_gate) stillAttached = _disks.TryGetValue(key, out var current) && ReferenceEquals(current, disk);
             // Uyku yüzünden geri alındıysa bölüm satırına ret nedeni yazılmaz (diskin bir özelliği değil; yeniden denenebilir)
@@ -366,7 +369,7 @@ internal sealed partial class MountManager
             var stats = volumes.Select(v => v.WritableMount?.FileSystem.Stats).OfType<WriteStats>()
                 .Aggregate(new WriteCounters(0, 0, 0), (a, b) => new WriteCounters(a.Commits + b.Commits, a.Bytes + b.Bytes, a.Operations + b.Operations));
             bool closeFailed = false;
-            string? failCode = null, failDetail = null;
+            string? failCode = null, failDetail = null, lost = null; // lost: kullanıcıya da söylenen neden
             // Terk etmede önce BÜTÜN sürücüler durur (commit zamanlayıcısı ve Flush artık yazmaz), sonra ayrılır: tek tek
             // yapılınca ayrılmayı bekleyen kardeş sürücünün zamanlayıcısı arada oturumu commit edebilirdi
             if (abandon)
@@ -395,6 +398,12 @@ internal sealed partial class MountManager
                         sleep = write.Session.HasUncommittedChanges || write.Session.IsFaulted ? SleepNotSaved : SleepSaved;
                         closeKind = sleep == SleepSaved ? "read-only" : "failed";
                     }
+                // Arızalanan oturum (HandleFault): neden olaya da (1.9.9; önceden kodsuz gidiyordu)
+                if (sleep == SleepNone && closeKind == "failed")
+                {
+                    if (write.Session.FaultCause is { } fault) (failCode, failDetail) = ReportEvents.Failure(fault);
+                    lost = write.FaultMessage ?? CoreText.T("Write.SessionFaulted");
+                }
                 write.Session.Dispose(); // açık işlem yazılmaz
                 ServiceLog.Write(WinText.T("Svc.WriteSessionAbandoned", disk.Key, container, write.Session.CommittedXid));
             }
@@ -414,6 +423,7 @@ internal sealed partial class MountManager
                 catch (Exception e)
                 {
                     closeFailed = true;
+                    lost = e.Message;
                     (failCode, failDetail) = ReportEvents.Failure(e, write.Session.FaultCause);
                     var cause = write.Session.FaultCause ?? e;
                     ServiceLog.Write(WinText.T("Svc.WriteSessionCloseFailed", disk.Key, container, closeKind, step,
@@ -431,10 +441,14 @@ internal sealed partial class MountManager
             }
             // Kaydederek kapatma düşerse kapanışı kimin istediği kalır (read-only, eject…; 1.9.6: önceden "failed"e eziliyordu),
             // sonuç "fail", kod ve kaynak anahtarı hatadan
-            _reports?.Record(() => Event("write-session", closeFailed ? "fail" : abandon ? "abandoned" : "ok", disk, container)
+            Func<System.Text.Json.Nodes.JsonObject> build = () => Event("write-session", closeFailed ? "fail" : abandon ? "abandoned" : "ok", disk, container)
                 .WithWrite(closeKind, stats)
                 .WithCode(failCode).WithDetail(failDetail)
-                .WithDuration(write.Age.Elapsed));
+                .WithDuration(write.Age.Elapsed);
+            // Uyku dışında kaybolan değişiklik, disk bu arada bırakılmış olsa da ("Güvenle çıkar" kaydedemedi) sorulur; olağan kapanışta yalnız rapor
+            if (sleep == SleepNone && lost is not null)
+                _reports?.RecordProblem(build, HeldProblems.Partition(disk.Key, container), WinText.U("Notice.CloseWriteFailed", disk.Description, lost));
+            else _reports?.Record(build);
             // Yalnız geliştirme modu (testler): Close ile kimlik tazeleme arasındaki pencereyi genişletir
             if (_imageSources is not null && int.TryParse(Environment.GetEnvironmentVariable("APFS_DEV_CLOSE_DELAY_MS"), out int delay))
                 Thread.Sleep(delay);

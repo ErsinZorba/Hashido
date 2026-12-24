@@ -537,7 +537,13 @@ public sealed class ServiceUpdater : IDisposable
     /// <summary>Olay: hedef sürüm + sonuç + kod başına bir kez (son 20, <c>state.json</c>).</summary>
     private void Report(Version v, string result, string? code)
     {
-        if (_host.Reports is not { Enabled: true } reports) return;
+        if (_host.Reports is not { } reports) return;
+        if (!reports.Enabled)
+        {
+            // İzin yok: hata sorulabilir (1.9.9); "raporlandı" işareti konmaz
+            if (result == "fail") reports.RecordProblem(() => ReportEvents.Create("update", result, "service").WithCode(code).WithTrigger("service"), "update", null);
+            return;
+        }
         string key = $"{v.ToString(3)}:{result}{(code is null ? "" : "." + code)}";
         var state = LoadState();
         var done = state.Reported ?? [];

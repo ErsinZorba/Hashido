@@ -207,11 +207,13 @@ internal sealed partial class MountManager
                     if (facts is not null) disk.ContainerFacts[p] = facts;
                 }
             }
+            int failed = volumes.Count(v => v.State == VolumeStatus.Failed);
+            if (kept && failed == 0) ProblemSolved(disk, p, "mount");
             if (report)
-                _reports?.Record(() =>
+            {
+                var firstFailed = volumes.FirstOrDefault(v => v.State == VolumeStatus.Failed);
+                Func<System.Text.Json.Nodes.JsonObject> build = () =>
                 {
-                    int failed = volumes.Count(v => v.State == VolumeStatus.Failed);
-                    var firstFailed = volumes.FirstOrDefault(v => v.State == VolumeStatus.Failed);
                     // Çipli şifreli birim (1.9.4) "kilitli" sayılır (şema değişmez); hata yoksa nedeni detail'de
                     bool chip = volumes.Any(v => v.State == VolumeStatus.HardwareEncrypted);
                     return Event("mount", failed > 0 ? "fail" : "ok", disk, p, facts)
@@ -221,7 +223,10 @@ internal sealed partial class MountManager
                         .WithCode(firstFailed?.FailureCode)
                         .WithDetail(firstFailed?.FailureDetail ?? (chip ? "Crypto.HardwareEncrypted" : null))
                         .WithDuration(watch.Elapsed);
-                });
+                };
+                if (firstFailed is null) _reports?.Record(build);
+                else Problem(disk, p, WinText.U("Notice.MountFailed", firstFailed.Name, firstFailed.Message ?? ""), build);
+            }
             if (kept) return;
             foreach (var tv in volumes) { try { tv.Mount?.Dispose(); } catch { } }
             c.Dispose();
@@ -235,7 +240,7 @@ internal sealed partial class MountManager
             string text = WinText.U("Notice.ContainerOpenFailed", disk.Description, e.Message);
             if (notifyFailure) AddNotice("hata", text);
             else ServiceLog.Write($"{disk.Key}: {text}");
-            if (report) _reports?.Record(() => Event("mount", "fail", disk, p, null).WithCode(e.Code.ToString()).WithDetail(e.DetailKey)
+            if (report) Problem(disk, p, text, () => Event("mount", "fail", disk, p, null).WithCode(e.Code.ToString()).WithDetail(e.DetailKey)
                 .WithDuration(watch.Elapsed));
         }
         catch (ObjectDisposedException) { } // disk bu arada bırakıldı (çıkarıldı)
@@ -374,9 +379,9 @@ internal sealed partial class MountManager
             tv.Message = WinText.U("Volume.InternalRole", inner.RoleName);
             return false;
         }
-        // Yalnız geliştirme modu (testler): n. bağlama ApfsException dışı istisna verir (bağlama döngülerinin hata yolu, bir kez)
+        // Yalnız geliştirme modu (testler): n. bağlama ApfsException dışı istisna verir (bağlama döngülerinin hata yolu, bir kez; eksi değer: her bağlama)
         if (_imageSources is not null && int.TryParse(Environment.GetEnvironmentVariable("APFS_DEV_MOUNT_THROW_AT"), out int throwAt)
-            && Interlocked.Increment(ref _devMountCalls) == throwAt)
+            && (Interlocked.Increment(ref _devMountCalls) == throwAt || throwAt < 0))
         {
             ServiceLog.Write("APFS_DEV_MOUNT_THROW_AT");
             throw new InvalidOperationException("APFS_DEV_MOUNT_THROW_AT");

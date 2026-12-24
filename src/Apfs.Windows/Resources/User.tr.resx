@@ -181,7 +181,7 @@
     <value>Yazmaya açılamadı: {0} Disk salt okunur açık kalır.</value>
   </data>
   <data name="Consent.Again" xml:space="preserve">
-    <value>Bu soruya daha önce "{0}" demiştiniz. Bir kez daha soruyorum, çünkü çok az kişi rapor gönderiyor ve birçok sorundan haberim olmuyor. Yine "{0}" derseniz ya da bu pencereyi kapatırsanız bir daha sorulmaz.</value>
+    <value>Bu soruya daha önce "{0}" demiştiniz. Bir kez daha soruyorum, çünkü çok az kişi rapor gönderiyor ve birçok sorundan haberim olmuyor. Yine "{0}" derseniz ya da bu pencereyi kapatırsanız otomatik raporlar için bir daha sorulmaz.</value>
   </data>
   <data name="Consent.Heading" xml:space="preserve">
     <value>{0} programının gelişmesine yardım eder misiniz?</value>
@@ -422,6 +422,54 @@
   <data name="Password.Title" xml:space="preserve">
     <value>{0}: şifreli birim</value>
   </data>
+  <data name="Problem.Ask" xml:space="preserve">
+    <value>{0} programını tek başıma geliştiriyorum ve bu sorundan ancak siz bildirirseniz haberim olur. Bildirmek tek tık sürer, düzeltmeme yardım eder. Raporda adınız, dosyalarınız ve diskinizin adı yer almaz; yalnız bu sorun gönderilir.</value>
+  </data>
+  <data name="Problem.AskMany" xml:space="preserve">
+    <value>{0} programını tek başıma geliştiriyorum ve bu sorunlardan ancak siz bildirirseniz haberim olur. Bildirmek tek tık sürer, düzeltmeme yardım eder. Raporda adınız, dosyalarınız ve diskinizin adı yer almaz; yalnız bu sorunlar gönderilir.</value>
+  </data>
+  <data name="Problem.Count" xml:space="preserve">
+    <value>Bu rapordaki sorun sayısı: {0} (aynı sıralarda çıktılar)</value>
+  </data>
+  <data name="Problem.CrashHeading" xml:space="preserve">
+    <value>{0} beklenmedik biçimde kapandı</value>
+  </data>
+  <data name="Problem.CrashText" xml:space="preserve">
+    <value>Program yeniden açıldı; takılı diskleriniz etkilenmedi. Açık bir disk görüntünüz vardıysa yeniden açın.</value>
+  </data>
+  <data name="Problem.DiskHeading" xml:space="preserve">
+    <value>Bu disk açılamadı</value>
+  </data>
+  <data name="Problem.DontReport" xml:space="preserve">
+    <value>Bildirme</value>
+  </data>
+  <data name="Problem.PartHeading" xml:space="preserve">
+    <value>Bu diskin bir bölümü açılamadı</value>
+  </data>
+  <data name="Problem.Report" xml:space="preserve">
+    <value>Sorunu bildir</value>
+  </data>
+  <data name="Problem.SaveHeading" xml:space="preserve">
+    <value>Son değişiklikler kaydedilemedi</value>
+  </data>
+  <data name="Problem.ServiceHeading" xml:space="preserve">
+    <value>{0} hizmeti beklenmedik biçimde durdu</value>
+  </data>
+  <data name="Problem.ServiceText" xml:space="preserve">
+    <value>Hizmet yeniden başlayınca diskler yeniden bağlanır. Şifreli disk parolasını yeniden isteyebilir; yazmaya açık diskte kaydedilmemiş son değişiklikler kaybolmuş olabilir.</value>
+  </data>
+  <data name="Problem.ShowIntro" xml:space="preserve">
+    <value>"{0}" derseniz gönderilecek olan budur:</value>
+  </data>
+  <data name="Problem.ShowReport" xml:space="preserve">
+    <value>Raporu göster</value>
+  </data>
+  <data name="Problem.UnlockHeading" xml:space="preserve">
+    <value>Kilit açılamadı</value>
+  </data>
+  <data name="Problem.UpdateHeading" xml:space="preserve">
+    <value>Güncelleme kurulamadı</value>
+  </data>
   <data name="Recovery.AlreadyRunning" xml:space="preserve">
     <value>Başka bir kurtarma sürüyor. Bitmesini bekleyin.</value>
   </data>
@@ -616,6 +664,9 @@
   </data>
   <data name="Settings.PasswordsNote" xml:space="preserve">
     <value>"Unut" parolayı hemen siler.</value>
+  </data>
+  <data name="Settings.ProblemWindow" xml:space="preserve">
+    <value>Bir sorun çıkınca bildirmek isteyip istemediğimi sor</value>
   </data>
   <data name="Settings.RecycleBin" xml:space="preserve">
     <value>Silinen dosyalar Geri Dönüşüm Kutusu'na gitsin</value>
