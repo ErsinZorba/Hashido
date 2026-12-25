@@ -97,31 +97,34 @@ public static class VolumeKeys
     internal static byte[] UnlockRecords(IReadOnlyList<KeybagEntry> recs, byte[] vekBlob, Guid volumeUuid, string password, CancellationToken cancel)
     {
         // Pahalı PBKDF2'den önce: kayıt sayısı ve toplam yineleme (bozuk/düşmanca depo saatlerce sürmesin)
-        // Okunamayan kayıt sırası gelince hata verir (önceki davranış: ondan önceki kayıt parolayı açtıysa açılış başarılı)
-        var keks = new List<(KekRecord? Rec, ApfsException? Error)>();
+        // Okunamayan kayıt atlanır (1.9.9): macOS'un tanımadığımız türden bir kaydı sağlam diske "bozuk" dedirtmesin, parolanın kaydını örtmesin
+        var keks = new List<KekRecord>();
+        ApfsException? unreadable = null;
+        int records = 0;
         ulong total = 0;
         foreach (var rec in recs)
         {
             if (rec.Tag != TagVolumeUnlockRecords) continue;
-            if (keks.Count == MaxUnlockRecords)
+            if (++records > MaxUnlockRecords)
                 throw ApfsException.Corrupt(CoreText.T("Crypto.TooManyUnlockRecords", recs.Count(e => e.Tag == TagVolumeUnlockRecords), MaxUnlockRecords));
             try
             {
                 var kek = ParseKek(rec.Data);
                 total += kek.Iterations;
-                keks.Add((kek, null));
+                keks.Add(kek);
             }
-            catch (ApfsException e) when (e.Code is not ApfsErrorCode.IoError) { keks.Add((null, e)); }
+            catch (ApfsException e) when (e.Code is not ApfsErrorCode.IoError) { unreadable ??= e; }
         }
         if (total > MaxTotalIterations) throw ApfsException.Corrupt(CoreText.T("Crypto.IterationBudget", total, MaxTotalIterations));
+        // Denenebilen tek kayıt yoksa parola hakkında bir şey söylenemez: kaydın kendi hatası
+        if (keks.Count == 0 && unreadable is not null) throw unreadable;
 
         var pw = System.Text.Encoding.UTF8.GetBytes(password);
         try
         {
-            foreach (var (rec, error) in keks)
+            foreach (var rec in keks)
             {
                 if (cancel.IsCancellationRequested) throw new ApfsException(ApfsErrorCode.IoError, CoreText.T("Crypto.UnlockCancelled"));
-                if (rec is null) throw error!;
                 var kek = TryUnwrapKek(rec, pw);
                 if (kek is null) continue;
                 try
