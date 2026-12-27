@@ -592,9 +592,29 @@ public static partial class FullCheck
         if (!cryptoInProgress)
             FlagErrors(r, label, encrypted ? CoreText.T("Check.FsNodeMissingFlag") : CoreText.T("Check.FsNodeWrongFlag"), wrongFlag);
         foreach (ulong oid in recordOids)
-            if (!nodeOids.Contains(oid)) r.Error(CoreText.T("Check.OmapRecordUnused", label, oid));
+        {
+            if (nodeOids.Contains(oid)) continue;
+            // Tür metinden ÖNCE okunur: okuma hatasının metni son metnin yerini alır, anahtar kaybolurdu. Rapora yalnız ilk hatanınki girer
+            string? kind = r.Errors.Count == 0 ? UnusedRecordKind(reader, records.First(x => x.Oid == oid), c.Xid) : null;
+            r.Error(CoreText.T("Check.OmapRecordUnused", label, oid), kind);
+        }
 
         CheckFsTree(c, vol, label, phys, r);
+    }
+
+    /// <summary>
+    /// Hiçbir düğümün kullanmadığı kaydın neyi gösterdiği (1.9.9; sahada macOS'un yazdığı bir diskte görüldü). apfsck yalnız
+    /// <c>SnapMetaExt</c> hâlini geçerli sayar: anlık görüntünün ek bilgisini tanımayan eski sürümler onu silerken bloğu bırakıyor. Yalnız rapor içindir:
+    /// hepsi reddir.
+    /// </summary>
+    private static string UnusedRecordKind(ObjectReader reader, ObjectMap.Record rec, ulong xid)
+    {
+        if ((rec.Flags & ApfsConstants.OmapValEncrypted) != 0) return "Encrypted";
+        byte[] block;
+        try { block = reader.ReadBlock(rec.Paddr); }
+        catch (ApfsException) { return "Unreadable"; }
+        uint type = Bin.U32(block, 24) & ApfsConstants.ObjectTypeMask;
+        return type == ApfsConstants.TypeSnapMetaExt && Bin.U32(block, 28) == 0 && rec.Xid < xid ? "SnapMetaExt" : $"Type{type:X}";
     }
 
     /// <summary>Sanal ve geçici nesne kimlikleri kapsayıcının next_oid'inden küçük olmalı; ilk 5 kimlik adıyla, fazlası toplamla.</summary>

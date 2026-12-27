@@ -155,6 +155,17 @@ internal static class ShotRig
                 Motion.Off = false;
                 await MotionProbe.RunAsync(probed, o.Png);
                 return;
+            case "min-width": // simge durumundayken en küçük genişlik (1.9.9): görüntü yok, metin; pencere ekran dışında
+                var shrunk = new MainWindow(app, null);
+                OffScreen(shrunk);
+                await Task.Delay(800);
+                double before = shrunk.MinWidth;
+                shrunk.WindowState = WindowState.Minimized;
+                await Task.Delay(300);
+                shrunk.EnsureMinimumWidth(before - 16);
+                await File.WriteAllTextAsync(o.Png, $"{(shrunk.MinWidth <= before ? "OK " : "BAD")} minimum width while minimized: {before:0.#} > {shrunk.MinWidth:0.#} DIP");
+                Guard();
+                return;
             case "place": // pencere yeri ölçümü: görüntü yok, metin (PlaceProbe); pencereler gerçek ekranlarda açılır
                 DialogWindow.Offscreen = false;
                 await PlaceProbe.RunAsync(app, host, view => Dialog(view, app, host, disk, locked), o.Png);

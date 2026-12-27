@@ -90,7 +90,8 @@ internal sealed class MainWindow : Window
     internal void EnsureMinimumWidth(double contentWidth)
     {
         double frame = 16;
-        if (Handle != IntPtr.Zero && GetWindowRect(Handle, out var outer) && GetClientRect(Handle, out var inner))
+        // Simge durumundaki pencerenin çerçevesi ölçülemez: iç alanı boş, bütün boyu çerçeve sayılır ve en küçük genişlik boşuna büyürdü (1.9.9)
+        if (Handle != IntPtr.Zero && !IsIconic(Handle) && GetWindowRect(Handle, out var outer) && GetClientRect(Handle, out var inner))
             frame = (outer.Width - inner.Width) / OpenWindows.Scale(Handle);
         double need = Math.Ceiling(contentWidth + frame);
         if (need > MinWidth) MinWidth = need;

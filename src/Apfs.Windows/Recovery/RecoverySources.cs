@@ -135,12 +135,21 @@ public sealed class DriveItems(string root, IReadOnlyList<string> incompleteFold
     /// <summary>Kökteki eski kayıtlar klasörünün kimliği (testler sıradan bir klasörü kaynak yapabilsin).</summary>
     internal ulong OldFolderId { get; init; } = RecoveredVolume.OldRootId;
 
-    // Kurtarma sürücüsü kalktı ya da aygıt gitti (55, 433, 1167; yol, birim, sürücü yok: 3, 21, 1006): her dosyada aynı hatayı toplamak yerine durulur
-    private static bool IsGone(int error) => error is 55 or 433 or 1167 or 1006 or 3 or 21;
+    private const int ErrorOperationAborted = 995, ErrorDeviceNotConnected = 1167;
+
+    // Kurtarma sürücüsü kalktı ya da aygıt gitti (55, 433, 995, 1167; yol, birim, sürücü yok: 3, 21, 1006): her dosyada aynı hatayı toplamak yerine durulur
+    private static bool IsGone(int error) => error is 55 or 433 or ErrorOperationAborted or ErrorDeviceNotConnected or 1006 or 3 or 21;
+
+    /// <summary>
+    /// 1.9.9: kalkmış WinFsp sürücüsünün hatası 995'tir ve .NET onu <see cref="OperationCanceledException"/> yapar. Buradaki okumalar jeton almaz, kullanıcının
+    /// "Durdur"u bu yoldan gelmez: iptal sayılsa rapor, sürücü gittiği hâlde kullanıcı durdurmuş gibi yazardı.
+    /// </summary>
+    private static ApfsException Failed(Exception e) => Failed(e is OperationCanceledException ? ErrorOperationAborted : e.HResult & 0xFFFF);
 
     private static ApfsException Failed(int error)
     {
-        string text = new System.ComponentModel.Win32Exception(error).Message;
+        // 995'in kendi metni ("uygulama isteğiyle iptal edildi") kullanıcıya bir şey anlatmaz
+        string text = new System.ComponentModel.Win32Exception(error == ErrorOperationAborted ? ErrorDeviceNotConnected : error).Message;
         if (IsGone(error)) throw new RecoveryStoppedException(text);
         return new ApfsException(ApfsErrorCode.IoError, text) { NativeError = error };
     }
@@ -217,11 +226,11 @@ public sealed class DriveItems(string root, IReadOnlyList<string> incompleteFold
             }
             return new DriveFile(handle, notes ?? new RecoveredVolume.Notes(false, [], []));
         }
-        catch (Exception e) when (e is ApfsException or RecoveryStoppedException or IOException or UnauthorizedAccessException)
+        catch (Exception e) when (e is ApfsException or RecoveryStoppedException or IOException or UnauthorizedAccessException or OperationCanceledException)
         {
             handle.Dispose();
             if (e is ApfsException or RecoveryStoppedException) throw;
-            throw Failed(e.HResult & 0xFFFF);
+            throw Failed(e);
         }
     }
 
@@ -271,7 +280,7 @@ public sealed class DriveItems(string root, IReadOnlyList<string> incompleteFold
                     done += n;
                 }
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw Failed(e.HResult & 0xFFFF); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or OperationCanceledException) { throw Failed(e); }
         }
         public void Dispose() => handle.Dispose();
     }
